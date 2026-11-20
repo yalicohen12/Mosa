@@ -48,7 +48,7 @@ function BlendCard({ r, w, setW, ri }: { r: RelativeReady; w: number; setW: (n: 
   const used = b?.dcf_weight
   return (
     <section className="card blend">
-      <h3>Blended value</h3>
+      <h3>DCF + multiples mix</h3>
       <div className="blend-big">
         <strong className="big">{fmtUsd(b?.mid)}</strong>
         <span className={upsideClass(up)}>{fmtSignedPct(up)} vs {fmtUsd(r.price)}</span>
@@ -61,7 +61,7 @@ function BlendCard({ r, w, setW, ri }: { r: RelativeReady; w: number; setW: (n: 
       {used != null && used !== w && <div className="muted">Weight used: {Math.round(used * 100)}% (the other side is unavailable).</div>}
       <dl className="blend-rule">
         <dt>Rule</dt>
-        <dd>Blend = w × {ri ? 'residual income' : 'DCF'} + (1 − w) × relative, applied to bear / base / bull (low / mid / high).</dd>
+        <dd>Mix = w × {ri ? 'residual income' : 'DCF'} + (1 − w) × relative, applied to bear / base / bull (low / mid / high).</dd>
         <dt>Relative feeds on</dt>
         <dd>Median of peer-implied values over the usable profit multiples ({(r.relative_value?.basis ?? CORE).map((k) => LBL[k]).join(', ') || 'none'}). {ri ? 'Financials use P/E, P/B and P/TBV only.' : 'P/B, P/S and EV/Sales are shown but excluded because they ignore margins.'}</dd>
         <dt>{ri ? 'Residual income' : 'DCF'}</dt>
@@ -75,11 +75,11 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
   const t = useChartTheme()
   const rows = useMemo(() => fieldRows(r.football_field.bars, multsFor(ri)), [r.football_field.bars, ri])
   const bl = r.blended?.mid
-  const color = { dcf: t.accent, peer: t['chart-line'], history: t.warn, range52w: t.muted, blend: t.pos }
+  const color = { dcf: t.accent, peer: t['chart-line'], history: t.warn, range52w: t.muted, blend: t.text }
   const option = useMemo(() => {
     const cats = rows.map((q) => (q.bar ? q.label : `${q.label}  n/m`))
     const lines: object[] = [{ xAxis: r.price, label: { formatter: `Price ${fmtUsd(r.price, 0)}`, position: 'start', offset: [0, -14], color: t.text, fontSize: 11 }, lineStyle: { color: t.text, type: 'solid', width: 1.5 } }]
-    if (bl != null) lines.push({ xAxis: bl, label: { formatter: `Blended ${fmtUsd(bl, 0)}`, position: 'start', color: t.pos, fontSize: 11 }, lineStyle: { color: t.pos, type: 'dashed', width: 1.5 } })
+    if (bl != null) lines.push({ xAxis: bl, label: { formatter: `Mix ${fmtUsd(bl, 0)}`, position: 'start', color: t.text, fontSize: 11 }, lineStyle: { color: t.text, type: 'dashed', width: 1.5 } })
     return {
       animation: false,
       grid: { left: 150, right: 24, top: 40, bottom: 28 },
@@ -112,7 +112,7 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
       <h3>Football field <span className="muted">per-share value; tick = median / base</span></h3>
       <div ref={ref} className="chart" style={{ height: rows.length * 24 + 56 }} role="img" aria-label={`Football field of value ranges for ${r.ticker} against price ${fmtUsd(r.price)}`} />
       <div className="legend">
-        {(['dcf', 'peer', 'history', 'range52w', 'blend'] as const).map((k) => <span key={k}><i style={{ background: color[k] }} />{{ dcf: 'DCF bear–bull', peer: 'Peers 25th–75th', history: 'Own history 25th–75th', range52w: '52-week range', blend: 'Blended' }[k]}</span>)}
+        {(['dcf', 'peer', 'history', 'range52w', 'blend'] as const).map((k) => <span key={k}><i style={{ background: color[k] }} />{{ dcf: 'DCF bear–bull', peer: 'Peers 25th–75th', history: 'Own history 25th–75th', range52w: '52-week range', blend: 'DCF + multiples mix' }[k]}</span>)}
       </div>
     </section>
   )

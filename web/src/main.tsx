@@ -1,9 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import './index.css'
-import { CompanyPage, SearchPage } from './pages/Pages'
+import { ErrorBoundary, NotFound } from './components/Shell'
+
+// One chunk per route: the Search page ships without the valuation UI or charts.
+const SearchPage = lazy(() => import('./pages/SearchPage'))
+const CompanyPage = lazy(() => import('./pages/CompanyPage'))
 
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } })
 
@@ -11,11 +15,15 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={qc}>
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<SearchPage />} />
-          <Route path="/c/:ticker" element={<CompanyPage />} />
-          <Route path="*" element={<SearchPage />} />
-        </Routes>
+        <ErrorBoundary>
+          <Suspense fallback={<div className="state" role="status"><span className="spinner" aria-hidden="true" />Loading…</div>}>
+            <Routes>
+              <Route path="/" element={<SearchPage />} />
+              <Route path="/c/:ticker/:tab?" element={<CompanyPage />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

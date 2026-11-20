@@ -1,17 +1,16 @@
-import * as echarts from 'echarts/core'
-import { BarChart, HeatmapChart, LineChart, ScatterChart } from 'echarts/charts'
-import { GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, TooltipComponent, VisualMapComponent } from 'echarts/components'
-import { CanvasRenderer } from 'echarts/renderers'
+import type { ECharts, EChartsCoreOption } from 'echarts/core'
 import { useEffect, useRef, useState } from 'react'
 
-echarts.use([BarChart, LineChart, ScatterChart, HeatmapChart, GridComponent, LegendComponent, TooltipComponent, MarkLineComponent, MarkAreaComponent, VisualMapComponent, CanvasRenderer])
-
-const VARS = ['text', 'muted', 'border', 'surface', 'accent', 'pos', 'neg', 'warn', 'chart-line'] as const
-export type ChartTheme = Record<(typeof VARS)[number], string>
+// chart key -> CSS custom property (shadcn-style token names in index.css)
+const VARS = {
+  text: 'foreground', muted: 'muted-foreground', border: 'border', surface: 'card', accent: 'primary',
+  under: 'undervalued', over: 'overvalued', warn: 'warn', 'chart-line': 'chart-line', 'heat-under': 'heat-under', 'heat-over': 'heat-over',
+} as const
+export type ChartTheme = Record<keyof typeof VARS, string>
 
 const read = (): ChartTheme => {
   const cs = getComputedStyle(document.documentElement)
-  return Object.fromEntries(VARS.map((v) => [v, cs.getPropertyValue(`--${v}`).trim()])) as ChartTheme
+  return Object.fromEntries(Object.entries(VARS).map(([k, v]) => [k, cs.getPropertyValue(`--${v}`).trim()])) as ChartTheme
 }
 
 /** Chart colours come from CSS variables; re-read when the OS colour scheme flips. */
@@ -26,18 +25,26 @@ export function useChartTheme(): ChartTheme {
   return t
 }
 
-export function useEChart(option: echarts.EChartsCoreOption, onClick?: (p: { value?: unknown }) => void) {
+export function useEChart(option: EChartsCoreOption, onClick?: (p: { value?: unknown }) => void) {
   const el = useRef<HTMLDivElement>(null)
-  const chart = useRef<echarts.ECharts | null>(null)
+  const chart = useRef<ECharts | null>(null)
+  const opt = useRef(option)
+  opt.current = option
   const click = useRef(onClick)
   click.current = onClick
   useEffect(() => {
-    const c = echarts.init(el.current!)
-    chart.current = c
-    c.on('click', (p) => click.current?.(p as { value?: unknown }))
-    const ro = new ResizeObserver(() => c.resize())
-    ro.observe(el.current!)
-    return () => { ro.disconnect(); c.dispose(); chart.current = null }
+    let dead = false
+    let ro: ResizeObserver | undefined
+    import('./echartsSetup').then(({ echarts }) => {
+      if (dead || !el.current) return
+      const c = echarts.init(el.current)
+      chart.current = c
+      c.on('click', (p) => click.current?.(p as { value?: unknown }))
+      c.setOption(opt.current, true)
+      ro = new ResizeObserver(() => c.resize())
+      ro.observe(el.current)
+    })
+    return () => { dead = true; ro?.disconnect(); chart.current?.dispose(); chart.current = null }
   }, [])
   useEffect(() => { chart.current?.setOption(option, true) }, [option])
   return el

@@ -33,7 +33,7 @@ export function SensitivityHeatmap({ grid, stale, onPick }: { grid: SensitivityG
       },
       xAxis: { type: 'category', data: grid.x.values.map((v) => axisFmt(grid.x.param, v)), name: label(grid.x.param), nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: t.muted }, axisLabel: { color: t.muted }, axisLine: { show: false }, axisTick: { show: false } },
       yAxis: { type: 'category', data: grid.y.values.map((v) => axisFmt(grid.y.param, v)), name: label(grid.y.param), nameTextStyle: { color: t.muted }, axisLabel: { color: t.muted }, axisLine: { show: false }, axisTick: { show: false } },
-      visualMap: { show: false, type: 'continuous', dimension: 3, min: -0.5, max: 0.5, inRange: { color: [t.neg, t.surface, t.pos] }, outOfRange: { color: t.border } },
+      visualMap: { show: false, type: 'continuous', dimension: 3, min: -0.5, max: 0.5, inRange: { color: [t["heat-over"], t.surface, t["heat-under"]] }, outOfRange: { color: t.border } },
       series: [{
         type: 'heatmap', data,
         label: { show: true, color: t.text, fontSize: 11, formatter: (p: { value: Cell }) => (p.value[2] == null ? '' : `$${Math.round(p.value[2])}`) },

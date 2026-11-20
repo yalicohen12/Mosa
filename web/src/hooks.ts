@@ -1,5 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { buildSearch, type Origin, type Rec } from './urlstate'
 import { ApiError, getCompany, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
 import type { Assumptions, AxisSpec, RIAssumptions, SensParam } from './api/types'
 
@@ -17,7 +19,27 @@ export const useCompany = (ticker: string) =>
 
 export function useTickerSearch(q: string) {
   const d = useDebouncedValue(q.trim(), 200)
-  return useQuery({ queryKey: ['search', d], queryFn: ({ signal }) => searchTickers(d, signal), enabled: d.length > 0, placeholderData: keepPreviousData })
+  const r = useQuery({ queryKey: ['search', d], queryFn: ({ signal }) => searchTickers(d, signal), enabled: d.length > 0, placeholderData: keepPreviousData })
+  // `settled`: the hits on screen answer exactly what is typed right now
+  return { ...r, settled: d === q.trim() && !r.isPlaceholderData && !r.isFetching }
+}
+
+export function useDocTitle(title: string) {
+  useEffect(() => { document.title = title }, [title])
+}
+
+/** Mirrors the assumptions that differ from their scenario into the query string (replace, debounced), so the URL is a shareable valuation. */
+export function useUrlSync(origin: Origin, a: object | null, base: object | undefined) {
+  const nav = useNavigate()
+  const { search } = useLocation()
+  useEffect(() => {
+    if (!a || !base) return
+    const id = setTimeout(() => {
+      const q = buildSearch(origin, a as Rec, base as Rec)
+      if (q !== search) nav({ search: q }, { replace: true })
+    }, 300)
+    return () => clearTimeout(id)
+  }, [origin, a, base, search, nav])
 }
 
 /** Result view: last good data survives 422s; `stale` drives dimming. */

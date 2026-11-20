@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, putPeers } from '../api/client'
-import type { CompanyReady, HistStats, MultipleKey, RelativeReady } from '../api/types'
+import type { AnyReady, HistStats, MultipleKey, RelativeReady } from '../api/types'
 import { fmtBig, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
 import { useRelative } from '../hooks'
-import { CHART_MULT, CORE, fieldRows, MULT, pctileText } from '../relative'
+import { CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multsFor, pctileText } from '../relative'
 import { useChartTheme, useEChart } from '../theme'
 
 const LBL = Object.fromEntries(MULT) as Record<MultipleKey, string>
@@ -13,10 +13,11 @@ const MAX_PEERS = 15
 const NM = <span className="nm" title="Not meaningful: non-positive denominator, or too few values">n/m</span>
 const x = (v: number | null | undefined) => (v == null ? NM : fmtX(v))
 
-export function RelativeTab({ company }: { company: CompanyReady }) {
+export function RelativeTab({ company }: { company: AnyReady }) {
   const [w, setW] = useState(0.5)
   const q = useRelative(company.ticker, w)
   const d = q.data
+  const ri = company.model === 'ri'
   return (
     <div className="stack">
       {q.isPending && <div className="state" role="status"><span className="spinner" aria-hidden="true" />Loading peers and multiples for {company.ticker}… the first load of a ticker takes about 10 seconds.</div>}
@@ -25,12 +26,12 @@ export function RelativeTab({ company }: { company: CompanyReady }) {
       {d?.status === 'ready' && d.ticker === company.ticker && (
         <div className={`stack ${q.stale ? 'stale' : ''}`} aria-busy={q.stale}>
           <div className="rel-top">
-            <BlendCard r={d} w={w} setW={setW} />
-            <FootballField r={d} />
+            <BlendCard r={d} w={w} setW={setW} ri={ri} />
+            <FootballField r={d} ri={ri} />
           </div>
-          <MultiplesTable r={d} company={company} />
-          <HistoryCharts r={d} />
-          <PeersPanel r={d} ticker={company.ticker} fetching={q.isFetching} />
+          <MultiplesTable r={d} company={company} ri={ri} />
+          <HistoryCharts r={d} ri={ri} />
+          <PeersPanel r={d} ticker={company.ticker} fetching={q.isFetching} ri={ri} />
           <p className="muted rel-caveat">
             Caveats: peer sets are rough (industry lists padded by sector, picked by size) so edit them; own-history multiples use restated
             financials; EV excludes operating leases (ADR 011, consistent with US-GAAP EBITDA/EBIT after lease cost), unlike the DCF bridge.
@@ -41,7 +42,7 @@ export function RelativeTab({ company }: { company: CompanyReady }) {
   )
 }
 
-function BlendCard({ r, w, setW }: { r: RelativeReady; w: number; setW: (n: number) => void }) {
+function BlendCard({ r, w, setW, ri }: { r: RelativeReady; w: number; setW: (n: number) => void; ri?: boolean }) {
   const b = r.blended
   const up = b ? b.mid / r.price - 1 : null
   const used = b?.dcf_weight
@@ -60,19 +61,19 @@ function BlendCard({ r, w, setW }: { r: RelativeReady; w: number; setW: (n: numb
       {used != null && used !== w && <div className="muted">Weight used: {Math.round(used * 100)}% (the other side is unavailable).</div>}
       <dl className="blend-rule">
         <dt>Rule</dt>
-        <dd>Blend = w × DCF + (1 − w) × relative, applied to bear / base / bull (low / mid / high).</dd>
+        <dd>Blend = w × {ri ? 'residual income' : 'DCF'} + (1 − w) × relative, applied to bear / base / bull (low / mid / high).</dd>
         <dt>Relative feeds on</dt>
-        <dd>Median of peer-implied values over the usable profit multiples ({(r.relative_value?.basis ?? CORE).map((k) => LBL[k]).join(', ') || 'none'}). P/B, P/S and EV/Sales are shown but excluded because they ignore margins.</dd>
-        <dt>DCF</dt>
+        <dd>Median of peer-implied values over the usable profit multiples ({(r.relative_value?.basis ?? CORE).map((k) => LBL[k]).join(', ') || 'none'}). {ri ? 'Financials use P/E, P/B and P/TBV only.' : 'P/B, P/S and EV/Sales are shown but excluded because they ignore margins.'}</dd>
+        <dt>{ri ? 'Residual income' : 'DCF'}</dt>
         <dd>{r.dcf ? `${fmtUsd(r.dcf.low, 0)} / ${fmtUsd(r.dcf.mid, 0)} / ${fmtUsd(r.dcf.high, 0)}` : 'unavailable'}; relative {r.relative_value ? `${fmtUsd(r.relative_value.low, 0)} / ${fmtUsd(r.relative_value.mid, 0)} / ${fmtUsd(r.relative_value.high, 0)}` : 'unavailable'}.</dd>
       </dl>
     </section>
   )
 }
 
-function FootballField({ r }: { r: RelativeReady }) {
+function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
   const t = useChartTheme()
-  const rows = useMemo(() => fieldRows(r.football_field.bars), [r.football_field.bars])
+  const rows = useMemo(() => fieldRows(r.football_field.bars, multsFor(ri)), [r.football_field.bars, ri])
   const bl = r.blended?.mid
   const color = { dcf: t.accent, peer: t['chart-line'], history: t.warn, range52w: t.muted, blend: t.pos }
   const option = useMemo(() => {
@@ -117,7 +118,7 @@ function FootballField({ r }: { r: RelativeReady }) {
   )
 }
 
-function daFlags(r: RelativeReady, company: CompanyReady): { text: string; title: string }[] {
+function daFlags(r: RelativeReady, company: AnyReady): { text: string; title: string }[] {
   const out: { text: string; title: string }[] = []
   for (const d of company.data_quality)
     if (d.field === 'da' || /_from_fy|da_partial/.test(d.field)) out.push({ text: /^ttm_/.test(d.field) ? 'TTM D&A from FY' : 'D&A partial', title: d.msg })
@@ -125,7 +126,7 @@ function daFlags(r: RelativeReady, company: CompanyReady): { text: string; title
   return out
 }
 
-function MultiplesTable({ r, company }: { r: RelativeReady; company: CompanyReady }) {
+function MultiplesTable({ r, company, ri }: { r: RelativeReady; company: AnyReady; ri: boolean }) {
   const flags = daFlags(r, company)
   return (
     <section className="card">
@@ -134,7 +135,7 @@ function MultiplesTable({ r, company }: { r: RelativeReady; company: CompanyRead
         <table className="forecast mult">
           <thead><tr><th>Multiple</th><th>{r.ticker}</th><th>Peer median</th><th>Peer 25th–75th</th><th>Own median</th><th>Own 25th–75th</th><th>Own percentile</th><th>In blend</th></tr></thead>
           <tbody>
-            {MULT.map(([k, l]) => {
+            {multsFor(ri).map(([k, l]) => {
               const p = r.peers.stats[k], h = r.history.stats[k]
               return (
                 <tr key={k}>
@@ -145,7 +146,7 @@ function MultiplesTable({ r, company }: { r: RelativeReady; company: CompanyRead
                   <td>{x(h?.median)}</td>
                   <td>{h ? `${fmtX(h.p25)} – ${fmtX(h.p75)}` : NM}</td>
                   <td>{h?.percentile != null ? pctileText(h.percentile) : NM}</td>
-                  <td>{CORE.includes(k) ? (r.relative_value?.basis.includes(k) ? 'yes' : <span className="nm">n/m</span>) : <span className="muted">no</span>}</td>
+                  <td>{CORE.includes(k) || (ri && k !== 'pb') ? (r.relative_value?.basis.includes(k) ? 'yes' : <span className="nm">n/m</span>) : <span className="muted">no</span>}</td>
                 </tr>
               )
             })}
@@ -189,16 +190,17 @@ function HistChart({ k, r }: { k: MultipleKey; r: RelativeReady }) {
   )
 }
 
-function HistoryCharts({ r }: { r: RelativeReady }) {
+function HistoryCharts({ r, ri }: { r: RelativeReady; ri: boolean }) {
   return (
     <section>
       <h3>Multiples vs own history <span className="muted">line = quarterly TTM multiple; band = 25th–75th; dashed = median; dot = now</span></h3>
-      <div className="mini-grid">{CHART_MULT.map((k) => <HistChart key={k} k={k} r={r} />)}</div>
+      <div className="mini-grid">{(ri ? FIN_MULT : CHART_MULT).map((k) => <HistChart key={k} k={k} r={r} />)}</div>
     </section>
   )
 }
 
-function PeersPanel({ r, ticker, fetching }: { r: RelativeReady; ticker: string; fetching: boolean }) {
+function PeersPanel({ r, ticker, fetching, ri }: { r: RelativeReady; ticker: string; fetching: boolean; ri: boolean }) {
+  const MULTS = multsFor(ri)
   const qc = useQueryClient()
   const current = useMemo(() => r.peers.rows.map((p) => p.ticker), [r.peers.rows])
   const [draft, setDraft] = useState<string[]>(current)
@@ -226,12 +228,12 @@ function PeersPanel({ r, ticker, fetching }: { r: RelativeReady; ticker: string;
       <h3>Peers <span className="muted">{r.peers.source === 'custom' ? 'custom set' : 'default set: closest in market cap within industry/sector'}</span></h3>
       <div className="scroll">
         <table className="forecast mult">
-          <thead><tr><th>Ticker</th><th className="left">Name</th><th>Mkt cap</th>{MULT.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
+          <thead><tr><th>Ticker</th><th className="left">Name</th><th>Mkt cap</th>{MULTS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
           <tbody>
             {r.peers.rows.map((p) => (
-              <tr key={p.ticker}><th>{p.ticker}{p.flags?.length ? <span className="badge warn" title={p.flags.includes('da_partial') ? 'D&A incomplete: EV/EBITDA overstated' : 'TTM D&A taken from the latest fiscal year'}>D&A</span> : null}</th><td className="left">{p.name}</td><td>{fmtBig(p.market_cap)}</td>{MULT.map(([k]) => <td key={k}>{x(p.multiples[k])}</td>)}</tr>
+              <tr key={p.ticker}><th>{p.ticker}{p.flags?.length ? <span className="badge warn" title={p.flags.includes('da_partial') ? 'D&A incomplete: EV/EBITDA overstated' : 'TTM D&A taken from the latest fiscal year'}>D&A</span> : null}</th><td className="left">{p.name}</td><td>{fmtBig(p.market_cap)}</td>{MULTS.map(([k]) => <td key={k}>{x(p.multiples[k])}</td>)}</tr>
             ))}
-            <tr className="mark"><th>Median</th><td /><td />{MULT.map(([k]) => <td key={k}>{x(r.peers.stats[k]?.median)}</td>)}</tr>
+            <tr className="mark"><th>Median</th><td /><td />{MULTS.map(([k]) => <td key={k}>{x(r.peers.stats[k]?.median)}</td>)}</tr>
           </tbody>
         </table>
       </div>

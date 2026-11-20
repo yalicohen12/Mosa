@@ -26,6 +26,7 @@ Defaults are a starting point: every number is editable in the UI, and each show
 |---|---|---|
 | **Normal** | median of the last ~5 fiscal-year margins and TTM, kept within **±5 points** of today's margin | clamp to **-10% … +60%** |
 | **Cyclical, today's margin within 10 pts of its all-years median** | median of all fiscal years (up to 6) | same |
+| **Commodity producer** (SIC 1000-1499, 2900-2999) | same rules, but the "median" is over the **latest 3 fiscal years** only (the all-years median is dominated by the 2021-22 price boom) | same |
 | **Cyclical, today's margin >10 pts from the median** | base = **midpoint** of the median and today's margin; margin falls to it in **3 years** if today's is the peak | |
 | **Cyclical, profitable now, median below 10%** (loss-heavy history) | floored at 10%, flagged | |
 | **Loss-making** (target below **2%**) | **10% placeholder**, reached over **10 years**, flagged PLACEHOLDER | |
@@ -66,6 +67,15 @@ Known side effects: NVDA and AVGO are semiconductors, so they get the cyclical c
 | Energy | XOM | 13% | 13% | CAGR on commodity swings |
 | Loss-maker | RIVN | 15% | 10% | placeholder |
 
+## 6b. Regulated utilities (SIC 4900-4999): capex fades to D&A x (1+g)
+Utilities spend 1.5-2.5x D&A on rate-base build-out (DUK capex 44% of revenue vs D&A 24%), so FCFF is negative today. Holding that capex forever (the engine's terminal year only floors capex at D&A) gives a negative value (DUK -$32 vs $131). Rule: `capex_pct_rev_start = max(3y mean capex, D&A)` (also floors tag-gap capex, e.g. AEP), `capex_pct_rev_end = D&A x (1 + terminal growth)`; the engine interpolates linearly over the horizon. Other sectors are unchanged. Known limit: NEE stays near half of price because its working-capital default is clamped at +40% of revenue change, a separate issue.
+
+## 6c. Damodaran industry inputs (beta fallback, exit multiple)
+Company -> Damodaran industry via `app/data/industry_map.py` (Yahoo industry, else SIC range, else none; see [sources](../data/sources.md)). With a match:
+- **Exit multiple** = industry EV/EBITDA (positive-earnings firms, median), clamped to **6-25x**; 12x when unmatched or the industry has no EV/EBITDA. It only drives the **exit-multiple terminal method** (and the scenario/Monte Carlo legs that use it). The default terminal method is Gordon, so **the headline base/blended value does not change**. Many industry medians sit above the cap (semis 34.8x, software/internet 30x, autos 47.8x -> 25x) and a few below (E&P 5.1x -> 6x).
+- **Beta** is only a fallback when the 5y regression fails: Damodaran unlevered beta x (1 + (1 - tax) x D/E), with the same market D/E (debt + leases over market cap, debt weight capped 60%) and tax rate used elsewhere. Simplification: no cash adjustment, current rather than target D/E.
+- A data-quality **info** note states the industry used and any clamp. Financials (residual income) keep their own inputs.
+
 ## 7. Every judgement number in one place (change these if you disagree)
 
 | Number | Where | Meaning |
@@ -83,6 +93,8 @@ Known side effects: NVDA and AVGO are semiconductors, so they get the cyclical c
 | 10% over 10 yrs | `LOSS_MAKER_TARGET` | placeholder |
 | ±3 pts growth, ±2 pts margin | scenarios | |
 | 25/50/25 | blend weights | |
+| D&A x (1+g) | utility terminal capex (`is_utility`) | rate base grows with g |
+| 6-25x | exit multiple clamp | applied to Damodaran industry EV/EBITDA |
 | 5 years, 6 FY | history windows | shorter than a full memory cycle |
 
 ## 8. Questions for review

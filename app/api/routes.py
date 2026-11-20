@@ -7,23 +7,38 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.data import beta as beta_mod
 from app.data import edgar, macro as macro_mod, prices, service
+from app.data.industry_map import industry_row
 from app.data.errors import DataError, EdgarUnavailable, InsufficientHistory, NoFinancials, PriceUnavailable, TickerNotFound
 from app.engine.dcf import value
 from app.engine.defaults import MacroInputs, derive_assumptions, scenarios
 from app.engine.inputs import BaseInputs, base_from_fundamentals
 from app.engine import montecarlo
+from app.api import ri as ri_api
+from app.engine import residual_income as ri_eng, ri_montecarlo
 from app.engine.schemas import (LIMITS, MIN_SPREAD, Assumptions, MCConfig, MCRequest, MCResult, ScenarioSet, SensitivityGrid, SensitivityRequest,
                                 ValuationRequest, ValuationResult)
 from app.engine.sensitivity import sensitivity
 
 router = APIRouter(prefix="/api")
+
+
+class ValuationRequest(ValuationRequest):  # accepts either model's assumptions; "model" is implied by the company (ponytail: no explicit discriminator)
+    assumptions: Assumptions | ri_eng.RIAssumptions
+
+
+class SensitivityRequest(SensitivityRequest):
+    assumptions: Assumptions | ri_eng.RIAssumptions
+
+
+class MCRequest(MCRequest):
+    assumptions: Assumptions | ri_eng.RIAssumptions
 CTX_TTL = 3600  # seconds
 BLEND = {"bear": 0.25, "base": 0.50, "bull": 0.25}
 
 
 @dataclass
 class Ctx:
-    base: BaseInputs
+    base: object  # BaseInputs (fcff) or RIBase (financials)
     payload: dict
     made: float = field(default_factory=time.time)
 
@@ -41,14 +56,18 @@ def _build(ticker: str) -> Ctx:
     px = prices.get_prices(ticker)
     meta = {"ticker": f.ticker, "name": f.name, "sector": px.sector, "industry": px.industry, "sector_model": f.sector_model,
             "as_of": px.last_date.isoformat(), "price": px.last_price}
-    if f.sector_model != "fcff":
+    if f.sector_model != "fcff" and f.sector_model != "residual_income":
         reason = "REIT (FFO-based model not built)" if f.sector_model == "unsupported" else "Financial company: residual-income model is planned (phase 5)"
         return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": reason, **meta})
-    base = base_from_fundamentals(f, px.last_price, px.splits)
+    ri = f.sector_model == "residual_income"
+    base = None if ri else base_from_fundamentals(f, px.last_price, px.splits)
     dq = [{"field": x.field or x.code, "severity": x.severity, "msg": x.message or x.code} for x in f.quality.flags
-          if x.severity in ("warn", "critical") and not x.code.startswith(("quarter_gap", "tag_fallback"))]
+          if x.severity in ("warn", "critical") and not x.code.startswith(("quarter_gap", "tag_fallback"))
+          and not (x.code == "sector_unsupported" and f.sector_model == "residual_income")]
+    ind = None
     try:
         mc = macro_mod.get_macro()
+        ind = industry_row(mc.industry, px.industry, f.sic)
         rf, erp = mc.rf_10y, mc.erp
         dq += [{"field": x.code, "severity": x.severity, "msg": x.message or x.code} for x in mc.flags]
     except DataError:
@@ -58,7 +77,17 @@ def _build(ticker: str) -> Ctx:
         b = beta_mod.compute_beta(ticker).adjusted
     except (InsufficientHistory, DataError):
         b = None
-    a, prov, ddq, anchors = derive_assumptions(f, MacroInputs(risk_free=rf, erp=erp, beta_adjusted=b), base)
+    macro = MacroInputs(risk_free=rf, erp=erp, beta_adjusted=b)
+    if ind and not ri:  # financials: unlevered beta x D/E is meaningless and the RI model has its own inputs
+        macro.industry_beta, macro.industry_ev_ebitda = ind.unlevered_beta, ind.ev_ebitda
+        raw = ind.ev_ebitda
+        dq.append({"field": "industry", "severity": "info", "msg": f"Damodaran industry: {ind.name} (unlevered beta {ind.unlevered_beta}"
+                   + (f", EV/EBITDA {raw:.1f}x" + (f" clamped to {min(max(raw, 6), 25):g}x" if not 6 <= raw <= 25 else "") if raw else "") + ")"})
+    if ri:
+        weekly = [[x.date.isoformat(), round(x.close, 2)] for x in px.bars[::5][-262:]]
+        rbase, payload = ri_api.build(f, px, macro, meta, dq, weekly)
+        return Ctx(rbase, payload)
+    a, prov, ddq, anchors = derive_assumptions(f, macro, base)
     sc = scenarios(a, anchors)
     sv = {k: value(base, getattr(sc, k), reverse=False).value_per_share for k in BLEND}
     sv["blended"] = sum(sv[k] * w for k, w in BLEND.items())
@@ -90,6 +119,12 @@ def _get(ticker: str) -> Ctx:
     return c
 
 
+def _ri(a) -> ri_eng.RIAssumptions:
+    if not isinstance(a, ri_eng.RIAssumptions):
+        raise HTTPException(422, "residual-income company: send RI assumptions")
+    return a
+
+
 def _ready(ticker: str) -> Ctx:
     c = _get(ticker)
     if c.payload["status"] != "ready":
@@ -114,27 +149,36 @@ def company(ticker: str):
     return _get(ticker).payload
 
 
-@router.post("/companies/{ticker}/valuation", response_model=ValuationResult)
+@router.post("/companies/{ticker}/valuation", response_model=ValuationResult | ri_eng.RIResult)
 def valuation(ticker: str, req: ValuationRequest, reverse: bool = True):
     c = _ready(ticker)
+    if c.payload.get("model") == "ri":
+        return ri_eng.ri_value(c.base, _ri(req.assumptions), reverse=reverse)
     return value(c.base, req.assumptions, reverse=reverse)
 
 
 @router.post("/companies/{ticker}/sensitivity", response_model=SensitivityGrid)
 def sens(ticker: str, req: SensitivityRequest):
-    return sensitivity(_ready(ticker).base, req.assumptions, req.x, req.y)
+    c = _ready(ticker)
+    if c.payload.get("model") == "ri":
+        return ri_eng.ri_sensitivity(c.base, _ri(req.assumptions), req.x, req.y)
+    return sensitivity(c.base, req.assumptions, req.x, req.y)
 
 
 @router.post("/companies/{ticker}/montecarlo/defaults", response_model=MCConfig)
 def mc_defaults(ticker: str, req: ValuationRequest):
     """Default distributions + correlations centred on the given assumptions (to populate the editor)."""
-    _ready(ticker)
+    c = _ready(ticker)
+    if c.payload.get("model") == "ri":
+        return ri_montecarlo.default_config(_ri(req.assumptions))
     return montecarlo.default_config(req.assumptions)
 
 
 @router.post("/companies/{ticker}/montecarlo", response_model=MCResult)
 def mc(ticker: str, req: MCRequest):
     c = _ready(ticker)
+    if c.payload.get("model") == "ri":
+        req = req.model_copy(update={"assumptions": _ri(req.assumptions)})
     try:
         return montecarlo.run(c.base, req.assumptions, req.config, req.n, req.seed)
     except np.linalg.LinAlgError as e:

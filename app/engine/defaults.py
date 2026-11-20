@@ -15,7 +15,7 @@ class MacroInputs:
     risk_free: float
     erp: float
     beta_adjusted: float | None = None
-    industry_beta: float | None = None
+    industry_beta: float | None = None  # Damodaran UNLEVERED beta; relevered to the company's D/E in derive_assumptions
     industry_ev_ebitda: float | None = None
 
 
@@ -28,11 +28,19 @@ CYCLICAL_SIC = [(1000, 1499), (2800, 2829), (2860, 2899), (2900, 2999), (3300, 3
 
 
 CYCLICAL_GROWTH_CAP = 0.15  # placeholders, not data: see docs/models/dcf-fcff.md
+COMMODITY_MARGIN_YEARS = 3  # commodity margin target = median of the latest N fiscal years
+COMMODITY_SIC = [(1000, 1499), (2900, 2999)]  # oil/gas, mining, refining: revenue follows price, not volume
+COMMODITY_GROWTH_CAP = 0.04  # placeholder ~ nominal GDP: the 5y CAGR starts at the 2020 trough
+SECULAR_CAGR = 0.25  # placeholder: above this (and always profitable) a cyclical-SIC name is not treated as cyclical
 CYCLICAL_PEAK_CONVERGE = 3  # years for a peak margin to fall to target (default 5)
 
 
 def is_cyclical(sic: int | None) -> bool:
     return sic is not None and any(lo <= sic <= hi for lo, hi in CYCLICAL_SIC)
+
+
+def is_utility(sic: int | None) -> bool:  # electric/gas/water utilities: rate-base growth keeps capex above D&A
+    return sic is not None and 4900 <= sic <= 4999
 
 
 def _clamp(x: float, lo: float, hi: float) -> float:
@@ -47,6 +55,8 @@ def _mean(xs):
     xs = [x for x in xs if x is not None]
     return sum(xs) / len(xs) if xs else None
 
+SHARE_STEP, REV_DROP = 0.15, 0.25  # q/q thresholds for the separation warning
+
 
 def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) -> tuple[Assumptions, dict[str, str], list[dict], tuple[float, float] | None]:
     """-> (base Assumptions, provenance per field, data-quality notes [{field,severity,msg}], (bear, bull) target margins for cyclicals else None)."""
@@ -57,6 +67,15 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     last3 = fy[-3:]
     ttm = f.ttm or (fy[-1] if fy else None)
     rf = macro.risk_free
+
+    # corporate action / separation guard: big q/q steps in shares or revenue make TTM revenue and share count inconsistent
+    qs = [q.income for q in f.quarterly[-6:]]
+    for x, y in zip(qs, qs[1:]):
+        if (x.diluted_shares and y.diluted_shares and abs(y.diluted_shares / x.diluted_shares - 1) > SHARE_STEP) or \
+           (x.revenue and y.revenue and y.revenue / x.revenue - 1 < -REV_DROP):
+            note("diluted_shares", "diluted shares or quarterly revenue jumped between recent quarters: spin-off, separation or other corporate action suspected; "
+                 "TTM revenue, share count and net debt may be on different bases, so the valuation is unreliable", "critical")
+            break
 
     # --- discount-rate inputs first: cost of debt feeds the lease interest add-back used for margins
     debts = [p.balance.total_debt for p in fy[-3:] if p.balance.total_debt is not None]
@@ -84,6 +103,10 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     prev = build_ttm(f.quarterly[-8:-4]) if len(f.quarterly) >= 8 else None
     yoy = _ratio(ttm.income.revenue, prev.income.revenue) - 1 if ttm and prev and prev.income.revenue else None
     cyc = is_cyclical(f.sic)
+    if cyc and cagr is not None and cagr > SECULAR_CAGR and all(p.income.revenue and p.income.ebit / p.income.revenue > 0 for p in fy):
+        # secular grower in a cyclical SIC (e.g. NVDA): profitable every year and compounding fast, so a through-cycle mean would understate it
+        cyc = False
+        note("revenue_growth_y1", f"SIC {f.sic} is cyclical but 5y CAGR {cagr:.0%} with profit every year: treated as a secular grower", "info")
     if cyc and cagr is not None:
         g1 = cagr
         prov["revenue_growth_y1"] = f"{label} {cagr:.1%} (cyclical industry: single-year growth ignored)"
@@ -101,7 +124,8 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     else:
         g1, prov["revenue_growth_y1"] = 0.05, "no history: 5% placeholder"
         note("revenue_growth_y1", "no usable revenue history; growth is a placeholder", "critical")
-    ghi = CYCLICAL_GROWTH_CAP if cyc else 0.30  # PLACEHOLDER cap for cyclicals: trailing revenue is usually near a peak
+    commodity = cyc and f.sic is not None and any(lo <= f.sic <= hi for lo, hi in COMMODITY_SIC)
+    ghi = COMMODITY_GROWTH_CAP if commodity else CYCLICAL_GROWTH_CAP if cyc else 0.30  # PLACEHOLDER cap for cyclicals: trailing revenue is usually near a peak
     g1c = _clamp(g1, -0.10, ghi)
     if g1c != g1:
         prov["revenue_growth_y1"] += f" (clamped to [-10%, {ghi:.0%}]" + ("; cyclical placeholder cap)" if cyc else ")")
@@ -119,12 +143,13 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         note("ebit_margin_start", "no TTM EBIT; using historical median or 10%")
     through = [m for m in (margin(p) for p in fy) if m is not None]
     if cyc and len(through) >= 4:  # through-cycle: median of all fiscal years, NOT tied to today's (peak or trough) margin
-        target = statistics.median(through)
+        # commodity producers: latest 3 FYs only; the all-years median is dominated by the 2021-22 price boom
+        target = statistics.median(through[-COMMODITY_MARGIN_YEARS:] if commodity else through)
     else:
         target = _clamp(statistics.median(hist) if hist else start, start - 0.05, start + 0.05)
     raw_target, target = target, _clamp(target, -0.10, 0.60)
     prov["ebit_margin_start"] = f"TTM EBIT margin {start:.1%}" + (" (+ lease interest add-back)" if base.leases else "")
-    prov["ebit_margin_target"] = (f"through-cycle: median of {len(through)} fiscal-year margins (cyclical industry)" if cyc and len(through) >= 4
+    prov["ebit_margin_target"] = (f"through-cycle: median of {min(len(through), COMMODITY_MARGIN_YEARS) if commodity else len(through)} fiscal-year margins (cyclical industry)" if cyc and len(through) >= 4
                                   else f"median of {len(hist)} margins, kept within +/-5 pt of start")
     if cyc and len(through) >= 4 and abs(start - target) > 0.10:
         note("ebit_margin_target", f"cyclical industry: current margin {start:.0%} is far from the through-cycle {target:.0%}; "
@@ -161,8 +186,8 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         if pretax and pretax > 0 and p.income.income_tax is not None:
             rates.append(p.income.income_tax / pretax)
     if rates:
-        tax = _clamp(sum(rates) / len(rates), 0.10, 0.28)
-        prov["tax_rate"] = f"mean effective rate {sum(rates) / len(rates):.1%} over {len(rates)} FY (clamped to 10-28%)"
+        tax = _clamp(sum(rates) / len(rates), 0.10, 0.35)
+        prov["tax_rate"] = f"mean effective rate {sum(rates) / len(rates):.1%} over {len(rates)} FY (clamped to 10-35%)"
     else:
         tax, prov["tax_rate"] = 0.21, "no profitable years: 21% statutory"
         note("tax_rate", "no positive pretax income in the last 3 FY; using 21%")
@@ -183,6 +208,14 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     prov["da_pct_rev_start"] = prov["da_pct_rev_end"] = f"3y mean D&A / revenue = {da:.1%}"
     prov["capex_pct_rev_start"] = prov["capex_pct_rev_end"] = f"3y mean capex / revenue = {cx:.1%}"
     prov["sbc_pct_rev"] = f"3y mean SBC / revenue = {sbc:.1%}"
+    cx_end = cx
+    if is_utility(f.sic):
+        # rate-base build-out: capex >> D&A today can't be perpetual (a perpetuity of it gives negative FCFF); fade to D&A x (1+g)
+        cx_end = da * (1 + _clamp(min(0.025, rf - 0.0025), *LIMITS["terminal_growth"]))
+        cx = max(cx, da)  # also floors tag-gap capex (AEP) at D&A
+        prov["capex_pct_rev_start"] = f"utility: max(3y mean capex, D&A) / revenue = {cx:.1%}"
+        prov["capex_pct_rev_end"] = f"utility: D&A x (1 + terminal growth) = {cx_end:.1%}"
+        note("capex", "regulated utility: capex fades from the current build-out to D&A x (1+g) over the horizon", "info")
 
     # --- NWC = (current assets ex cash - current liabilities ex current debt)
     nwcs = []
@@ -199,14 +232,17 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         note("nwc", "working-capital tags missing; using 5% of revenue change")
 
     # --- discount rate
-    beta = macro.beta_adjusted if macro.beta_adjusted is not None else macro.industry_beta
+    mcap = (base.price or 0) * base.diluted_shares
+    dw = _clamp((base.debt + base.leases) / (base.debt + base.leases + mcap), 0, 0.60) if mcap else 0.0
+    beta = macro.beta_adjusted
+    if beta is None and macro.industry_beta is not None:  # Hamada: unlevered x (1 + (1-t) D/E), market D/E incl. leases, same D/E as debt_weight
+        beta = macro.industry_beta * (1 + (1 - tax) * dw / (1 - dw))
     if beta is None:
         beta = 1.0
         note("beta", "no regression or industry beta; using 1.0")
     beta = _clamp(beta, *LIMITS["beta"])
-    prov["beta"] = "Blume-adjusted 5y weekly regression vs SPY" if macro.beta_adjusted is not None else "industry beta / 1.0 fallback"
-    mcap = (base.price or 0) * base.diluted_shares
-    dw = _clamp((base.debt + base.leases) / (base.debt + base.leases + mcap), 0, 0.60) if mcap else 0.0
+    prov["beta"] = ("Blume-adjusted 5y weekly regression vs SPY" if macro.beta_adjusted is not None else
+                    "Damodaran industry unlevered beta relevered at market D/E" if macro.industry_beta is not None else "1.0 fallback")
     prov["debt_weight"] = "(debt + leases) / (debt + leases + market cap), capped at 60%"
     prov["risk_free"] = "FRED 10y Treasury"
     prov["equity_risk_premium"] = "Damodaran implied ERP" if macro.erp != 0.045 else "default 4.5% (no Damodaran file)"
@@ -224,7 +260,7 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         horizon_years=10, revenue_growth_y1=lim("revenue_growth_y1", g1), revenue_growth_end=None,
         ebit_margin_start=lim("ebit_margin_start", start), ebit_margin_target=lim("ebit_margin_target", target), margin_converge_years=converge,
         tax_rate=tax, da_pct_rev_start=lim("da_pct_rev_start", da), da_pct_rev_end=lim("da_pct_rev_end", da),
-        capex_pct_rev_start=lim("capex_pct_rev_start", cx), capex_pct_rev_end=lim("capex_pct_rev_end", cx),
+        capex_pct_rev_start=lim("capex_pct_rev_start", cx), capex_pct_rev_end=lim("capex_pct_rev_end", cx_end),
         nwc_pct_delta_rev=nwc, sbc_pct_rev=lim("sbc_pct_rev", sbc), risk_free=lim("risk_free", rf), beta=beta,
         equity_risk_premium=lim("equity_risk_premium", macro.erp), cost_of_debt_pretax=lim("cost_of_debt_pretax", kd), debt_weight=dw,
         terminal_growth=tg, exit_ebitda_multiple=em)

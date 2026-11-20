@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { MCConfig, MCResult, MCVarName, MCVariable, ReverseSolve } from '../api/types'
+import type { Model, MCConfig, MCResult, MCVarName, MCVariable, ReverseSolve } from '../api/types'
 import { fmtPct, fmtSignedPct, fmtUsd, fmtX } from '../format'
 import { addPair, hasPair, isEdited, isStale, mcKey, mcRun, mcReset, MC_VARS, patchVar, removePair, setRho, switchDist } from '../mc'
-import { useAssumptions, useMC } from '../store'
+import { useAssumptions, useMC, useRI } from '../store'
 import { useChartTheme, useEChart } from '../theme'
 
 type Unit = 'pct' | 'x'
@@ -214,15 +214,16 @@ function Breakeven({ r }: { r: MCResult }) {
   )
 }
 
-export function MonteCarloTab({ ticker }: { ticker: string }) {
-  const a = useAssumptions((s) => s.assumptions)
+export function MonteCarloTab({ ticker, model = 'fcff' }: { ticker: string; model?: Model }) {
+  const fcff = useAssumptions((s) => s.assumptions), ri = useRI((s) => s.assumptions)
+  const a = model === 'ri' ? ri : fcff
   const mc = useMC()
   // first open for this ticker: fetch defaults, then run once
   useEffect(() => {
     if (!a || useMC.getState().ticker === ticker) return
     useMC.getState().start(ticker)
-    void mcRun(ticker)
-  }, [ticker, a])
+    void mcRun(ticker, model)
+  }, [ticker, a, model])
 
   const key = mcKey(a, mc.config, mc.n, mc.seed)
   const stale = mc.result != null && isStale(mc.ranKey, key)
@@ -234,10 +235,10 @@ export function MonteCarloTab({ ticker }: { ticker: string }) {
     <div className="dcf">
       <aside className="panel" aria-label="Distributions">
         <div className="mc-actions">
-          <button type="button" className="primary" onClick={() => void mcRun(ticker)} disabled={mc.busy || !a}>
+          <button type="button" className="primary" onClick={() => void mcRun(ticker, model)} disabled={mc.busy || !a}>
             {mc.busy && <span className="spinner" aria-hidden="true" />}Run simulation
           </button>
-          <button type="button" disabled={mc.busy || !a} onClick={() => a && void mcReset(ticker, a)}>Reset distributions</button>
+          <button type="button" disabled={mc.busy || !a} onClick={() => a && void mcReset(ticker, a, model)}>Reset distributions</button>
         </div>
         <div className="mc-nseed">
           <label>Draws <input className="num" type="number" min={500} max={50000} step={500} value={mc.n} onChange={(e) => mc.patch({ n: Math.min(50000, Math.max(500, Math.round(+e.target.value) || 500)) })} /></label>
@@ -252,7 +253,7 @@ export function MonteCarloTab({ ticker }: { ticker: string }) {
       <div className={`results ${mc.busy ? 'stale' : ''}`} aria-busy={mc.busy}>
         {mc.error && <div className="banner critical" role="alert">Simulation failed: {mc.error}{r ? '. Showing the last successful run.' : ''}</div>}
         {stale && !mc.busy && <div className="banner warn" role="status">
-          Results are stale: {mc.ranKey && JSON.stringify(JSON.parse(mc.ranKey)[0]) !== JSON.stringify(a) ? 'the DCF assumptions' : 'the distributions'} changed since the last run. Press <strong>Run simulation</strong> to update.
+          Results are stale: {mc.ranKey && JSON.stringify(JSON.parse(mc.ranKey)[0]) !== JSON.stringify(a) ? 'the assumptions' : 'the distributions'} changed since the last run. Press <strong>Run simulation</strong> to update.
           {recentre && ' Your edited distributions stay centred on the earlier assumptions; use Reset distributions to re-centre them.'}
         </div>}
         {!r && !mc.error && <div className="state"><span className="spinner" aria-hidden="true" />Running simulation…</div>}

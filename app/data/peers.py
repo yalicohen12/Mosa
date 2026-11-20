@@ -16,6 +16,7 @@ from app import config
 from app.data import prices, service
 from app.data.errors import DataError
 from app.engine import relative
+from app.engine.ri_defaults import ri_base_from_financials
 from app.engine.inputs import base_from_fundamentals, ttm_metrics
 
 log = logging.getLogger(__name__)
@@ -82,26 +83,36 @@ def set_override(ticker: str, tickers: list[str] | None) -> list[str] | None:
     return clean or None
 
 
-def company_row(ticker: str) -> dict:
-    """Multiples for one company via our pipeline. Raises DataError/ValueError if unusable; returns a row dict otherwise."""
+def company_row(ticker: str, model: str = "fcff") -> dict:
+    """Multiples for one company via our pipeline. Raises DataError/ValueError if unusable; returns a row dict otherwise.
+    model "fcff": EV/profit multiples; "residual_income": P/E, P/B, P/TBV. Peers of the other kind are rejected."""
     hit = _row_cache.get(ticker)
-    if hit and time.time() - hit[0] < ROW_TTL:
+    if hit and hit[2] == model and time.time() - hit[0] < ROW_TTL:
         return hit[1]
     f = service.get_fundamentals(ticker)
-    if f.sector_model != "fcff":
-        raise ValueError("financial/REIT: not comparable with FCFF-model multiples")
+    if f.sector_model != model:
+        raise ValueError("not a financial: not comparable with P/E-P/B-P/TBV multiples" if model == "residual_income"
+                         else "financial/REIT: not comparable with FCFF-model multiples")
     px = prices.get_prices(ticker)
+    if model == "residual_income":
+        if f.financials is None:
+            raise ValueError("no financials block")
+        b = ri_base_from_financials(f.financials, px.last_price, px.splits, f.shares_outstanding)
+        row = {"ticker": ticker, "name": f.name, "price": px.last_price, "market_cap": px.last_price * b.diluted_shares,
+               "multiples": relative.fin_multiples(relative.fin_metrics(f.financials, b), px.last_price), "flags": []}
+        _row_cache[ticker] = (time.time(), row, model)
+        return row
     base = base_from_fundamentals(f, px.last_price, px.splits)
     row = {"ticker": ticker, "name": f.name, "price": px.last_price, "market_cap": px.last_price * base.diluted_shares,  # $M
            "multiples": relative.current_multiples(ttm_metrics(f), base, px.last_price),
            "flags": [x.code for x in f.quality.flags if x.code == "da_partial" or x.code.startswith("ttm_da")]}  # EV/EBITDA caveats
-    _row_cache[ticker] = (time.time(), row)
+    _row_cache[ticker] = (time.time(), row, model)
     return row
 
 
-def _try(ticker: str, min_mcap: float):
+def _try(ticker: str, min_mcap: float, model: str):
     try:
-        row = company_row(ticker)
+        row = company_row(ticker, model)
         if row["market_cap"] * 1e6 < min_mcap:
             return None, f"market cap ${row['market_cap'] / 1e3:.1f}B below ${min_mcap / 1e9:.0f}B"
         return row, None
@@ -111,18 +122,18 @@ def _try(ticker: str, min_mcap: float):
         return None, f"{type(e).__name__}: {e}"
 
 
-def resolve(ticker: str) -> dict:
+def resolve(ticker: str, model: str = "fcff") -> dict:
     """-> {source, rows, skipped:[{ticker, reason}]}. Default: first MAX_PEERS usable candidates; custom: all usable (no mcap filter)."""
     ticker = ticker.upper()
     custom = get_override(ticker)
     cands = custom if custom else candidates(ticker)[:MAX_PEERS * 3]
     with ThreadPoolExecutor(6) as ex:
-        res = list(ex.map(lambda s: _try(s, 0 if custom else MIN_MCAP), cands))
+        res = list(ex.map(lambda s: _try(s, 0 if custom else MIN_MCAP, model), cands))
     usable = [(s, row) for s, (row, _) in zip(cands, res) if row]
     skipped = [{"ticker": s, "reason": why} for s, (row, why) in zip(cands, res) if not row]
     if not custom:  # default: the MAX_PEERS usable candidates closest in size (log market cap) to the target
         try:
-            mc = company_row(ticker)["market_cap"]
+            mc = company_row(ticker, model)["market_cap"]
             usable.sort(key=lambda sr: abs(math.log(sr[1]["market_cap"] / mc)))
         except (DataError, ValueError, ZeroDivisionError):
             pass  # no target market cap: keep yfinance's weight order

@@ -1,4 +1,4 @@
-import type { Assumptions } from './api/types'
+import type { Assumptions, RIAssumptions } from './api/types'
 
 /** Local WACC for the terminal-growth slider hint only; the server is authoritative. */
 function waccHint(a: Assumptions) {
@@ -20,3 +20,16 @@ export function bounds(
 }
 
 export const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, v))
+
+/** Slider limits for the residual-income panel (the /company response carries none for RI). */
+export const RI_LIMITS: Record<string, [number, number]> = {
+  roe_start: [-0.1, 0.4], roe_end: [0.02, 0.35], payout: [0, 0.95], cost_of_equity: [0.04, 0.2],
+  terminal_growth: [-0.02, 0.06], persistence: [0, 1], horizon_years: [5, 10], risk_free: [0, 0.1],
+}
+/** terminal growth must stay <= risk-free and at least `minSpread` below Ke. */
+export function riBounds(field: keyof RIAssumptions, a: RIAssumptions, minSpread = 0.01): [number, number] {
+  let [lo, hi] = RI_LIMITS[field] ?? [-Infinity, Infinity]
+  if (field === 'terminal_growth') hi = Math.min(hi, a.risk_free, a.cost_of_equity - minSpread)
+  if (field === 'cost_of_equity') lo = Math.max(lo, a.terminal_growth + minSpread)
+  return [lo, Math.max(lo, hi)]
+}

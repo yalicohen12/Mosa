@@ -53,3 +53,19 @@ No `OperatingIncomeLoss`, no COGS, no capex, no classified balance sheet. Useful
 - **SIC routing verified:** AAPL 3571, XOM 2911, JPM 6021 and SOFI 6199 (both -> residual_income), GOOGL 7370.
 - **XOM** resolves to legacy CIK 34088 via `app/data/overrides.py`, but its last filing there is 2026-05-04, so `stale_filing` fires: new filings are under the holdco CIK and have no XBRL financials yet.
 - XOM FY2023 revenue: FY (344.6B) vs sum of quarters (339.5B) differ by 1.5% (restatement vintages).
+
+## Financials block (`Fundamentals.financials`, phase 5; only when `sector_model == "residual_income"`)
+Per FY (last 10) plus TTM, USD (shares in units). Routing by SIC: 6000-6399 and 6700-6799 except 6798, plus 6200-6299 (SCHW is 6211; JPM/BAC/COF 6021, SOFI 6199). Insurers (63xx) also route here today.
+
+| field | tags (first found wins, per period) | notes |
+|---|---|---|
+| `equity_common` | `StockholdersEquity` (existing balance fallback) minus `PreferredStockValue` / `PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount` | `StockholdersEquity` is parent-only, so NCI is already excluded (not subtracted twice) |
+| `tangible_equity` | `equity_common` - `Goodwill` - `IntangibleAssetsNetExcludingGoodwill` / `FiniteLivedIntangibleAssetsNet` | null if neither goodwill nor intangibles is reported; one missing counts as 0 |
+| `net_income_common` | `NetIncomeLossAvailableToCommonStockholdersBasic/Diluted`, else `NetIncomeLoss`/`ProfitLoss` minus preferred dividends (`PreferredStockDividendsIncomeStatementImpact`, `DividendsPreferredStock[Cash]`), else `NetIncomeLoss` | |
+| `diluted_shares` | same as FCFF (basic fallback); rescaled like FCFF | TTM = latest YTD weighted average |
+| `buybacks` | `PaymentsForRepurchaseOfCommonStock` | positive = cash spent |
+| `dividends_common` | `PaymentsOfDividendsCommonStock`, `PaymentsOfOrdinaryDividends`, `PaymentsOfDividends`, `DividendsCommonStockCash` | BAC resolves to null (no usable FY rows) |
+| optional `nii`, `provision`, `deposits`, `loans` | `InterestIncomeExpenseNet`; `ProvisionForLoanLeaseAndOtherLosses`, `ProvisionForCreditLosses`, `CreditLossExpenseReversal`, `ProvisionForLoanAndLeaseLosses`; `Deposits`; `LoansAndLeasesReceivableNetReportedAmount`, `...NetOfDeferredIncome`, `FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss` | patchy (loans null for all five tickers, provision null for BAC/SCHW/COF/SOFI); never fatal, never a valuation input |
+
+TTM = last FY + current-year YTD - prior-year YTD (flows; cash-flow items are YTD-only in 10-Qs); balance items at the latest 10-Q date.
+Flags: `ri_no_ni` (critical: latest FY has no NI to common), `ri_equity_negative` (critical: latest common equity missing or <= 0), `ri_few_years` (warn: fewer than 3 FY with both NI and equity). These tags are excluded from `quality.tags_used` / `tag_fallback`. `NORMALIZER_VERSION` = 10.

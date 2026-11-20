@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { ApiError, getCompany, getRelative, getSensitivity, getValuation, searchTickers } from './api/client'
-import type { Assumptions, AxisSpec, SensParam } from './api/types'
+import { ApiError, getCompany, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
+import type { Assumptions, AxisSpec, RIAssumptions, SensParam } from './api/types'
 
 export function useDebouncedValue<T>(value: T, ms: number): T {
   const [v, setV] = useState(value)
@@ -32,6 +32,31 @@ export function useValuation(ticker: string, a: Assumptions | null) {
   const q = useQuery({
     queryKey: ['valuation', ticker, JSON.stringify(d)],
     queryFn: ({ signal }) => getValuation(ticker, d!, signal),
+    enabled: !!d, placeholderData: keepPreviousData, retry: false,
+  })
+  return useLive(q, a !== d)
+}
+
+export function useRIValuation(ticker: string, a: RIAssumptions | null) {
+  const d = useDebouncedValue(a, 150)
+  const q = useQuery({
+    queryKey: ['valuation-ri', ticker, JSON.stringify(d)],
+    queryFn: ({ signal }) => getRIValuation(ticker, d!, signal),
+    enabled: !!d, placeholderData: keepPreviousData, retry: false,
+  })
+  return useLive(q, a !== d)
+}
+
+export const RI_AXES: { x: AxisSpec; y: AxisSpec } = {
+  x: { param: 'cost_of_equity', step: 0.005, n: 9 },
+  y: { param: 'roe_end', step: 0.01, n: 7 },
+}
+
+export function useRISensitivity(ticker: string, a: RIAssumptions | null) {
+  const d = useDebouncedValue(a, 300)
+  const q = useQuery({
+    queryKey: ['sensitivity-ri', ticker, JSON.stringify(d)],
+    queryFn: ({ signal }) => getSensitivity(ticker, { model: 'ri', assumptions: d!, ...RI_AXES }, signal),
     enabled: !!d, placeholderData: keepPreviousData, retry: false,
   })
   return useLive(q, a !== d)

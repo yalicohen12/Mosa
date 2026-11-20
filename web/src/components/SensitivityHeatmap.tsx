@@ -5,7 +5,7 @@ import { useChartTheme, useEChart } from '../theme'
 
 const axisFmt = (param: string, v: number) =>
   param === 'exit_ebitda_multiple' ? `${v.toFixed(1)}x` : param === 'terminal_growth' ? fmtPct(v, 2) : fmtPct(v, 1)
-const label = (p: string) => ({ wacc: 'WACC', terminal_growth: 'g', revenue_growth_y1: 'Growth Y1', ebit_margin_target: 'Margin', exit_ebitda_multiple: 'Exit multiple' })[p] ?? p
+const label = (p: string) => ({ wacc: 'WACC', terminal_growth: 'g', revenue_growth_y1: 'Growth Y1', ebit_margin_target: 'Margin', exit_ebitda_multiple: 'Exit multiple', cost_of_equity: 'Ke', roe_end: 'Sustainable ROE' })[p] ?? p
 
 type Cell = [number, number, number | null, number | null]
 

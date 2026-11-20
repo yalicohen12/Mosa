@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
-import type { CompanyReady } from '../api/types'
+import type { CompanyReady, CompanyRI } from '../api/types'
 import { AssumptionPanel } from '../components/AssumptionPanel'
 import { PriceValueChart } from '../components/PriceValueChart'
 import { CompanyHeader, ForecastTable, ReverseDcfCard, ValuationSummary } from '../components/Results'
 import { RelativeTab } from '../components/Relative'
 import { MonteCarloTab } from '../components/MonteCarlo'
 import { SensitivityHeatmap } from '../components/SensitivityHeatmap'
-import { useCompany, useSensitivity, useTickerSearch, useValuation } from '../hooks'
-import { clamp } from '../bounds'
-import { useAssumptions } from '../store'
+import { RIForecastTable, RIHeader, RIHistoryChart, RIPanel, RIReverseCard, RISummary } from '../components/RI'
+import { useCompany, useRISensitivity, useRIValuation, useSensitivity, useTickerSearch, useValuation } from '../hooks'
+import { clamp, RI_LIMITS } from '../bounds'
+import { useAssumptions, useRI } from '../store'
 
 const RECENT = 'recent-tickers'
 const recent = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT) ?? '[]') } catch { return [] } }
@@ -53,8 +54,68 @@ export function CompanyPage() {
         {co.error instanceof ApiError && co.error.status === 404 ? `Unknown ticker ${T}.` : `Could not load ${T}: ${co.error.message}`}
       </div><button onClick={() => co.refetch()}>Retry</button></div>}
       {co.data?.status === 'unsupported' && <div className="state"><h1>{co.data.name} ({T})</h1><div className="banner warn">Not supported yet: {co.data.reason}</div></div>}
-      {co.data?.status === 'ready' && <ReadyCompany company={co.data} />}
+      {co.data?.status === 'ready' && (co.data.model === 'ri' ? <RICompany company={co.data} /> : <ReadyCompany company={co.data} />)}
     </div>
+  )
+}
+
+function DataQuality({ company }: { company: CompanyReady | CompanyRI }) {
+  const dq = company.data_quality
+  if (!dq.length) return null
+  const worst = dq.some((d) => d.severity === 'critical') ? 'critical' : dq.some((d) => d.severity === 'warn') ? 'warn' : 'info'
+  return (
+    <details className={`banner ${worst}`}>
+      <summary>Data quality: {dq.length} note{dq.length > 1 ? 's' : ''} ({worst})</summary>
+      <ul>{dq.map((d, i) => <li key={i}><strong>{d.field}</strong> [{d.severity}] {d.msg}</li>)}</ul>
+    </details>
+  )
+}
+
+function RICompany({ company }: { company: CompanyRI }) {
+  const [tab, setTab] = useState<Tab>('dcf')
+  const { init, ticker, defaults, assumptions, set } = useRI()
+  useEffect(() => { init(company.ticker, company.default_assumptions) }, [company, init])
+  const live = ticker === company.ticker && defaults === company.default_assumptions ? assumptions : null
+  const val = useRIValuation(company.ticker, live)
+  const sens = useRISensitivity(company.ticker, tab === 'dcf' ? live : null)
+  const errs = val.error instanceof ApiError ? val.error.fieldErrors() : val.error ? { _: val.error.message } : {}
+  const pick = (x: number, y: number, xp: string, yp: string) => {
+    if (xp !== 'cost_of_equity' || yp !== 'roe_end') return
+    set('cost_of_equity', clamp(x, RI_LIMITS.cost_of_equity))
+    set('roe_end', clamp(y, RI_LIMITS.roe_end))
+  }
+  return (
+    <>
+      <RIHeader company={company} result={val.data} />
+      <DataQuality company={company} />
+      <div className="tabs" role="tablist">
+        {([['overview', 'Overview'], ['dcf', 'Residual income'], ['mc', 'Monte Carlo'], ['rel', 'Relative']] as [Tab, string][]).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>
+        ))}
+        <button role="tab" disabled title="Coming in a later phase">Financials</button>
+      </div>
+      {tab === 'overview' && <div className="stack"><PriceValueChart company={company} live={val.data?.value_per_share} label="RI" /><RIHistoryChart company={company} /></div>}
+      {tab === 'rel' && <RelativeTab company={company} />}
+      {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} model="ri" />}
+      {tab === 'dcf' && (
+        <div className="dcf">
+          <RIPanel company={company} errors={errs} />
+          <div className={`results ${val.stale ? 'stale' : ''}`} aria-busy={val.stale}>
+            {val.error && <div className="banner critical" role="alert">Input rejected, showing last valid result. {errs._ ?? Object.entries(errs).map(([k, m]) => `${k}: ${m}`).join('; ')}</div>}
+            <PriceValueChart company={company} live={val.data?.value_per_share} label="RI" />
+            <RIHistoryChart company={company} />
+            {!val.data && !val.error && <div className="state"><span className="spinner" aria-hidden="true" />Computing…</div>}
+            {val.data && live && <>
+              <RISummary r={val.data} price={company.price} />
+              <RIForecastTable r={val.data} />
+              <RIReverseCard r={val.data} a={live} price={company.price} />
+            </>}
+            <SensitivityHeatmap grid={sens.data} stale={sens.stale} onPick={pick} />
+            {sens.error && <div className="banner warn" role="alert">Sensitivity unavailable for these inputs.</div>}
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 

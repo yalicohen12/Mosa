@@ -82,7 +82,7 @@ def test_cyclical_uses_through_cycle_margin_not_peak():
 
 def test_cyclical_growth_capped_and_peak_margin_converges_faster():
     from app.engine.defaults import CYCLICAL_GROWTH_CAP, CYCLICAL_PEAK_CONVERGE
-    f = company(0.40, 0.20)
+    f = company(0.24, 0.20)
     for p in f.annual[-2:] + [f.ttm]:
         p.income.ebit = p.income.revenue * 0.70
     f.sic = 3674
@@ -111,3 +111,72 @@ def test_low_margin_profitable_company_keeps_its_margin():
     g = company(0.05, -0.05)
     b, prov, _, _ = derive_assumptions(g, MACRO, base_from_fundamentals(g, 100.0))
     assert b.ebit_margin_target == 0.10 and "PLACEHOLDER" in prov["ebit_margin_target"]
+
+
+def test_cyclical_sic_secular_grower_is_not_capped():
+    f = company(0.40, 0.30)  # NVDA-like: semis SIC, 40% CAGR, profitable every year
+    f.sic = 3674
+    a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.revenue_growth_y1 > 0.15 and "cyclical" not in prov["revenue_growth_y1"]
+    assert any("secular grower" in d["msg"] for d in dq)
+
+
+def test_commodity_producer_growth_capped_lower_than_other_cyclicals():
+    from app.engine.defaults import COMMODITY_GROWTH_CAP
+    f = company(0.20, 0.10)
+    f.sic = 1311  # oil & gas
+    a, prov, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.revenue_growth_y1 == COMMODITY_GROWTH_CAP
+    f.sic = 3674  # semis keep the looser cap
+    b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert b.revenue_growth_y1 > COMMODITY_GROWTH_CAP
+
+
+def _with_quarters(f, shares, revs):
+    f.quarterly = [q.model_copy(update={"income": q.income.model_copy(update={"diluted_shares": s, "revenue": r})}) for q, s, r in zip(f.quarterly[-len(shares):], shares, revs)]
+    return f
+
+
+@pytest.mark.parametrize("shares,revs,flagged", [([1e9] * 4, [10, 10, 10, 10], False), ([1e9, 1e9, 5e8, 5e8], [10] * 4, True),
+                                                 ([1e9] * 4, [10, 10, 5, 5], True), ([1e9] * 4, [10, 9, 8, 7], False)])
+def test_separation_warning(shares, revs, flagged):
+    f = _with_quarters(company(0.04, 0.2), shares, revs)
+    _, _, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert any("corporate action" in d["msg"] for d in dq) is flagged
+
+def test_utility_capex_fades_to_da_times_growth_others_unchanged():
+    f = company(0.04, 0.22)
+    for p in [*f.annual, f.ttm]:  # capex 3x D&A, like a rate-base builder
+        p.cashflow.capex = p.income.revenue * 0.12
+    base = base_from_fundamentals(f, price=50.0)
+    plain, *_ = derive_assumptions(f, MACRO, base)
+    assert plain.capex_pct_rev_end == plain.capex_pct_rev_start == pytest.approx(0.12)
+    f.sic = 4911
+    u, prov, _, _ = derive_assumptions(f, MACRO, base)
+    assert u.capex_pct_rev_start == pytest.approx(0.12)
+    assert u.capex_pct_rev_end == pytest.approx(0.03 * (1 + u.terminal_growth))
+    assert "utility" in prov["capex_pct_rev_end"]
+    assert value(base, u, reverse=False).value_per_share > value(base, plain, reverse=False).value_per_share
+
+def test_commodity_margin_target_ignores_boom_years():
+    f = company(0.05, 0.10)
+    for p, m in zip(f.annual, [0.10, 0.35, 0.35, 0.35, 0.10, 0.10]):  # 2021-22 boom
+        p.income.ebit = p.income.revenue * m
+    f.ttm.income.ebit = f.ttm.income.revenue * 0.10
+    f.sic = 1311
+    a, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.ebit_margin_target < 0.15  # latest-3 median ~10%, not all-years ~22%
+    f.sic = 3674  # other cyclicals keep the all-years median
+    b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert b.ebit_margin_target > a.ebit_margin_target
+
+
+def test_industry_beta_is_relevered_and_regression_wins():
+    f = company(0.05, 0.2)
+    base = base_from_fundamentals(f, 100.0)
+    m = MacroInputs(risk_free=0.045, erp=0.05, industry_beta=0.8)
+    a, prov, _, _ = derive_assumptions(f, m, base)
+    de = (base.debt + base.leases) / (base.diluted_shares * 100.0)
+    assert a.beta == pytest.approx(0.8 * (1 + (1 - a.tax_rate) * de), rel=0.02) and "relevered" in prov["beta"]
+    b, _, _, _ = derive_assumptions(f, MacroInputs(risk_free=0.045, erp=0.05, beta_adjusted=1.1, industry_beta=0.8), base)
+    assert b.beta == 1.1

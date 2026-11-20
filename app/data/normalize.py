@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import NamedTuple
 
 from app.data.errors import NoFinancials
-from app.data.models import (BalanceSheet, CashFlow, Flag, Fundamentals, IncomeStmt, Period, PeriodData, Quality)
+from app.data.models import (BalanceSheet, CashFlow, FinPeriod, Financials, Flag, Fundamentals, IncomeStmt, Period, PeriodData, Quality)
 
 FORMS = {"10-K", "10-K/A", "10-Q", "10-Q/A"}
 FORM_RANK = {"10-K/A": 3, "10-K": 2, "10-Q/A": 1, "10-Q": 0}
@@ -43,7 +43,7 @@ INST = {
     "commercial_paper": ["CommercialPaper"],
     "ltd_noncurrent": ["LongTermDebtNoncurrent"],
     "ltd_cap_lease": ["LongTermDebtAndCapitalLeaseObligations"],
-    "ltd_total": ["LongTermDebt"],
+    "ltd_total": ["LongTermDebt", "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"],  # CVX reports only the latter in recent quarters
     "finance_lease": ["FinanceLeaseLiability"],
     "finance_lease_c": ["FinanceLeaseLiabilityCurrent"],
     "finance_lease_nc": ["FinanceLeaseLiabilityNoncurrent"],
@@ -61,6 +61,27 @@ INST = {
     "current_assets": ["AssetsCurrent"],
     "current_liabilities": ["LiabilitiesCurrent"],
 }
+# Residual-income (financials) tags; kept out of the FCFF loops via RI_FIELDS. Only the core ones feed the valuation.
+RI_DUR = {
+    "ni_common": ["NetIncomeLossAvailableToCommonStockholdersBasic", "NetIncomeLossAvailableToCommonStockholdersDiluted"],
+    "pref_div": ["PreferredStockDividendsIncomeStatementImpact", "DividendsPreferredStock", "DividendsPreferredStockCash"],
+    "buybacks": ["PaymentsForRepurchaseOfCommonStock"],
+    "dividends": ["PaymentsOfDividendsCommonStock", "PaymentsOfOrdinaryDividends", "PaymentsOfDividends",
+                  "DividendsCommonStockCash"],
+    "nii": ["InterestIncomeExpenseNet"],
+    "provision": ["ProvisionForLoanLeaseAndOtherLosses", "ProvisionForCreditLosses", "CreditLossExpenseReversal", "ProvisionForLoanAndLeaseLosses"],
+}
+RI_INST = {
+    "preferred": ["PreferredStockValue", "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount"],
+    "goodwill": ["Goodwill"],
+    "intangibles": ["IntangibleAssetsNetExcludingGoodwill", "FiniteLivedIntangibleAssetsNet"],
+    "deposits": ["Deposits"],
+    "loans": ["LoansAndLeasesReceivableNetReportedAmount", "LoansAndLeasesReceivableNetOfDeferredIncome",
+              "FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss"],
+}
+DUR.update(RI_DUR)
+INST.update(RI_INST)
+RI_FIELDS = {*RI_DUR, *RI_INST}
 MAX_PICK = {"cogs"}  # some filers tag a small sub-item under the first tag (CAT: 49M vs CostOfRevenue 44.8B) -> take the largest
 CORE = ["revenue", "net_income", "cfo", "ebit", "pretax_income"]  # fields that define fiscal periods
 FLOW = ["revenue", "cogs", "ebit", "da", "sbc", "interest_expense", "pretax_income", "income_tax",
@@ -380,9 +401,53 @@ def _share_unit(v: float, cover: float | None) -> float:
 def sector_model(sic: int | None) -> str:
     if sic == 6798:
         return "unsupported"
-    if sic is not None and (6000 <= sic <= 6399 or 6700 <= sic <= 6799):
+    if sic is not None and (6000 <= sic <= 6399 or 6700 <= sic <= 6799):  # banks, SOFI/COF (6199/6141), SCHW is 6211 (brokers) below
+        return "residual_income"
+    if sic is not None and 6200 <= sic <= 6299:
         return "residual_income"
     return "fcff"
+
+
+def _ri_period(ctx: _Ctx, label: str, fy: int | None, end: date, bal_end: date, get) -> FinPeriod:
+    """One FinPeriod. `get(field)` returns the flow value (FY, or TTM built from YTD rows); balance items come from `bal_end`."""
+    inst = lambda n: (r.val if (r := ctx.inst(n, bal_end)) else None)  # noqa: E731
+    eq = ctx.balance(bal_end).equity  # StockholdersEquity (parent only, so NCI is already out)
+    pref = inst("preferred")
+    common = None if eq is None else eq - (pref or 0.0)
+    gw, ia = inst("goodwill"), inst("intangibles")
+    tang = None if common is None or (gw is None and ia is None) else common - (gw or 0.0) - (ia or 0.0)
+    ni = get("ni_common")
+    if ni is None and (n := get("net_income")) is not None:
+        ni = n - (get("pref_div") or 0.0)
+    return FinPeriod(label=label, fiscal_year=fy, equity_common=common, tangible_equity=tang, net_income_common=ni,
+                     diluted_shares=get("diluted_shares"), buybacks=get("buybacks"), dividends_common=get("dividends"),
+                     nii=get("nii"), provision=get("provision"), deposits=inst("deposits"), loans=inst("loans"))
+
+
+def build_financials(ctx: _Ctx, fys, annual: list[PeriodData]) -> Financials:
+    keep = {p.period.end for p in annual}
+    out = []
+    for s, e in fys:
+        if e in keep:
+            get = lambda f, s=s, e=e: (r.val if (r := ctx.dur(f, e, "FY", s)) else None)  # noqa: E731
+            out.append(_ri_period(ctx, f"FY{_fiscal_label(e)}", _fiscal_label(e), e, e, get))
+    ttm = None
+    if fys:  # TTM = last FY + current YTD - prior-year YTD (cash-flow items are YTD only in 10-Qs)
+        s_last, e_last = fys[-1]
+        s_open = e_last + timedelta(days=1)
+        cur_ends, prev_ends = _quarter_ends(ctx, s_open), _quarter_ends(ctx, s_last)
+        for k, cls in ((3, "M9"), (2, "H1"), (1, "Q")):
+            if k in cur_ends and k in prev_ends and ctx.dur("net_income", cur_ends[k], cls, s_open):
+                ce, pe = cur_ends[k], prev_ends[k]
+
+                def get(f, k=k, cls=cls, ce=ce, pe=pe):
+                    fy_, cur, prev = ctx.dur(f, e_last, "FY", s_last), ctx.dur(f, ce, cls, s_open), ctx.dur(f, pe, cls, s_last)
+                    if f == "diluted_shares":
+                        return cur.val if cur else (fy_.val if fy_ else None)  # weighted average: YTD figure, not additive
+                    return fy_.val + cur.val - prev.val if fy_ and cur and prev else None
+                ttm = _ri_period(ctx, "TTM", None, ce, ce, get)
+                break
+    return Financials(annual=out, ttm=ttm)
 
 
 def current_shares(facts: dict) -> tuple[float | None, date | None, bool]:
@@ -430,6 +495,8 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
         e, s = latest_fy.period.end, latest_fy.period.start
         ctx.balance(e, record=True)
         for f in DUR:
+            if f in RI_FIELDS:
+                continue
             r = ctx.dur(f, e, "FY", s)
             if r:
                 ctx.tags_used[f] = r.tag
@@ -465,6 +532,20 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
     if (today - latest_filing).days > 140:
         flags.append(Flag(code="stale_filing", severity="warn", message=f"latest filing {latest_filing}"))
     flags[:] = list({(f.code, f.period if f.code != 'q4_shares_approx' else None): f for f in flags}.values())  # one q4_shares_approx is enough
+    fin = None
+    if sm == "residual_income":
+        fin = build_financials(ctx, fys, annual)
+        okyrs = [p for p in fin.annual if p.net_income_common is not None and p.equity_common]
+        if not fin.annual or fin.annual[-1].net_income_common is None:
+            flags.append(Flag(code="ri_no_ni", severity="critical", field="net_income_common", message="no net income to common for the latest FY"))
+        if fin.annual and (fin.annual[-1].equity_common or 0) <= 0:
+            flags.append(Flag(code="ri_equity_negative", severity="critical", field="equity_common", message="latest common equity missing or <= 0"))
+        if len(okyrs) < 3:
+            flags.append(Flag(code="ri_few_years", severity="warn", message=f"{len(okyrs)} FY with both ROE inputs (<3)"))
+        for p in fin.annual + ([fin.ttm] if fin.ttm else []):
+            v = p.diluted_shares
+            if v and (k := _share_unit(v, shares)) != 1:
+                p.diluted_shares = v * k
     for p in annual + quarterly + ([ttm] if ttm else []):  # filers that report shares "in millions" (e.g. MCD)
         v = p.income.diluted_shares
         if v and (k := _share_unit(v, shares)) != 1:
@@ -473,6 +554,6 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
                               message=f"diluted shares {v:g} look like units of {k:g}; rescaled using the cover-page count"))
     fy_month = latest_fy.period.end.month if latest_fy else None
     return Fundamentals(ticker=ticker.upper(), cik=cik, name=name, fiscal_year_end_month=fy_month, sic=sic, sector_model=sm,
-                        annual=annual, quarterly=quarterly, ttm=ttm, shares_outstanding=shares, shares_outstanding_date=shares_date,
+                        annual=annual, quarterly=quarterly, ttm=ttm, financials=fin, shares_outstanding=shares, shares_outstanding_date=shares_date,
                         latest_filing=latest_filing, quality=Quality(flags=flags, tags_used=ctx.tags_used),
                         as_of=datetime.now(timezone.utc))

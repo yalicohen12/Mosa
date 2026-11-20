@@ -51,6 +51,8 @@ class Assumptions(BaseModel):
     terminal_growth: float = _f("terminal_growth")
     exit_ebitda_multiple: float = _f("exit_ebitda_multiple")
     mid_year: bool = True
+    growth_hold_years: int = Field(default=0, ge=0, le=5)  # years growth stays at year-1 level before fading
+    terminal_wacc_delta: float = Field(default=0.0, ge=-0.05, le=0.0)  # terminal-stage WACC minus WACC (beta mean reversion)
 
     @property
     def wacc(self) -> float:
@@ -66,7 +68,7 @@ class Assumptions(BaseModel):
         if self.margin_converge_years > self.horizon_years:
             raise ValueError("margin_converge_years must be <= horizon_years")
         if self.terminal_method == "gordon":  # for exit_multiple these become warnings in the result
-            if self.wacc - self.terminal_growth < MIN_SPREAD:
+            if self.wacc + self.terminal_wacc_delta - self.terminal_growth < MIN_SPREAD:
                 raise ValueError("WACC must exceed terminal growth by at least 0.5 pt")
             if self.terminal_growth > self.risk_free:
                 raise ValueError("terminal_growth must not exceed the risk-free rate")

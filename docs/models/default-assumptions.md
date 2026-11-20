@@ -76,6 +76,12 @@ Company -> Damodaran industry via `app/data/industry_map.py` (Yahoo industry, el
 - **Beta** is only a fallback when the 5y regression fails: Damodaran unlevered beta x (1 + (1 - tax) x D/E), with the same market D/E (debt + leases over market cap, debt weight capped 60%) and tax rate used elsewhere. Simplification: no cash adjustment, current rather than target D/E.
 - A data-quality **info** note states the industry used and any clamp. Financials (residual income) keep their own inputs.
 
+## 6d. Durable-compounder rules (PLACEHOLDER, general to all sectors)
+Found by the tech-bias diagnosis ([decomposition](../validation/tech-bias-decomposition.md)): the biggest gap vs price is a high CAPM discount rate (tech WACC 10.8% vs 6.4% implied) plus a growth fade that gives no credit for durable excess returns.
+- **Terminal beta reversion** (`TERMINAL_BETA = 1.0`): in the stable-growth terminal stage a beta above 1.0 reverts to 1.0 (high beta is largely growth-stage and operating-leverage risk). Only the Gordon terminal value uses the lower rate (`Assumptions.terminal_wacc_delta` = -(beta-1) x ERP x (1-D/V), floored at -5 pts); the explicit period and the discounting of the terminal value use the full WACC. Betas below 1.0 are not raised (business-model property: utilities, staples).
+- **Growth hold** (`GROWTH_HOLD_ROIC_MULT = 1.5`, `GROWTH_HOLD_YEARS = 3`): if the company is not cyclical, ROIC (TTM EBIT x (1-tax) over last-FY equity + debt + leases + NCI - cash) exceeds 1.5 x WACC and g1 > 5%, growth stays at g1 for 3 extra years before the linear fade (`Assumptions.growth_hold_years`). Firms with durable excess returns keep reinvesting at high returns for longer; negative or missing invested capital gives no hold. Known limit: buyback-shrunk equity inflates ROIC (AAPL).
+Effect on the universe: tech median base/price 0.49 -> 0.55; no other sector moves out of its band.
+
 ## 7. Every judgement number in one place (change these if you disagree)
 
 | Number | Where | Meaning |
@@ -95,6 +101,8 @@ Company -> Damodaran industry via `app/data/industry_map.py` (Yahoo industry, el
 | 25/50/25 | blend weights | |
 | D&A x (1+g) | utility terminal capex (`is_utility`) | rate base grows with g |
 | 6-25x | exit multiple clamp | applied to Damodaran industry EV/EBITDA |
+| 1.0 | `TERMINAL_BETA` | placeholder: terminal-stage beta cap |
+| 1.5 x WACC / 3 years | `GROWTH_HOLD_ROIC_MULT` / `GROWTH_HOLD_YEARS` | placeholder: ROIC gate and extra years of year-1 growth |
 | 5 years, 6 FY | history windows | shorter than a full memory cycle |
 
 ## 8. Questions for review

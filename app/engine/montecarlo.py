@@ -85,7 +85,9 @@ def _valid(a: Assumptions, draws: dict[str, np.ndarray], n: int) -> np.ndarray:
     g = draws.get("terminal_growth", np.full(n, a.terminal_growth))
     ok = np.ones(n, bool)
     if a.terminal_method == "gordon":
-        ok &= (w - g >= MC_SPREAD) & (g <= a.risk_free)
+        # the Gordon TV discounts at the terminal-stage rate (wacc + terminal_wacc_delta, delta <= 0), so the
+        # spread must hold there too; dcf_core returns NaN below MIN_SPREAD and one NaN draw breaks the histogram
+        ok &= (w + a.terminal_wacc_delta - g >= MC_SPREAD) & (g <= a.risk_free)
     return ok
 
 
@@ -147,9 +149,9 @@ def run(base: BaseInputs, a: Assumptions, cfg: MCConfig | None = None, n: int = 
             dd = {v.name: np.array([float(np.clip(x, -np.inf if v.min is None else v.min, np.inf if v.max is None else v.max))])}
             if not _valid(a, dd, 1)[0]:  # an infeasible swing (e.g. WACC too close to g): clip to the feasible edge
                 if v.name == "wacc":
-                    dd[v.name] = np.array([a.terminal_growth + MC_SPREAD])
+                    dd[v.name] = np.array([a.terminal_growth + MC_SPREAD - a.terminal_wacc_delta])
                 elif v.name == "terminal_growth":
-                    dd[v.name] = np.array([min(a.risk_free, a.wacc - MC_SPREAD)])
+                    dd[v.name] = np.array([min(a.risk_free, a.wacc + a.terminal_wacc_delta - MC_SPREAD)])
             res.append(float(value_per_share_batch(base, _apply(a, p0, dd))[0]))
         r = float(stats.spearmanr(d[v.name], vals).statistic) if np.std(d[v.name]) > 0 else 0.0
         rho.append(r)

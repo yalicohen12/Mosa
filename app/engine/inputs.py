@@ -63,8 +63,8 @@ def ttm_metrics(f: Fundamentals) -> dict[str, float | None]:
     p = f.ttm or (f.annual[-1] if f.annual else None)
     if p is None:
         return {}
-    i, b, c = p.income, p.balance, p.cashflow
+    i, b = p.income, p.balance
     m = lambda v: v / 1e6 if v is not None else None
     ebitda = i.ebit + i.da if i.ebit is not None and i.da is not None else None
     return {"pe": m(i.net_income), "pb": m(b.equity), "ps": m(i.revenue), "ev_sales": m(i.revenue),
-            "ev_ebitda": m(ebitda), "ev_ebit": m(i.ebit), "ev_fcf": m(c.fcf)}
+            "ev_ebitda": m(ebitda), "ev_ebit": m(i.ebit), "ev_fcf": m(p.fcff)}  # unlevered: EV is a claim on the whole firm

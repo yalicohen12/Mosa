@@ -81,6 +81,18 @@ class PeriodData(BaseModel):
     balance: BalanceSheet = BalanceSheet()
     cashflow: CashFlow = CashFlow()
 
+    @property
+    def fcff(self) -> float | None:
+        """Unlevered FCF for EV multiples: fcf (CFO - capex, after interest) + after-tax interest.
+        Tax = effective rate clamped to [0, 35%]; 21% statutory when pretax income is not positive."""
+        fcf, i = self.cashflow.fcf, self.income
+        if fcf is None:
+            return None
+        if not i.interest_expense:
+            return fcf
+        t = min(max(i.income_tax / i.pretax_income, 0.0), 0.35) if i.income_tax is not None and i.pretax_income and i.pretax_income > 0 else 0.21
+        return fcf + abs(i.interest_expense) * (1 - t)
+
 
 class Quality(BaseModel):
     flags: list[Flag] = []

@@ -155,3 +155,25 @@ def test_sector_routing_insurers_and_asset_managers():
     assert sector_model(6324) == "unsupported" and sector_model(6331) == "unsupported"
     assert sector_model(6282) == "fcff"
     assert all(sector_model(s) == "residual_income" for s in (6021, 6199, 6141, 6211))
+
+
+def test_da_from_components_when_no_combined_tag():
+    # MSFT/AVGO/ORCL style: Depreciation and AmortizationOfIntangibleAssets as separate lines -> summed
+    f = normalize(mk([_fy("Depreciation", 30), _fy("AmortizationOfIntangibleAssets", 5)]), ticker="T", cik=1, today=date(2025, 6, 1))
+    assert f.annual[-1].income.da == 35
+    assert any(x.code == "da_components" for x in f.quality.flags) and not any(x.code == "da_partial" for x in f.quality.flags)
+
+
+def test_da_components_take_larger_depreciation_line_not_sum():
+    # AMD style: OtherDepreciationAndAmortization (0.75) already includes Depreciation (0.52); adding both would double count
+    f = normalize(mk([_fy("Depreciation", 52), _fy("OtherDepreciationAndAmortization", 75), _fy("AmortizationOfIntangibleAssets", 230)]),
+                  ticker="T", cik=1, today=date(2025, 6, 1))
+    assert f.annual[-1].income.da == 305
+
+
+def test_combined_da_tag_wins_and_depreciation_alone_is_partial():
+    f = normalize(mk([_fy("DepreciationDepletionAndAmortization", 40), _fy("Depreciation", 30), _fy("AmortizationOfIntangibleAssets", 5)]),
+                  ticker="T", cik=1, today=date(2025, 6, 1))
+    assert f.annual[-1].income.da == 40 and not any(x.code.startswith("da_") for x in f.quality.flags)
+    g = normalize(mk([_fy("Depreciation", 30)]), ticker="T", cik=1, today=date(2025, 6, 1))
+    assert g.annual[-1].income.da == 30 and any(x.code == "da_partial" for x in g.quality.flags)

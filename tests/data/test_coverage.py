@@ -11,7 +11,7 @@ pytestmark = [pytest.mark.network, pytest.mark.skipif(not os.environ.get("RUN_NE
 NON_FIN = "AAPL MSFT NVDA AMZN KO XOM JNJ WMT HD CAT NFLX UBER TSLA".split()
 FINANCIAL = ["JPM", "SOFI"]
 NEED = ["revenue", "ebit", "da", "net_income"]
-ALLOWED_GAPS = {("XOM", "sbc"), ("MSFT", "da_partial")}  # documented in docs/data/tag-mapping.md
+ALLOWED_GAPS = {("XOM", "sbc")}  # documented in docs/data/tag-mapping.md
 
 
 @pytest.fixture(scope="module")
@@ -79,7 +79,7 @@ def test_financials_routed(funds):
 
 def test_documented_gaps_flagged_and_no_fake_zero(funds):
     assert "sbc_missing" in codes(funds["XOM"]) and funds["XOM"].annual[-1].income.sbc is None
-    assert "da_partial" in codes(funds["MSFT"])
+    assert "da_components" in codes(funds["MSFT"]) and "da_partial" not in codes(funds["MSFT"])
     assert "ebit_derived" in codes(funds["XOM"]) and "ebit_derived" in codes(funds["JNJ"])
 
 
@@ -90,3 +90,13 @@ def test_report(funds):
         lines.append(f"| {t} | {f.sector_model} | {len(f.annual)} | {len(f.quarterly)} | {'Y' if f.ttm else 'N'} | "
                      f"{f.annual[-1].period.end if f.annual else '-'} | {', '.join(notable)} |")
     (config.DATA_DIR / "coverage_report.md").write_text("\n".join(lines))
+
+
+def test_da_components_for_filers_without_combined_tag():
+    # #7: these report depreciation and intangible amortization as separate lines; D&A must include both
+    # (AVGO used to get 0.57B instead of ~8.6B). Ratio bounds catch a lost component or a double count.
+    for t in ["AVGO", "ORCL", "AMD"]:
+        f = service.get_fundamentals(t)
+        a = f.annual[-1].income
+        assert "da_components" in codes(f) and "da_partial" not in codes(f), t
+        assert 0.05 < a.da / a.revenue < 0.30, (t, a.da, a.revenue)

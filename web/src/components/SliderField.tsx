@@ -21,6 +21,7 @@ export function PctCell({ label, value, onChange }: { label: string; value: numb
   return (
     <label className="flex flex-col text-muted-foreground">{label}
       <Input type="text" inputMode="decimal" className="h-7 px-1.5 text-foreground" value={txt ?? String(+(value * 100).toFixed(2))}
+        aria-invalid={txt != null && !Number.isFinite(parseFloat(txt))}
         onChange={(e) => { setTxt(e.target.value); const n = parseFloat(e.target.value); if (Number.isFinite(n)) onChange(n / 100) }}
         onBlur={() => setTxt(null)} />
     </label>

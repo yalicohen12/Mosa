@@ -24,7 +24,7 @@ The Tilt UI also has manual `tests-backend` and `tests-web` buttons. Without Til
 ```bash
 SEC_USER_AGENT="your name you@example.com" ./dev.sh   # API :8000, UI :5173
 ```
-SEC EDGAR requires an identifying User-Agent (a name and an email address). `dev.sh` starts uvicorn with reload on `:8000` and Vite on `:5173`; Vite proxies `/api` to the API. Both bind `0.0.0.0`, so the app is reachable from your LAN and has no authentication.
+SEC EDGAR requires an identifying User-Agent (a name and an email address). `dev.sh` starts uvicorn with reload on `:8000` and Vite on `:5173`; Vite proxies `/api` to the API. Both bind `127.0.0.1` by default. To reach Mosa from other devices on your LAN, opt in with `HOST=0.0.0.0 ./dev.sh` (or `HOST=0.0.0.0 tilt up`); the app has no authentication, so anyone on that network can use it.
 
 UI only, against bundled fixtures (no backend or network needed):
 ```bash

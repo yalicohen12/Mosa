@@ -1,11 +1,16 @@
-/* Design tokens. Names follow shadcn/ui (so a later migration is a swap) plus Mosa domain tokens.
+@layer theme, base, legacy, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* Design tokens. Names follow shadcn/ui plus Mosa domain tokens.
    Values are bare hex, light then dark. Text pairs >= 4.5:1, interactive boundaries (--input) >= 3:1; measured in docs/architecture/frontend.md.
    Semantics: primary teal = interactive and "your value"; blue = undervalued; orange = overvalued; amber = data warning; red (--destructive) = error only. */
 :root {
   --background: #f7f7f4; --foreground: #16191c;
   --card: #ffffff; --card-foreground: #16191c; --popover: #ffffff; --popover-foreground: #16191c;
   --primary: #0f6b5c; --primary-foreground: #ffffff;
-  --secondary-foreground: #4a5057;
+  --secondary: #f1f1ec; --secondary-foreground: #4a5057;
   --muted: #f1f1ec; --muted-foreground: #61676e; --accent: #f1f1ec; --accent-foreground: #16191c;
   --destructive: #b42318; --destructive-bg: #fdecea;
   --border: #e2e0d8; --input: #80868d; --ring: #0f6b5c; --radius: 8px;
@@ -21,7 +26,7 @@
     --background: #111417; --foreground: #e8eaec;
     --card: #181c20; --card-foreground: #e8eaec; --popover: #181c20; --popover-foreground: #e8eaec;
     --primary: #4fc3ad; --primary-foreground: #111417;
-    --secondary-foreground: #b4bbc2;
+    --secondary: #20252a; --secondary-foreground: #b4bbc2;
     --muted: #20252a; --muted-foreground: #959da5; --accent: #20252a; --accent-foreground: #e8eaec;
     --destructive: #ff7a6e; --destructive-bg: #3a1c1a;
     --border: #2c3238; --input: #6b737b; --ring: #4fc3ad;
@@ -34,6 +39,25 @@
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
   .spinner { animation: none; border-top-color: var(--border); border-right-color: var(--primary); }
 }
+/* Tailwind theme: shadcn colour names point at the tokens above, so light/dark and the domain colours stay single-sourced. */
+@theme inline {
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive); --color-destructive-bg: var(--destructive-bg);
+  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-undervalued: var(--undervalued); --color-undervalued-bg: var(--undervalued-bg);
+  --color-overvalued: var(--overvalued); --color-overvalued-bg: var(--overvalued-bg);
+  --color-warn: var(--warn); --color-warn-bg: var(--warn-bg);
+  --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Legacy component rules, migrated to Tailwind/shadcn components one at a time. Layered below utilities so a utility class always wins. */
+@layer legacy {
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--background); color: var(--foreground); }
 h1, h2, h3 { margin: 0; font-weight: 600; }
@@ -207,3 +231,4 @@ button.link { border: 0; background: none; color: var(--primary); text-decoratio
 .site-footer { max-width: 1500px; margin: 24px auto 0; padding: 16px; border-top: 1px solid var(--border); font-size: .8rem; color: var(--muted-foreground); }
 .site-footer p { margin: .3rem 0; max-width: 80ch; }
 .copy { white-space: nowrap; }
+}

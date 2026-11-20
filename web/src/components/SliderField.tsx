@@ -1,4 +1,11 @@
+import { Info, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import { clamp } from '../bounds'
 
 export type Unit = 'pct' | 'num' | 'int' | 'x'
@@ -12,11 +19,23 @@ const show = (v: number, u: Unit) => `${toDisp(v, u)}${suffix[u]}`
 export function PctCell({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   const [txt, setTxt] = useState<string | null>(null)
   return (
-    <label>{label}
-      <input type="text" inputMode="decimal" value={txt ?? String(+(value * 100).toFixed(2))}
+    <label className="flex flex-col text-muted-foreground">{label}
+      <Input type="text" inputMode="decimal" className="h-7 px-1.5 text-foreground" value={txt ?? String(+(value * 100).toFixed(2))}
         onChange={(e) => { setTxt(e.target.value); const n = parseFloat(e.target.value); if (Number.isFinite(n)) onChange(n / 100) }}
         onBlur={() => setTxt(null)} />
     </label>
+  )
+}
+
+/** The "i" next to a field: where the default came from. A popover (click, Enter or tap), so it works on touch and is never clipped by the scrolling panel. */
+export function Provenance({ text }: { text: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={`Source: ${text}`} className="text-muted-foreground"><Info className="size-3.5" aria-hidden="true" /></Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-56" side="right" align="start">{text}</PopoverContent>
+    </Popover>
   )
 }
 
@@ -46,27 +65,27 @@ export function SliderField({ id, label, value, def, min, max, step, unit, prove
     if (Number.isFinite(n)) onChange(clamp(fromDisp(n, unit), [min, max]))
   }
   return (
-    <div className={`field ${error ? 'has-error' : ''}`}>
-      <div className="field-head">
-        <label htmlFor={`${id}-n`}>{label}</label>
-        {capped && <span className="capped">capped</span>}
-        {provenance && <span className="tip" tabIndex={0} role="note" aria-label={`Source: ${provenance}`} data-tip={provenance}>i</span>}
-        {changed && <span className="dot" title="differs from default" aria-hidden="true" />}
-        <input
-          id={`${id}-n`} className="num" type="number" aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} inputMode="decimal" disabled={disabled}
+    <div className="py-1.5">
+      <div className="flex items-center gap-1.5">
+        <Label htmlFor={`${id}-n`} className="flex-1 text-[.88rem]">{label}</Label>
+        {capped && <Badge variant="warn">capped</Badge>}
+        {provenance && <Provenance text={provenance} />}
+        {changed && <span className="size-[7px] rounded-full bg-primary" title="differs from default" aria-hidden="true" />}
+        <Input
+          id={`${id}-n`} className={cn('w-[5.5rem] px-1.5 py-0.5 text-right tabular-nums', error && 'border-destructive')} type="number" aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} inputMode="decimal" disabled={disabled}
           step={unit === 'pct' ? step * 100 : step} min={toDisp(min, unit)} max={toDisp(max, unit)}
           value={txt ?? toDisp(value, unit)} onChange={(e) => commit(e.target.value)} onBlur={() => setTxt(null)}
         />
-        <span className="unit">{suffix[unit]}</span>
-        <button type="button" className="reset" disabled={!changed || disabled} onClick={onReset} aria-label={`Reset ${label} to default`} title={def != null ? `Reset to ${show(def, unit)}` : 'Reset'}>↺</button>
+        <span className="w-4 text-[.85rem] text-muted-foreground">{suffix[unit]}</span>
+        <Button variant="ghost" size="icon" disabled={!changed || disabled} onClick={onReset} aria-label={`Reset ${label} to default`} title={def != null ? `Reset to ${show(def, unit)}` : 'Reset'}><RotateCcw className="size-3.5" aria-hidden="true" /></Button>
       </div>
       <input
-        type="range" aria-label={`${label} slider`} disabled={disabled}
+        type="range" aria-label={`${label} slider`} disabled={disabled} className="mt-1 block w-full accent-primary"
         min={min} max={max} step={step} value={clamp(value, [min, max])}
         onChange={(e) => { setTxt(null); onChange(parseFloat(e.target.value)) }}
       />
-      {capped && <div className="capnote">Default hit a guardrail: {provenance}</div>}
-      {error && <div className="err" id={`${id}-err`} role="alert">{error}</div>}
+      {capped && <div className="mt-0.5 text-[.78rem] text-warn">Default hit a guardrail: {provenance}</div>}
+      {error && <div className="mt-0.5 text-[.8rem] text-destructive" id={`${id}-err`} role="alert">{error}</div>}
     </div>
   )
 }

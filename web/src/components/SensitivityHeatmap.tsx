@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import type { SensitivityGrid } from '../api/types'
 import { fmtPct, fmtSignedPct, fmtUsd } from '../format'
+import { Card, CardTitle } from '@/components/ui/card'
+import { Sub } from './Bits'
 import { useChartTheme, useEChart } from '../theme'
 
 const axisFmt = (param: string, v: number) =>
@@ -47,9 +49,9 @@ export function SensitivityHeatmap({ grid, stale, onPick }: { grid: SensitivityG
     if (v != null) onPick(grid.x.values[xi], grid.y.values[yi], grid.x.param, grid.y.param)
   })
   return (
-    <section className={`card ${stale ? 'stale' : ''}`}>
-      <h3>Sensitivity <span className="muted">$/share; colour = upside vs price; click a cell to apply</span></h3>
-      <div ref={ref} className="chart heat" role="img" aria-label="Sensitivity heatmap of value per share" />
-    </section>
+    <Card className={stale ? 'opacity-60' : ''}>
+      <CardTitle>Sensitivity <Sub>$/share; colour = upside vs price; click a cell to apply</Sub></CardTitle>
+      <div ref={ref} className="h-[360px] w-full" role="img" aria-label="Sensitivity heatmap of value per share" />
+    </Card>
   )
 }

@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import type { AnyReady } from '../api/types'
 import { fmtUsd } from '../format'
+import { Card, CardTitle } from '@/components/ui/card'
+import { Sub } from './Bits'
 import { useChartTheme, useEChart } from '../theme'
 
 export function PriceValueChart({ company, live, label = 'DCF' }: { company: AnyReady; live?: number; label?: string }) {
@@ -31,9 +33,9 @@ export function PriceValueChart({ company, live, label = 'DCF' }: { company: Any
   }, [t, sv, company.price_history, live, label])
   const ref = useEChart(option)
   return (
-    <section className="card">
-      <h3>Price vs value <span className="muted">5y weekly</span></h3>
-      <div ref={ref} className="chart" role="img" aria-label={`Price history against bear, base and bull values for ${company.ticker}`} />
-    </section>
+    <Card>
+      <CardTitle>Price vs value <Sub>5y weekly</Sub></CardTitle>
+      <div ref={ref} className="h-[280px] w-full" role="img" aria-label={`Price history against bear, base and bull values for ${company.ticker}`} />
+    </Card>
   )
 }

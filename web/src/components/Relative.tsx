@@ -4,13 +4,24 @@ import { ApiError, putPeers } from '../api/client'
 import type { AnyReady, HistStats, MultipleKey, RelativeReady } from '../api/types'
 import { fmtBig, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
 import { useRelative } from '../hooks'
-import { CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multsFor, pctileText } from '../relative'
+import { axisName, CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multsFor, pctileText, valueName, weightName } from '../relative'
 import { useChartTheme, useEChart } from '../theme'
+import { LoaderCircle, X } from 'lucide-react'
+import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table'
+import { Hint } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
+import { Loading } from './Loading'
+import { Sub } from './Bits'
 
 const LBL = Object.fromEntries(MULT) as Record<MultipleKey, string>
 const TICKER_RE = /^[A-Z][A-Z0-9.-]{0,9}$/
 const MAX_PEERS = 15
-const NM = <span className="nm" title="Not meaningful: non-positive denominator, or too few values">n/m</span>
+const NM = <Hint text="Not meaningful: non-positive denominator, or too few values"><span tabIndex={0} className="cursor-help italic text-muted-foreground outline-ring focus-visible:outline-2">n/m</span></Hint>
 const x = (v: number | null | undefined) => (v == null ? NM : fmtX(v))
 
 export function RelativeTab({ company }: { company: AnyReady }) {
@@ -19,20 +30,20 @@ export function RelativeTab({ company }: { company: AnyReady }) {
   const d = q.data
   const ri = company.model === 'ri'
   return (
-    <div className="stack">
-      {q.isPending && <div className="state" role="status"><span className="spinner" aria-hidden="true" />Loading peers and multiples for {company.ticker}… the first load of a ticker takes about 10 seconds.</div>}
-      {q.error && <div className="state"><div className="banner critical" role="alert">Could not load relative valuation: {q.error.message}</div><button onClick={() => q.refetch()}>Retry</button></div>}
-      {d?.status === 'unsupported' && <div className="banner warn">Relative valuation not available: {d.reason}</div>}
+    <div className="flex flex-col gap-3.5">
+      {q.isPending && <Loading skeleton="tab">Loading peers and multiples for {company.ticker}… the first load of a ticker takes about 10 seconds.</Loading>}
+      {q.error && <div className="flex flex-col items-center gap-4 px-4 py-12"><Alert variant="critical" role="alert">Could not load relative valuation: {q.error.message}</Alert><Button onClick={() => q.refetch()}>Retry</Button></div>}
+      {d?.status === 'unsupported' && <Alert variant="warn">Relative valuation not available: {d.reason}</Alert>}
       {d?.status === 'ready' && d.ticker === company.ticker && (
-        <div className={`stack ${q.stale ? 'stale' : ''}`} aria-busy={q.stale}>
-          <div className="rel-top">
+        <div className={cn('flex flex-col gap-3.5 transition-opacity', q.stale && 'opacity-60')} aria-busy={q.stale}>
+          <div className="grid grid-cols-1 items-start gap-3.5 min-[1100px]:grid-cols-[minmax(280px,380px)_minmax(0,1fr)]">
             <BlendCard r={d} w={w} setW={setW} ri={ri} />
             <FootballField r={d} ri={ri} />
           </div>
           <MultiplesTable r={d} company={company} ri={ri} />
           <HistoryCharts r={d} ri={ri} />
           <PeersPanel r={d} ticker={company.ticker} fetching={q.isFetching} ri={ri} />
-          <p className="muted rel-caveat">
+          <p className="m-0 text-[.85em] text-muted-foreground">
             Caveats: peer sets are rough (industry lists padded by sector, picked by size) so edit them; own-history multiples use restated
             financials; EV excludes operating leases (ADR 011, consistent with US-GAAP EBITDA/EBIT after lease cost), unlike the DCF bridge.
           </p>
@@ -42,47 +53,47 @@ export function RelativeTab({ company }: { company: AnyReady }) {
   )
 }
 
-function BlendCard({ r, w, setW, ri }: { r: RelativeReady; w: number; setW: (n: number) => void; ri?: boolean }) {
+function BlendCard({ r, w, setW, ri }: { r: RelativeReady; w: number; setW: (n: number) => void; ri: boolean }) {
   const b = r.blended
   const up = b ? b.mid / r.price - 1 : null
   const used = b?.dcf_weight
   return (
-    <section className="card blend">
-      <h3>DCF + multiples mix</h3>
-      <div className="blend-big">
-        <strong className="big">{fmtUsd(b?.mid)}</strong>
+    <Card>
+      <CardTitle>{weightName(ri)} + multiples mix</CardTitle>
+      <div className="flex flex-wrap items-baseline gap-3">
+        <strong className="text-[2rem] tabular-nums">{fmtUsd(b?.mid)}</strong>
         <span className={upsideClass(up)}>{fmtSignedPct(up)} vs {fmtUsd(r.price)}</span>
       </div>
-      <div className="muted">Range {fmtUsd(b?.low, 0)} – {fmtUsd(b?.high, 0)}</div>
-      <label className="blend-w" htmlFor="dcfw">
-        <span>DCF weight <strong>{Math.round(w * 100)}%</strong> · relative {Math.round((1 - w) * 100)}%</span>
-        <input id="dcfw" type="range" min={0} max={1} step={0.05} value={w} onChange={(e) => setW(+e.target.value)} />
+      <Sub className="block">Range {fmtUsd(b?.low, 0)} – {fmtUsd(b?.high, 0)}</Sub>
+      <label className="my-3 flex flex-col gap-1 text-[.9rem]" htmlFor="dcfw">
+        <span>{weightName(ri)} weight <strong>{Math.round(w * 100)}%</strong> · relative {Math.round((1 - w) * 100)}%</span>
+        <input id="dcfw" className="w-full accent-primary" type="range" min={0} max={1} step={0.05} value={w} onChange={(e) => setW(+e.target.value)} />
       </label>
-      {used != null && used !== w && <div className="muted">Weight used: {Math.round(used * 100)}% (the other side is unavailable).</div>}
-      <dl className="blend-rule">
+      {used != null && used !== w && <Sub className="block">Weight used: {Math.round(used * 100)}% (the other side is unavailable).</Sub>}
+      <dl className="mt-2 text-[.82rem] [&_dd]:m-0 [&_dd]:text-muted-foreground [&_dt]:mt-1.5 [&_dt]:font-semibold">
         <dt>Rule</dt>
-        <dd>Mix = w × {ri ? 'residual income' : 'DCF'} + (1 − w) × relative, applied to bear / base / bull (low / mid / high).</dd>
+        <dd>Mix = w × {valueName(ri).toLowerCase()} + (1 − w) × relative, applied to bear / base / bull (low / mid / high).</dd>
         <dt>Relative feeds on</dt>
         <dd>Median of peer-implied values over the usable profit multiples ({(r.relative_value?.basis ?? CORE).map((k) => LBL[k]).join(', ') || 'none'}). {ri ? 'Financials use P/E, P/B and P/TBV only.' : 'P/B, P/S and EV/Sales are shown but excluded because they ignore margins.'}</dd>
-        <dt>{ri ? 'Residual income' : 'DCF'}</dt>
+        <dt>{valueName(ri)}</dt>
         <dd>{r.dcf ? `${fmtUsd(r.dcf.low, 0)} / ${fmtUsd(r.dcf.mid, 0)} / ${fmtUsd(r.dcf.high, 0)}` : 'unavailable'}; relative {r.relative_value ? `${fmtUsd(r.relative_value.low, 0)} / ${fmtUsd(r.relative_value.mid, 0)} / ${fmtUsd(r.relative_value.high, 0)}` : 'unavailable'}.</dd>
       </dl>
-    </section>
+    </Card>
   )
 }
 
 function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
   const t = useChartTheme()
-  const rows = useMemo(() => fieldRows(r.football_field.bars, multsFor(ri)), [r.football_field.bars, ri])
+  const rows = useMemo(() => fieldRows(r.football_field.bars, multsFor(ri), ri), [r.football_field.bars, ri])
   const bl = r.blended?.mid
   const color = { dcf: t.accent, peer: t['chart-line'], history: t.warn, range52w: t.muted, blend: t.text }
   const option = useMemo(() => {
-    const cats = rows.map((q) => (q.bar ? q.label : `${q.label}  n/m`))
+    const cats = rows.map((q) => (q.bar ? axisName(q, ri) : `${q.label}  n/m`))
     const lines: object[] = [{ xAxis: r.price, label: { formatter: `Price ${fmtUsd(r.price, 0)}`, position: 'start', offset: [0, -14], color: t.text, fontSize: 11 }, lineStyle: { color: t.text, type: 'solid', width: 1.5 } }]
     if (bl != null) lines.push({ xAxis: bl, label: { formatter: `Mix ${fmtUsd(bl, 0)}`, position: 'start', color: t.text, fontSize: 11 }, lineStyle: { color: t.text, type: 'dashed', width: 1.5 } })
     return {
       animation: false,
-      grid: { left: 150, right: 24, top: 40, bottom: 28 },
+      grid: { left: 168, right: 24, top: 40, bottom: 28 },
       tooltip: {
         trigger: 'item',
         formatter: (p: { dataIndex: number }) => {
@@ -93,7 +104,7 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
       xAxis: { type: 'value', min: 0, splitNumber: 4, axisLabel: { color: t.muted, hideOverlap: true, formatter: '${value}' }, splitLine: { lineStyle: { color: t.border, opacity: 0.5 } } },
       yAxis: {
         type: 'category', inverse: true, data: cats, axisTick: { show: false }, axisLine: { lineStyle: { color: t.border } },
-        axisLabel: { color: (_v: string, i: number) => (rows[i].bar ? t.text : t.muted), fontSize: 11, fontStyle: 'normal', width: 140, overflow: 'truncate' },
+        axisLabel: { color: (_v: string, i: number) => (rows[i].bar ? t.text : t.muted), fontSize: 11, fontStyle: 'normal', width: 158, overflow: 'truncate' },
       },
       series: [
         { type: 'bar', stack: 'ff', silent: true, itemStyle: { color: 'transparent' }, data: rows.map((q) => (q.bar ? q.bar.low : 0)), tooltip: { show: false } },
@@ -105,16 +116,16 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
         { type: 'scatter', symbol: 'rect', symbolSize: [3, 18], itemStyle: { color: t.surface, borderColor: t.text, borderWidth: 1 }, z: 5, data: rows.map((q, i) => [q.bar && q.kind !== 'range52w' ? q.bar.mid : null, cats[i]]) },
       ],
     }
-  }, [t, rows, r.price, bl, color.dcf, color.peer, color.history, color.range52w, color.blend]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t, rows, ri, r.price, bl, color.dcf, color.peer, color.history, color.range52w, color.blend]) // eslint-disable-line react-hooks/exhaustive-deps
   const ref = useEChart(option)
   return (
-    <section className="card ff">
-      <h3>Football field <span className="muted">per-share value; tick = median / base</span></h3>
-      <div ref={ref} className="chart" style={{ height: rows.length * 24 + 56 }} role="img" aria-label={`Football field of value ranges for ${r.ticker} against price ${fmtUsd(r.price)}`} />
-      <div className="legend">
-        {(['dcf', 'peer', 'history', 'range52w', 'blend'] as const).map((k) => <span key={k}><i style={{ background: color[k] }} />{{ dcf: 'DCF bear–bull', peer: 'Peers 25th–75th', history: 'Own history 25th–75th', range52w: '52-week range', blend: 'DCF + multiples mix' }[k]}</span>)}
+    <Card>
+      <CardTitle>Football field <Sub>per-share value; tick = median / base</Sub></CardTitle>
+      <div ref={ref} className="h-[280px] w-full" style={{ height: rows.length * 24 + 56 }} role="img" aria-label={`Football field of value ranges for ${r.ticker} against price ${fmtUsd(r.price)}`} />
+      <div className="mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-[.78rem] text-muted-foreground">
+        {(['dcf', 'peer', 'history', 'range52w', 'blend'] as const).map((k) => <span key={k}><i className="mr-1.5 inline-block h-2 w-3 rounded-sm" style={{ background: color[k] }} />{{ dcf: `${valueName(ri)} bear–bull`, peer: 'Peers 25th–75th', history: 'Own history 25th–75th', range52w: '52-week range', blend: `${weightName(ri)} + multiples mix` }[k]}</span>)}
       </div>
-    </section>
+    </Card>
   )
 }
 
@@ -129,32 +140,30 @@ function daFlags(r: RelativeReady, company: AnyReady): { text: string; title: st
 function MultiplesTable({ r, company, ri }: { r: RelativeReady; company: AnyReady; ri: boolean }) {
   const flags = daFlags(r, company)
   return (
-    <section className="card">
-      <h3>Multiples <span className="muted">TTM; peer median across {r.peers.rows.length} peers</span></h3>
-      <div className="scroll">
-        <table className="forecast mult">
-          <thead><tr><th>Multiple</th><th>{r.ticker}</th><th>Peer median</th><th>Peer 25th–75th</th><th>Own median</th><th>Own 25th–75th</th><th>Own percentile</th><th>In blend</th></tr></thead>
-          <tbody>
+    <Card>
+      <CardTitle>Multiples <Sub>TTM; peer median across {r.peers.rows.length} peers</Sub></CardTitle>
+      <Table aria-label="Multiples" className="whitespace-nowrap text-[.82rem]">
+          <thead><tr className="border-b border-border"><TableHead scope="col">Multiple</TableHead><TableHead scope="col">{r.ticker}</TableHead><TableHead scope="col">Peer median</TableHead><TableHead scope="col">Peer 25th–75th</TableHead><TableHead scope="col">Own median</TableHead><TableHead scope="col">Own 25th–75th</TableHead><TableHead scope="col">Own percentile</TableHead><TableHead scope="col">In blend</TableHead></tr></thead>
+          <TableBody>
             {multsFor(ri).map(([k, l]) => {
               const p = r.peers.stats[k], h = r.history.stats[k]
               return (
-                <tr key={k}>
-                  <th>{l}{(k === 'ev_ebitda') && flags.map((f, i) => <span key={i} className="badge warn" title={f.title}>{f.text}</span>)}</th>
-                  <td>{x(r.multiples[k])}</td>
-                  <td>{x(p?.median)}</td>
-                  <td>{p ? `${fmtX(p.p25)} – ${fmtX(p.p75)}` : NM}</td>
-                  <td>{x(h?.median)}</td>
-                  <td>{h ? `${fmtX(h.p25)} – ${fmtX(h.p75)}` : NM}</td>
-                  <td>{h?.percentile != null ? pctileText(h.percentile) : NM}</td>
-                  <td>{CORE.includes(k) || (ri && k !== 'pb') ? (r.relative_value?.basis.includes(k) ? 'yes' : <span className="nm">n/m</span>) : <span className="muted">no</span>}</td>
-                </tr>
+                <TableRow key={k}>
+                  <TableHead scope="row" className="text-left">{l}{(k === 'ev_ebitda') && flags.map((f, i) => <Hint key={i} text={f.title}><Badge variant="warn" tabIndex={0} className="ml-1.5 cursor-help">{f.text}</Badge></Hint>)}</TableHead>
+                  <TableCell>{x(r.multiples[k])}</TableCell>
+                  <TableCell>{x(p?.median)}</TableCell>
+                  <TableCell>{p ? `${fmtX(p.p25)} – ${fmtX(p.p75)}` : NM}</TableCell>
+                  <TableCell>{x(h?.median)}</TableCell>
+                  <TableCell>{h ? `${fmtX(h.p25)} – ${fmtX(h.p75)}` : NM}</TableCell>
+                  <TableCell>{h?.percentile != null ? pctileText(h.percentile) : NM}</TableCell>
+                  <TableCell>{CORE.includes(k) || (ri && k !== 'pb') ? (r.relative_value?.basis.includes(k) ? 'yes' : NM) : <Sub>no</Sub>}</TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
-      </div>
-      <p className="muted">Percentile = share of ~10y quarterly history at or below today's value. n/m: non-positive metric, fewer than 3 peers, or under 8 history points.</p>
-    </section>
+          </TableBody>
+      </Table>
+      <p className="mb-0 mt-2.5 text-[.85em] text-muted-foreground">Percentile = share of ~10y quarterly history at or below today's value. n/m: non-positive metric, fewer than 3 peers, or under 8 history points.</p>
+    </Card>
   )
 }
 
@@ -182,19 +191,19 @@ function HistChart({ k, r }: { k: MultipleKey; r: RelativeReady }) {
   }, [t, st, r.history.series, r.as_of, k])
   const ref = useEChart(option)
   return (
-    <div className="card mini">
-      <h3>{LBL[k]} <span className="muted">{st ? `${pctileText(st.percentile)}` : ''}</span></h3>
-      {st ? <div ref={ref} className="chart" style={{ height: 190 }} role="img" aria-label={`${LBL[k]} history for ${r.ticker}, now ${fmtX(st.current)}, median ${fmtX(st.median)}`} />
-        : <><div ref={ref} style={{ height: 0 }} /><div className="muted mini-nm">{NM} not enough positive history for {LBL[k]}.</div></>}
-    </div>
+    <Card as="div" className="min-w-0 px-3 py-2.5">
+      <CardTitle className="mb-1">{LBL[k]} <Sub>{st ? `${pctileText(st.percentile)}` : ''}</Sub></CardTitle>
+      {st ? <div ref={ref} className="h-[280px] w-full" style={{ height: 190 }} role="img" aria-label={`${LBL[k]} history for ${r.ticker}, now ${fmtX(st.current)}, median ${fmtX(st.median)}`} />
+        : <><div ref={ref} style={{ height: 0 }} /><div className="py-8 text-center text-muted-foreground">{NM} not enough positive history for {LBL[k]}.</div></>}
+    </Card>
   )
 }
 
 function HistoryCharts({ r, ri }: { r: RelativeReady; ri: boolean }) {
   return (
     <section>
-      <h3>Multiples vs own history <span className="muted">line = quarterly TTM multiple; band = 25th–75th; dashed = median; dot = now</span></h3>
-      <div className="mini-grid">{(ri ? FIN_MULT : CHART_MULT).map((k) => <HistChart key={k} k={k} r={r} />)}</div>
+      <h3 className="mb-2.5 text-[.95rem] font-semibold">Multiples vs own history <Sub>line = quarterly TTM multiple; band = 25th–75th; dashed = median; dot = now</Sub></h3>
+      <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-3">{(ri ? FIN_MULT : CHART_MULT).map((k) => <HistChart key={k} k={k} r={r} />)}</div>
     </section>
   )
 }
@@ -224,41 +233,39 @@ function PeersPanel({ r, ticker, fetching, ri }: { r: RelativeReady; ticker: str
   }
   const apiErr = m.error instanceof ApiError ? m.error.fieldErrors()._ ?? m.error.message : m.error?.message
   return (
-    <section className="card">
-      <h3>Peers <span className="muted">{r.peers.source === 'custom' ? 'custom set' : 'default set: closest in market cap within industry/sector'}</span></h3>
-      <div className="scroll">
-        <table className="forecast mult">
-          <thead><tr><th>Ticker</th><th className="left">Name</th><th>Mkt cap</th>{MULTS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
-          <tbody>
+    <Card>
+      <CardTitle>Peers <Sub>{r.peers.source === 'custom' ? 'custom set' : 'default set: closest in market cap within industry/sector'}</Sub></CardTitle>
+      <Table aria-label="Peers" className="whitespace-nowrap text-[.82rem]">
+          <thead><tr className="border-b border-border"><TableHead scope="col">Ticker</TableHead><TableHead scope="col" className="text-left">Name</TableHead><TableHead scope="col">Mkt cap</TableHead>{MULTS.map(([k, l]) => <TableHead scope="col" key={k}>{l}</TableHead>)}</tr></thead>
+          <TableBody>
             {r.peers.rows.map((p) => (
-              <tr key={p.ticker}><th>{p.ticker}{p.flags?.length ? <span className="badge warn" title={p.flags.includes('da_partial') ? 'D&A incomplete: EV/EBITDA overstated' : 'TTM D&A taken from the latest fiscal year'}>D&A</span> : null}</th><td className="left">{p.name}</td><td>{fmtBig(p.market_cap)}</td>{MULTS.map(([k]) => <td key={k}>{x(p.multiples[k])}</td>)}</tr>
+              <TableRow key={p.ticker}><TableHead scope="row" className="text-left">{p.ticker}{p.flags?.length ? <Hint text={p.flags.includes('da_partial') ? 'D&A incomplete: EV/EBITDA overstated' : 'TTM D&A taken from the latest fiscal year'}><Badge variant="warn" tabIndex={0} className="ml-1.5 cursor-help">D&A</Badge></Hint> : null}</TableHead><TableCell className="max-w-64 truncate text-left">{p.name}</TableCell><TableCell>{fmtBig(p.market_cap)}</TableCell>{MULTS.map(([k]) => <TableCell key={k}>{x(p.multiples[k])}</TableCell>)}</TableRow>
             ))}
-            <tr className="mark"><th>Median</th><td /><td />{MULTS.map(([k]) => <td key={k}>{x(r.peers.stats[k]?.median)}</td>)}</tr>
-          </tbody>
-        </table>
-      </div>
+            <TableRow className="bg-border/35 font-bold"><TableHead scope="row" className="text-left">Median</TableHead><TableCell /><TableCell />{MULTS.map(([k]) => <TableCell key={k}>{x(r.peers.stats[k]?.median)}</TableCell>)}</TableRow>
+          </TableBody>
+      </Table>
       {r.peers.skipped.length > 0 && (
-        <details className="rel-skipped">
-          <summary>{r.peers.skipped.length} skipped</summary>
-          <ul>{r.peers.skipped.map((s) => <li key={s.ticker}><strong>{s.ticker}</strong> <span className="muted">{s.reason}</span></li>)}</ul>
+        <details className="my-2 text-[.85rem]">
+          <summary className="cursor-pointer">{r.peers.skipped.length} skipped</summary>
+          <ul className="my-1 columns-[260px_2] pl-5">{r.peers.skipped.map((s) => <li key={s.ticker}><strong>{s.ticker}</strong> <Sub>{s.reason}</Sub></li>)}</ul>
         </details>
       )}
-      <div className="peer-edit">
-        <h3>Edit peer set</h3>
-        <div className="chips" style={{ justifyContent: 'flex-start' }}>
-          {draft.map((t) => <span key={t} className="chip">{t} <button type="button" className="reset" aria-label={`Remove ${t}`} disabled={busy} onClick={() => setDraft(draft.filter((d) => d !== t))}>×</button></span>)}
-          {draft.length === 0 && <span className="muted">No peers: apply to reset to the default set.</span>}
+      <div className="mt-3 border-t border-border pt-2.5">
+        <h3 className="mb-2.5 text-[.95rem]">Edit peer set</h3>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {draft.map((t) => <Badge key={t} variant="outline" className="py-0.5 pl-3 pr-1 text-[.85rem]">{t} <Button variant="ghost" size="icon" className="size-5 min-h-0 min-w-0" aria-label={`Remove ${t}`} disabled={busy} onClick={() => setDraft(draft.filter((d) => d !== t))}><X className="size-3" aria-hidden="true" /></Button></Badge>)}
+          {draft.length === 0 && <Sub>No peers: apply to reset to the default set.</Sub>}
         </div>
-        <form className="peer-add" onSubmit={(e) => { e.preventDefault(); add() }}>
-          <input aria-label="Add peer tickers" aria-invalid={!!err} placeholder="Add tickers, e.g. PEP, KDP" value={input} disabled={busy} onChange={(e) => { setInput(e.target.value); setErr(null) }} />
-          <button type="submit" disabled={busy || !input.trim()}>Add</button>
-          <button type="button" className="primary" disabled={busy || !dirty} onClick={() => m.mutate(draft.length ? draft : null)}>Apply</button>
-          <button type="button" disabled={busy || r.peers.source === 'default'} onClick={() => m.mutate(null)}>Reset to default</button>
-          {busy && <span role="status"><span className="spinner" aria-hidden="true" />Computing peer set… this can take ~10 s.</span>}
+        <form className="mt-2 flex flex-wrap items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); add() }}>
+          <Input className="min-w-48 flex-1" aria-label="Add peer tickers" aria-invalid={!!err} placeholder="Add tickers, e.g. PEP, KDP" value={input} disabled={busy} onChange={(e) => { setInput(e.target.value); setErr(null) }} />
+          <Button type="submit" disabled={busy || !input.trim()}>Add</Button>
+          <Button variant="default" disabled={busy || !dirty} onClick={() => m.mutate(draft.length ? draft : null)}>Apply</Button>
+          <Button disabled={busy || r.peers.source === 'default'} onClick={() => m.mutate(null)}>Reset to default</Button>
+          {busy && <span role="status" className="flex items-center gap-2"><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Computing peer set… this can take ~10 s.</span>}
         </form>
-        {err && <div className="err" role="alert">{err}</div>}
-        {apiErr && <div className="err" role="alert">Could not save peers: {apiErr}</div>}
+        {err && <div className="mt-0.5 text-[.8rem] text-destructive" role="alert">{err}</div>}
+        {apiErr && <div className="mt-0.5 text-[.8rem] text-destructive" role="alert">Could not save peers: {apiErr}</div>}
       </div>
-    </section>
+    </Card>
   )
 }

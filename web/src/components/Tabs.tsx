@@ -1,35 +1,27 @@
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Tabs as RTabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 export interface TabDef { id: string; label: string }
-const tabId = (id: string) => `tab-${id}`
-export const panelId = 'tabpanel'
 
-/** Routed ARIA tabs: each tab is a link (/c/AAPL/mc), roving tabindex, arrow/Home/End move and activate. */
-export function Tabs({ base, tabs, active, extra }: { base: string; tabs: TabDef[]; active: string; extra?: ReactNode }) {
+/**
+ * Routed tabs on Radix Tabs: the route is the value, each trigger is a real link (/c/AAPL/mc, so middle-click and
+ * Back work), Radix supplies tablist/tab/tabpanel roles, roving tabindex and Left/Right/Home/End (focus activates).
+ * `children` is the tab panel.
+ */
+export function Tabs({ base, tabs, active, extra, children }: { base: string; tabs: TabDef[]; active: string; extra?: ReactNode; children?: ReactNode }) {
   const nav = useNavigate()
   const { search } = useLocation()
   const to = (id: string) => ({ pathname: `${base}/${id}`, search })
-  const onKey = (e: KeyboardEvent) => {
-    const i = tabs.findIndex((t) => t.id === active)
-    const j = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1
-    if (j < 0) return
-    e.preventDefault()
-    nav(to(tabs[j].id))
-    requestAnimationFrame(() => document.getElementById(tabId(tabs[j].id))?.focus())
-  }
   return (
-    <div className="tabbar">
-      <div className="tabs" role="tablist" aria-label="Valuation views" onKeyDown={onKey}>
-        {tabs.map((t) => (
-          <Link key={t.id} id={tabId(t.id)} to={to(t.id)} role="tab" aria-selected={t.id === active} aria-controls={panelId} tabIndex={t.id === active ? 0 : -1} className="tab">{t.label}</Link>
-        ))}
+    <RTabs value={active} onValueChange={(id) => nav(to(id))}>
+      <div className="my-3.5 flex items-center gap-3 border-b border-border pb-2">
+        <TabsList aria-label="Valuation views">
+          {tabs.map((t) => <TabsTrigger key={t.id} value={t.id} asChild><Link to={to(t.id)}>{t.label}</Link></TabsTrigger>)}
+        </TabsList>
+        {extra}
       </div>
-      {extra}
-    </div>
+      <TabsContent value={active}>{children}</TabsContent>
+    </RTabs>
   )
-}
-
-export function TabPanel({ active, children }: { active: string; children: ReactNode }) {
-  return <div id={panelId} role="tabpanel" aria-labelledby={tabId(active)} tabIndex={0}>{children}</div>
 }

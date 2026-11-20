@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import type { CompanyReady, CompanyRI } from '../api/types'
@@ -9,7 +9,12 @@ import { CompanyHeader, ForecastTable, ReverseDcfCard, ValuationSummary } from '
 import { RIForecastTable, RIHeader, RIHistoryChart, RIPanel, RIReverseCard, RISummary } from '../components/RI'
 import { SensitivityHeatmap } from '../components/SensitivityHeatmap'
 import { Footer } from '../components/Shell'
-import { TabPanel, Tabs, type TabDef } from '../components/Tabs'
+import { Tabs, type TabDef } from '../components/Tabs'
+import { ResultsCol, Split } from '../components/Bits'
+import { Loading } from '../components/Loading'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { NotifyHost, notify } from '@/lib/notify'
 import { clamp, RI_LIMITS } from '../bounds'
 import { toNotes } from '../dataQuality'
 import { useCompany, useDocTitle, useRISensitivity, useRIValuation, useSensitivity, useUrlSync, useValuation } from '../hooks'
@@ -28,16 +33,11 @@ const tabsFor = (ri: boolean): TabDef[] => [
   { id: 'overview', label: 'Overview' }, { id: 'dcf', label: ri ? 'Residual income' : 'DCF' }, { id: 'mc', label: 'Monte Carlo' }, { id: 'rel', label: 'Relative' },
 ]
 
-const Loading = ({ what }: { what: string }) => <div className="state" role="status"><span className="spinner" aria-hidden="true" />Loading {what}…</div>
-
-function CopyLink() {
-  const [done, setDone] = useState(false)
-  return (
-    <button type="button" className="link copy" onClick={() => { navigator.clipboard?.writeText(window.location.href).then(() => { setDone(true); setTimeout(() => setDone(false), 2000) }, () => {}) }}>
-      {done ? 'Link copied' : 'Copy link'}<span className="sr-only" role="status">{done ? 'Link copied to clipboard' : ''}</span>
-    </button>
-  )
-}
+const CopyLink = () => (
+  <Button variant="link" className="whitespace-nowrap" onClick={() => { navigator.clipboard?.writeText(window.location.href).then(() => notify('Link copied', { kind: 'success' }), () => notify('Could not copy the link', { kind: 'error' })) }}>
+    Copy link
+  </Button>
+)
 
 export default function CompanyPage() {
   const { ticker = '', tab } = useParams()
@@ -52,18 +52,19 @@ export default function CompanyPage() {
   if (tab && !active) return <Navigate to={`/c/${T}`} replace />
   return (
     <>
-      <div className="shell">
-        <nav className="topbar"><Link to="/">← Search</Link></nav>
-        {co.isPending && <div className="state" role="status"><span className="spinner" aria-hidden="true" />Loading {T}… first load can take a few seconds.</div>}
-        {co.error && <div className="state"><div className="banner critical" role="alert">
+      <div className="mx-auto max-w-[1500px] p-4">
+        <nav className="mb-2"><Link className="text-primary" to="/">← Search</Link></nav>
+        {co.isPending && <Loading skeleton="page">Loading {T}… first load can take a few seconds.</Loading>}
+        {co.error && <div className="flex flex-col items-center gap-4 px-4 py-12"><Alert variant="critical" role="alert">
           {co.error instanceof ApiError && co.error.status === 404 ? `Unknown ticker ${T}.` : `Could not load ${T}: ${co.error.message}`}
-        </div><button onClick={() => co.refetch()}>Retry</button></div>}
-        {co.data?.status === 'unsupported' && <div className="state"><h1>{co.data.name} ({T})</h1><div className="banner warn">Not supported yet: {co.data.reason}</div></div>}
+        </Alert><Button onClick={() => co.refetch()}>Retry</Button></div>}
+        {co.data?.status === 'unsupported' && <div className="flex flex-col items-center gap-4 px-4 py-12 text-center"><h1 className="text-2xl font-semibold">{co.data.name} ({T})</h1><Alert variant="warn">Not supported yet: {co.data.reason}</Alert></div>}
         {co.data?.status === 'ready' && (co.data.model === 'ri'
           ? <RICompany company={co.data} tab={active ?? DEFAULT_TAB} tabs={tabs} />
           : <ReadyCompany company={co.data} tab={active ?? DEFAULT_TAB} tabs={tabs} />)}
       </div>
       <Footer />
+      <NotifyHost />
     </>
   )
 }
@@ -92,35 +93,34 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
       <CompanyHeader company={company} result={val.data} notes={notes} />
       <ReliabilityBanner reliability={company.reliability} />
       <WarningsPanel notes={notes} />
-      <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />} />
-      <TabPanel active={tab}>
+      <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
         {tab === 'overview' && (
-          <div className="stack">
+          <div className="flex flex-col gap-3.5">
             <PriceValueChart company={company} live={val.data?.value_per_share} />
           </div>
         )}
-        <Suspense fallback={<Loading what="tab" />}>
+        <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
           {tab === 'rel' && <RelativeTab company={company} />}
           {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} />}
         </Suspense>
         {tab === 'dcf' && (
-          <div className="dcf">
+          <Split>
             <AssumptionPanel company={company} result={val.data} errors={errs} />
-            <div className={`results ${val.stale ? 'stale' : ''}`} aria-busy={val.stale}>
-              {val.error && <div className="banner critical" role="alert">Input rejected, showing last valid result. {errs._ ?? Object.entries(errs).map(([k, m]) => `${k}: ${m}`).join('; ')}</div>}
+            <ResultsCol stale={val.stale}>
+              {val.error && <Alert variant="critical" role="alert">Input rejected, showing last valid result. {errs._ ?? Object.entries(errs).map(([k, m]) => `${k}: ${m}`).join('; ')}</Alert>}
               <PriceValueChart company={company} live={val.data?.value_per_share} />
-              {!val.data && !val.error && <div className="state"><span className="spinner" aria-hidden="true" />Computing…</div>}
+              {!val.data && !val.error && <Loading>Computing…</Loading>}
               {val.data && <>
                 <ValuationSummary r={val.data} />
                 <ForecastTable r={val.data} company={company} />
                 <ReverseDcfCard r={val.data} />
               </>}
               <SensitivityHeatmap grid={sens.data} stale={sens.stale} onPick={pick} />
-              {sens.error && <div className="banner warn" role="alert">Sensitivity unavailable for these inputs.</div>}
-            </div>
-          </div>
+              {sens.error && <Alert variant="warn" role="alert">Sensitivity unavailable for these inputs.</Alert>}
+            </ResultsCol>
+          </Split>
         )}
-      </TabPanel>
+      </Tabs>
     </main>
   )
 }
@@ -145,32 +145,31 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
       <RIHeader company={company} result={val.data} notes={notes} />
       <ReliabilityBanner reliability={company.reliability} />
       <WarningsPanel notes={notes} />
-      <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />} />
-      <TabPanel active={tab}>
-        {tab === 'overview' && <div className="stack"><PriceValueChart company={company} live={val.data?.value_per_share} label="RI" /><RIHistoryChart company={company} /></div>}
-        <Suspense fallback={<Loading what="tab" />}>
+      <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
+        {tab === 'overview' && <div className="flex flex-col gap-3.5"><PriceValueChart company={company} live={val.data?.value_per_share} label="RI" /><RIHistoryChart company={company} /></div>}
+        <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
           {tab === 'rel' && <RelativeTab company={company} />}
           {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} model="ri" />}
         </Suspense>
         {tab === 'dcf' && (
-          <div className="dcf">
+          <Split>
             <RIPanel company={company} errors={errs} />
-            <div className={`results ${val.stale ? 'stale' : ''}`} aria-busy={val.stale}>
-              {val.error && <div className="banner critical" role="alert">Input rejected, showing last valid result. {errs._ ?? Object.entries(errs).map(([k, m]) => `${k}: ${m}`).join('; ')}</div>}
+            <ResultsCol stale={val.stale}>
+              {val.error && <Alert variant="critical" role="alert">Input rejected, showing last valid result. {errs._ ?? Object.entries(errs).map(([k, m]) => `${k}: ${m}`).join('; ')}</Alert>}
               <PriceValueChart company={company} live={val.data?.value_per_share} label="RI" />
               <RIHistoryChart company={company} />
-              {!val.data && !val.error && <div className="state"><span className="spinner" aria-hidden="true" />Computing…</div>}
+              {!val.data && !val.error && <Loading>Computing…</Loading>}
               {val.data && live && <>
                 <RISummary r={val.data} price={company.price} />
                 <RIForecastTable r={val.data} />
                 <RIReverseCard r={val.data} a={live} price={company.price} />
               </>}
               <SensitivityHeatmap grid={sens.data} stale={sens.stale} onPick={pick} />
-              {sens.error && <div className="banner warn" role="alert">Sensitivity unavailable for these inputs.</div>}
-            </div>
-          </div>
+              {sens.error && <Alert variant="warn" role="alert">Sensitivity unavailable for these inputs.</Alert>}
+            </ResultsCol>
+          </Split>
         )}
-      </TabPanel>
+      </Tabs>
     </main>
   )
 }

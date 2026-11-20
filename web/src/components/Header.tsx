@@ -1,0 +1,54 @@
+import type { ReactNode } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
+import type { Reliability } from '../api/types'
+import type { Note } from '../dataQuality'
+import { fmtSignedPct, fmtUsd, upsideClass } from '../format'
+import type { ScenarioName } from '../store'
+import type { Origin } from '../urlstate'
+import { Sub } from './Bits'
+import { DataQualityBadge } from './Notes'
+import { ScenarioChips, ScenarioStatus } from './ScenarioStatus'
+
+interface Props {
+  company: { ticker: string; name: string; sector: string; industry: string; as_of: string; price: number; reliability?: Reliability | null; scenario_values: Record<Origin | 'blended', number> }
+  notes: Note[]
+  /** "DCF value" / "RI value" */
+  valueLabel: string
+  value?: number
+  upside?: number | null
+  mos?: number | null
+  tvBadge?: ReactNode
+  store: { scenario: ScenarioName; origin: Origin; prev: unknown; undo: () => void; reset: () => void; applyScenario: (s: Origin) => void }
+}
+
+const Stat = ({ label, children }: { label: string; children: ReactNode }) => <div className="flex flex-col"><Sub>{label}</Sub>{children}</div>
+
+/** Company header shared by both valuation models: identity, price, scenario switch, headline numbers. */
+export function CompanyHeaderView({ company, notes, valueLabel, value, upside, mos, tvBadge, store }: Props) {
+  const sv = company.scenario_values
+  return (
+    <header className="grid grid-cols-[1fr_auto_auto] items-center gap-x-7 gap-y-3 rounded-[10px] border border-border bg-card px-[18px] py-3.5 max-[1099px]:grid-cols-1">
+      <div>
+        <h1 className="text-2xl font-semibold">{company.ticker} <span className="text-base font-normal text-muted-foreground">{company.name}</span></h1>
+        <div className="mt-0.5 text-[.85rem] text-muted-foreground">{company.sector} · {company.industry} · as of {company.as_of} <DataQualityBadge notes={notes} reliability={company.reliability} /></div>
+      </div>
+      <Stat label="Price"><strong className="text-[1.15rem] tabular-nums">{fmtUsd(company.price)}</strong></Stat>
+      <div className="flex flex-wrap items-center justify-end gap-1.5 max-[1099px]:justify-start">
+        <ScenarioChips scenario={store.scenario} values={sv} fmt={(n) => fmtUsd(n, 0)} onPick={store.applyScenario} />
+        <Popover>
+          <PopoverTrigger className="cursor-pointer rounded px-1.5 text-[.85rem] text-secondary-foreground underline decoration-dotted underline-offset-4 outline-ring focus-visible:outline-2">Scenario-weighted <strong>{fmtUsd(sv.blended, 0)}</strong></PopoverTrigger>
+          <PopoverContent>Bear, base and bull values weighted by scenario probability.</PopoverContent>
+        </Popover>
+      </div>
+      <ScenarioStatus scenario={store.scenario} origin={store.origin} canUndo={!!store.prev} onUndo={store.undo} onResetScenario={store.reset} />
+      <div className="col-span-full flex flex-wrap items-center gap-x-[22px] gap-y-2 border-t border-border pt-2.5" aria-live="polite">
+        <Stat label={valueLabel}><strong className="text-[1.7rem] tabular-nums">{fmtUsd(value)}</strong></Stat>
+        <Stat label="Upside"><strong className={cn('text-[1.15rem] tabular-nums', upsideClass(upside))}>{fmtSignedPct(upside)}</strong></Stat>
+        <Stat label="Margin of safety"><strong className={cn('text-[1.15rem] tabular-nums', upsideClass(mos))}>{fmtSignedPct(mos)}</strong></Stat>
+        {tvBadge && <Badge variant="warn">{tvBadge}</Badge>}
+      </div>
+    </header>
+  )
+}

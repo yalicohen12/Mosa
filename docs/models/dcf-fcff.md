@@ -31,3 +31,4 @@ Flagged by SIC (`defaults.CYCLICAL_SIC`: oil/mining, chemicals, refining, metals
 - A peak margin falls to target over **3 years** (`CYCLICAL_PEAK_CONVERGE`, placeholder) instead of 5.
 - Profitable cyclical with loss years in history: target floored at the loss-maker placeholder (10%).
 All numbers above are judgement, labelled as such in the UI provenance; none is calibrated against outcomes (backtest idea: roadmap/ideas.md).
+- Terminal-stage WACC = WACC + `terminal_wacc_delta` (<= 0, beta reversion to 1.0 at maturity, see default-assumptions 6d); growth can be held at year-1 level for `growth_hold_years` before the linear fade.

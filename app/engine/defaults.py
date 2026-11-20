@@ -35,6 +35,12 @@ SECULAR_CAGR = 0.25  # placeholder: above this (and always profitable) a cyclica
 CYCLICAL_PEAK_CONVERGE = 3  # years for a peak margin to fall to target (default 5)
 
 
+# PLACEHOLDERS (judgement, not calibrated; see docs/models/default-assumptions.md section 6d)
+TERMINAL_BETA = 1.0  # a firm in stable growth looks like the market: betas above this revert to it in the terminal stage only
+GROWTH_HOLD_ROIC_MULT = 1.5  # ROIC above this x WACC = durable excess returns (non-cyclical only)
+GROWTH_HOLD_YEARS = 3  # such a firm keeps its year-1 growth this many extra years before the linear fade starts
+
+
 def is_cyclical(sic: int | None) -> bool:
     return sic is not None and any(lo <= sic <= hi for lo, hi in CYCLICAL_SIC)
 
@@ -243,6 +249,11 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     beta = _clamp(beta, *LIMITS["beta"])
     prov["beta"] = ("Blume-adjusted 5y weekly regression vs SPY" if macro.beta_adjusted is not None else
                     "Damodaran industry unlevered beta relevered at market D/E" if macro.industry_beta is not None else "1.0 fallback")
+    # terminal-stage beta reversion (stable growth => beta -> market): lowers only the terminal discount rate
+    twd = -(beta - TERMINAL_BETA) * macro.erp * (1 - dw) if beta > TERMINAL_BETA else 0.0
+    twd = _clamp(twd, -0.05, 0.0)
+    if twd:
+        prov["terminal_wacc_delta"] = f"PLACEHOLDER: terminal beta reverts {beta:.2f} -> {TERMINAL_BETA:.2f}, terminal WACC {twd:+.1%} vs forecast WACC"
     prov["debt_weight"] = "(debt + leases) / (debt + leases + market cap), capped at 60%"
     prov["risk_free"] = "FRED 10y Treasury"
     prov["equity_risk_premium"] = "Damodaran implied ERP" if macro.erp != 0.045 else "default 4.5% (no Damodaran file)"
@@ -251,6 +262,16 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     prov["terminal_growth"] = "min(2.5%, risk-free - 0.25%)"
     em = _clamp(macro.industry_ev_ebitda if macro.industry_ev_ebitda else 12.0, 6.0, 25.0)
     prov["exit_ebitda_multiple"] = "Damodaran industry EV/EBITDA" if macro.industry_ev_ebitda else "default 12x (no industry data)"
+
+    # competitive-advantage period: durable excess returns (ROIC well above WACC) keep growth at its year-1 level longer
+    hold = 0
+    bs = fy[-1].balance if fy else None
+    ic = None if bs is None else sum(x or 0.0 for x in (bs.equity, bs.total_debt, bs.operating_leases, bs.finance_leases, bs.nci)) - (bs.cash_and_investments or 0.0)
+    roic = start * (1 - tax) * base.revenue_ttm * 1e6 / ic if ic and ic > 0 else None  # base.revenue_ttm is $M, balance sheet is $
+    wacc_est = (1 - dw) * (rf + beta * macro.erp) + dw * kd * (1 - tax)
+    if not cyc and roic is not None and roic > GROWTH_HOLD_ROIC_MULT * wacc_est and g1 > 0.05:
+        hold = GROWTH_HOLD_YEARS
+        prov["growth_hold_years"] = f"PLACEHOLDER: ROIC {roic:.0%} > {GROWTH_HOLD_ROIC_MULT} x WACC {wacc_est:.1%}: growth held {hold} extra years before fading"
 
     def lim(name, x):
         lo, hi = LIMITS[name]
@@ -263,9 +284,9 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         capex_pct_rev_start=lim("capex_pct_rev_start", cx), capex_pct_rev_end=lim("capex_pct_rev_end", cx_end),
         nwc_pct_delta_rev=nwc, sbc_pct_rev=lim("sbc_pct_rev", sbc), risk_free=lim("risk_free", rf), beta=beta,
         equity_risk_premium=lim("equity_risk_premium", macro.erp), cost_of_debt_pretax=lim("cost_of_debt_pretax", kd), debt_weight=dw,
-        terminal_growth=tg, exit_ebitda_multiple=em)
-    if a.wacc - a.terminal_growth < MIN_SPREAD:  # keep the default valid
-        a = a.model_copy(update={"terminal_growth": a.wacc - MIN_SPREAD})
+        terminal_growth=tg, exit_ebitda_multiple=em, terminal_wacc_delta=twd, growth_hold_years=hold)
+    if a.wacc + a.terminal_wacc_delta - a.terminal_growth < MIN_SPREAD:  # keep the default valid
+        a = a.model_copy(update={"terminal_growth": a.wacc + a.terminal_wacc_delta - MIN_SPREAD})
         note("terminal_growth", "terminal growth lowered to stay 0.5 pt below WACC")
     if a.wacc < 0.06:
         note("wacc", f"computed WACC {a.wacc:.1%} is low; consider a higher discount rate", "warn")
@@ -279,7 +300,7 @@ def scenarios(base: Assumptions, margins: tuple[float, float] | None = None) -> 
         wacc = _clamp(base.wacc + dw, *LIMITS["wacc_override"])
         tg = _clamp(base.terminal_growth + dtg, LIMITS["terminal_growth"][0], base.risk_free)
         if base.terminal_method == "gordon":
-            tg = min(tg, wacc - MIN_SPREAD)
+            tg = min(tg, wacc + base.terminal_wacc_delta - MIN_SPREAD)
         return base.model_copy(update={
             "revenue_growth_y1": _clamp(base.revenue_growth_y1 + dg, lo, hi),
             "ebit_margin_target": _clamp(base.ebit_margin_target + dm if m is None else m, *LIMITS["ebit_margin_target"]),

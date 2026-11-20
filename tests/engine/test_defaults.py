@@ -180,3 +180,26 @@ def test_industry_beta_is_relevered_and_regression_wins():
     assert a.beta == pytest.approx(0.8 * (1 + (1 - a.tax_rate) * de), rel=0.02) and "relevered" in prov["beta"]
     b, _, _, _ = derive_assumptions(f, MacroInputs(risk_free=0.045, erp=0.05, beta_adjusted=1.1, industry_beta=0.8), base)
     assert b.beta == 1.1
+
+
+def _derive(growth, margin, beta):
+    f = company(growth, margin)
+    m = MacroInputs(risk_free=0.045, erp=0.05, beta_adjusted=beta)
+    return derive_assumptions(f, m, base_from_fundamentals(f, 50.0))[:2]
+
+
+def test_terminal_beta_reverts_only_above_market():
+    hi, prov = _derive(0.08, 0.20, 1.4)
+    assert -0.05 <= hi.terminal_wacc_delta < 0 and "PLACEHOLDER" in prov["terminal_wacc_delta"]
+    lo, _ = _derive(0.08, 0.20, 0.6)
+    assert lo.terminal_wacc_delta == 0  # low betas are a business-model property: no reversion
+
+
+def test_growth_hold_needs_high_roic_and_raises_value():
+    high, prov = _derive(0.12, 0.30, 1.0)  # ROIC ~37% vs WACC ~9%
+    low, _ = _derive(0.12, 0.05, 1.0)  # ROIC ~6%
+    assert high.growth_hold_years > 0 and "PLACEHOLDER" in prov["growth_hold_years"]
+    assert low.growth_hold_years == 0
+    base = base_from_fundamentals(company(0.12, 0.30), 50.0)
+    held = value(base, high, reverse=False).value_per_share
+    assert held > value(base, high.model_copy(update={"growth_hold_years": 0}), reverse=False).value_per_share

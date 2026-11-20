@@ -26,8 +26,10 @@ class ParamArrays:
     wacc: object
     g: object
     exit_mult: object
+    wacc_t_delta: object = 0.0  # terminal-stage WACC minus forecast WACC (<= 0: beta mean-reverts at maturity)
     N: int = 10
     converge: int = 5
+    growth_hold: int = 0  # years growth stays at growth_y1 before the linear fade starts (competitive advantage period)
     mid_year: bool = True
     sbc_addback: bool = False
     method: str = "gordon"
@@ -39,13 +41,13 @@ def params_from(a: Assumptions) -> ParamArrays:
         growth_y1=a.revenue_growth_y1, growth_end=a.terminal_growth if a.revenue_growth_end is None else a.revenue_growth_end,
         margin_start=a.ebit_margin_start, margin_target=a.ebit_margin_target, tax=a.tax_rate,
         da_start=a.da_pct_rev_start, da_end=a.da_pct_rev_end, capex_start=a.capex_pct_rev_start, capex_end=a.capex_pct_rev_end,
-        nwc=a.nwc_pct_delta_rev, sbc=a.sbc_pct_rev, wacc=a.wacc, g=a.terminal_growth, exit_mult=a.exit_ebitda_multiple,
-        N=a.horizon_years, converge=a.margin_converge_years, mid_year=a.mid_year, sbc_addback=a.sbc_treatment == "addback",
+        nwc=a.nwc_pct_delta_rev, sbc=a.sbc_pct_rev, wacc=a.wacc, g=a.terminal_growth, exit_mult=a.exit_ebitda_multiple, wacc_t_delta=a.terminal_wacc_delta,
+        N=a.horizon_years, converge=a.margin_converge_years, growth_hold=a.growth_hold_years, mid_year=a.mid_year, sbc_addback=a.sbc_treatment == "addback",
         method=a.terminal_method, growth_path=None if a.growth_path is None else np.asarray(a.growth_path, float))
 
 
 _FIELDS = ("growth_y1", "growth_end", "margin_start", "margin_target", "tax", "da_start", "da_end", "capex_start", "capex_end",
-           "nwc", "sbc", "wacc", "g", "exit_mult")
+           "nwc", "sbc", "wacc", "g", "exit_mult", "wacc_t_delta")
 
 
 def _col(x):
@@ -66,7 +68,8 @@ def _dcf_core(base: BaseInputs, p: ParamArrays, detail: bool) -> dict[str, np.nd
     if p.growth_path is not None:
         gr = np.atleast_2d(p.growth_path).astype(float)
     else:
-        gr = c["growth_y1"] + (c["growth_end"] - c["growth_y1"]) * (t - 1) / max(N - 1, 1)
+        h = p.growth_hold
+        gr = c["growth_y1"] + (c["growth_end"] - c["growth_y1"]) * np.maximum(t - 1 - h, 0) / max(N - 1 - h, 1)
     rev = base.revenue_ttm * np.cumprod(1 + gr, axis=1)
     prev = np.concatenate([np.full((rev.shape[0], 1), base.revenue_ttm), rev[:, :-1]], axis=1)
     m = c["margin_start"] + (c["margin_target"] - c["margin_start"]) * np.minimum(t / p.converge, 1.0)
@@ -89,7 +92,8 @@ def _dcf_core(base: BaseInputs, p: ParamArrays, detail: bool) -> dict[str, np.nd
     ebitT = revT * m[:, -1:]
     fcffT = (ebitT - np.maximum(ebitT, 0.0) * c["tax"] + c["da_end"] * revT - np.maximum(c["capex_end"], c["da_end"]) * revT
              - c["nwc"] * (revT - revN) + (c["sbc"] * revT if p.sbc_addback else 0.0))
-    spread = w - c["g"]
+    wt = w + c["wacc_t_delta"]  # terminal-stage discount rate; the explicit period and the PV of TV still use w
+    spread = wt - c["g"]
     half = (1 + w) ** 0.5 if p.mid_year else 1.0
     tv_g = np.where(spread >= MIN_SPREAD, fcffT / np.where(spread >= MIN_SPREAD, spread, 1.0) * half, np.nan)
     ebitda_N = ebit[:, -1:] + da[:, -1:]

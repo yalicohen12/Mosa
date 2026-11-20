@@ -18,6 +18,8 @@ import { SavedScenariosCard } from '../components/SavedScenarios'
 import { SnapshotsCard } from '../components/Snapshots'
 import { StickyVerdictBar, SummaryTab, VerdictHero } from '../components/Summary'
 import { Loading } from '../components/Loading'
+import { CompanyLoadError, ComputeErrorAlert } from '../components/ErrorAlert'
+import { isInputError } from '../errors'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { NotifyHost, notify } from '@/lib/notify'
@@ -70,9 +72,7 @@ export default function CompanyPage() {
       <div className="mx-auto max-w-[1500px] p-4">
         <nav className="mb-2"><Link className="text-primary" to="/">← Search</Link></nav>
         {co.isPending && <Loading skeleton="page">Loading {T}… first load can take a few seconds.</Loading>}
-        {co.error && <div className="flex flex-col items-center gap-4 px-4 py-12"><Alert variant="critical" role="alert">
-          {co.error instanceof ApiError && co.error.status === 404 ? `Unknown ticker ${T}.` : `Could not load ${T}: ${co.error.message}`}
-        </Alert><Button onClick={() => co.refetch()}>Retry</Button></div>}
+        {co.error && <CompanyLoadError error={co.error} ticker={T} onRetry={() => { void co.refetch() }} />}
         {co.data?.status === 'unsupported' && <div className="flex flex-col items-center gap-4 px-4 py-12 text-center"><h1 className="text-2xl font-semibold">{co.data.name} ({T})</h1><Alert variant="warn">Not supported yet: {co.data.reason}</Alert></div>}
         {co.data?.status === 'ready' && (co.data.model === 'ri'
           ? <RICompany company={co.data} tab={active} tabs={tabs} />
@@ -94,7 +94,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
   useUrlSync(origin, live, defaults?.[origin])
   const val = useValuation(company.ticker, live)
   const sens = useSensitivity(company.ticker, tab === 'dcf' ? live : null)
-  const errs = val.error instanceof ApiError ? val.error.fieldErrors() : val.error ? { _: val.error.message } : {}
+  const errs = val.error instanceof ApiError && val.error.isInput ? val.error.fieldErrors() : {} // field highlights only for rejected inputs
   const notes = useMemo(() => toNotes(company.data_quality, val.data?.warnings), [company.data_quality, val.data?.warnings])
 
   const vm = buildVM(company, store.scenario, { value: val.data?.value_per_share, reverse: fcffImplied(val.data?.reverse) }, fcffDrivers(live, val.data?.wacc, company.default_provenance))
@@ -112,7 +112,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
       <StickyVerdictBar key={tab} vm={vm} />
       {summary
         ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />
-        : <><CompanyHeader company={company} result={val.data} notes={notes} invalid={!!val.error} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
+        : <><CompanyHeader company={company} result={val.data} notes={notes} invalid={isInputError(val.error)} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
         {summary && <SummaryTab vm={vm} notes={notes} model="fcff" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useAssumptions.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} />} />}
         {tab === 'overview' && (
@@ -127,7 +127,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
         {tab === 'dcf' && (
           <AssumptionsLayout vm={vm} panel={<AssumptionPanel company={company} result={val.data} errors={errs} />}>
             <ResultsCol stale={val.stale}>
-              {val.error && <Alert variant="critical" role="alert">Input rejected, showing last valid result. {errs._ ?? Object.entries(errs).map(([k, m]) => `${k}: ${m}`).join('; ')}</Alert>}
+              {val.error && <ComputeErrorAlert error={val.error} hasLast={!!val.data} onRetry={val.retry} />}
               <PriceValueChart company={company} live={val.data?.value_per_share} />
               {!val.data && !val.error && <Loading>Computing…</Loading>}
               {val.data && <>
@@ -154,7 +154,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
   useUrlSync(origin, live, defaults?.[origin])
   const val = useRIValuation(company.ticker, live)
   const sens = useRISensitivity(company.ticker, tab === 'dcf' ? live : null)
-  const errs = val.error instanceof ApiError ? val.error.fieldErrors() : val.error ? { _: val.error.message } : {}
+  const errs = val.error instanceof ApiError && val.error.isInput ? val.error.fieldErrors() : {} // field highlights only for rejected inputs
   const notes = useMemo(() => toNotes(company.data_quality), [company.data_quality])
   const vm = buildVM(company, store.scenario, { value: val.data?.value_per_share, reverse: riImplied(val.data?.reverse) }, riDrivers(live, company.default_provenance))
   const summary = tab === 'summary'
@@ -168,7 +168,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
       <StickyVerdictBar key={tab} vm={vm} />
       {summary
         ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />
-        : <><RIHeader company={company} result={val.data} notes={notes} invalid={!!val.error} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
+        : <><RIHeader company={company} result={val.data} notes={notes} invalid={isInputError(val.error)} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
         {summary && <SummaryTab vm={vm} notes={notes} model="ri" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useRI.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label="RI" />} />}
         {tab === 'overview' && <div className="flex flex-col gap-3.5"><PriceValueChart company={company} live={val.data?.value_per_share} label="RI" /><RIHistoryChart company={company} /></div>}
@@ -179,7 +179,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
         {tab === 'dcf' && (
           <AssumptionsLayout vm={vm} panel={<RIPanel company={company} errors={errs} />}>
             <ResultsCol stale={val.stale}>
-              {val.error && <Alert variant="critical" role="alert">Input rejected, showing last valid result. {errs._ ?? Object.entries(errs).map(([k, m]) => `${k}: ${m}`).join('; ')}</Alert>}
+              {val.error && <ComputeErrorAlert error={val.error} hasLast={!!val.data} onRetry={val.retry} />}
               <PriceValueChart company={company} live={val.data?.value_per_share} label="RI" />
               <RIHistoryChart company={company} />
               {!val.data && !val.error && <Loading>Computing…</Loading>}

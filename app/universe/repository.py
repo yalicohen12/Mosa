@@ -82,3 +82,11 @@ class UniverseRepository:
         with self._db() as con:
             return {name: con.execute(f"SELECT COUNT(*) FROM {table} WHERE market=?", (market,)).fetchone()[0]
                     for name, table in (("facts", "universe_fact"), ("entities", "universe_entity"), ("jobs", "universe_fetch"))}
+
+    def version(self, market: str) -> tuple[int, str | None, int]:
+        """(jobs stored, latest fetch time, entities with a looked-up SIC): changes whenever a refresh or SIC fill lands."""
+        with self._db() as con:
+            jobs, last = con.execute("SELECT COUNT(*), MAX(fetched_at) FROM universe_fetch WHERE market=?", (market,)).fetchone()
+            sic = con.execute("SELECT COUNT(*) FROM universe_entity WHERE market=? AND sic IS NOT NULL", (market,)).fetchone()[0]
+        return int(jobs), last, int(sic)
+

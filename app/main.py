@@ -13,6 +13,7 @@ from app import config
 from app.api import errors
 from app.api.relative import router as relative_router
 from app.api.routes import router
+from app.api.baserates import router as baserates_router
 from app.api.snapshots import router as snapshots_router
 from app.core import db
 
@@ -29,6 +30,7 @@ errors.install(app)
 app.include_router(router)
 app.include_router(relative_router)
 app.include_router(snapshots_router)
+app.include_router(baserates_router)
 
 
 @app.get("/api/health")

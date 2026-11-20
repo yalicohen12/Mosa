@@ -105,7 +105,7 @@ def _build_ready(ticker: str, f) -> Ctx:
 def _build_inner(ticker: str, f) -> Ctx:
     px = prices.get_prices(ticker)
     meta = {"ticker": f.ticker, "name": f.name, "sector": px.sector, "industry": px.industry, "sector_model": f.sector_model,
-            "as_of": px.last_date.isoformat(), "price": px.last_price}
+            "as_of": px.last_date.isoformat(), "price": px.last_price, "sic": f.sic}
     if f.sector_model != "fcff" and f.sector_model != "residual_income":
         return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": unsupported_reason(f.sic), **meta})
     ri = f.sector_model == "residual_income"

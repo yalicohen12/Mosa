@@ -96,9 +96,9 @@ class ForecastRow(BaseModel):
     delta_nwc: float
     sbc_addback: float
     fcff: float
-    discount_period: float
-    discount_factor: float
-    pv_fcff: float
+    discount_period: float | None  # None on the terminal row: its value is discounted as terminal.pv_tv, not here
+    discount_factor: float | None
+    pv_fcff: float | None
 
 
 class TerminalInfo(BaseModel):

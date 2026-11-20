@@ -121,6 +121,15 @@ def test_cyclical_sic_secular_grower_is_not_capped():
     assert any("secular grower" in d["msg"] for d in dq)
 
 
+def test_secular_grower_check_tolerates_a_year_without_ebit():
+    # a cyclical-SIC fast grower with one fiscal year missing EBIT (IEP-like) crashed with TypeError; unknown profit != profitable
+    f = company(0.40, 0.30)
+    f.sic = 3674
+    f.annual[1].income.ebit = None
+    a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert not any("secular grower" in d["msg"] for d in dq) and a.revenue_growth_y1 <= 0.15
+
+
 def test_commodity_producer_growth_capped_lower_than_other_cyclicals():
     from app.engine.defaults import COMMODITY_GROWTH_CAP
     f = company(0.20, 0.10)

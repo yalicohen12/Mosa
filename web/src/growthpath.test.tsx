@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CompanyReady } from './api/types'
@@ -7,6 +8,10 @@ import fixture from './fixtures/company.json'
 import { useAssumptions } from './store'
 
 const co = fixture as unknown as CompanyReady
+// the panel fetches base rates; queries stay disabled here, the strips have their own tests
+const renderPanel = () => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })}><AssumptionPanel company={co} errors={{}} /></QueryClientProvider>,
+)
 beforeAll(() => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia
@@ -46,7 +51,7 @@ describe('per-year growth bounds (#96)', () => {
   })
   it('the panel passes limits.growth_path to every cell', () => {
     localStorage.clear(); useAssumptions.setState({ ticker: null, defaults: null, assumptions: null }); useAssumptions.getState().init('AAPL', co.default_assumptions)
-    render(<AssumptionPanel company={co} errors={{}} />)
+    renderPanel()
     fireEvent.click(screen.getByLabelText('Custom growth per year'))
     const y1 = screen.getByLabelText('Y1')
     fireEvent.change(y1, { target: { value: '500' } })
@@ -58,7 +63,7 @@ describe('per-year growth bounds (#96)', () => {
 describe('custom growth path (#167)', () => {
   beforeEach(() => { localStorage.clear(); useAssumptions.setState({ ticker: null, defaults: null, assumptions: null }); useAssumptions.getState().init('AAPL', co.default_assumptions) })
   it('disables the year-1 and final-year sliders while the path drives growth', () => {
-    render(<AssumptionPanel company={co} errors={{}} />)
+    renderPanel()
     const y1 = () => screen.getByLabelText('Revenue growth, year 1 slider') as HTMLInputElement
     expect(y1().disabled).toBe(false)
     fireEvent.click(screen.getByLabelText('Custom growth per year'))

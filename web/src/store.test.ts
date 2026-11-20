@@ -46,6 +46,23 @@ describe('assumption drafts (#92)', () => {
     expect(localStorage.getItem('mosa:assumptions:fcff:AAPL')).toBeNull()
   })
 
+  it('resetting the horizon keeps a custom growth path the same length (#90)', () => {
+    st().init('AAPL', defs)
+    st().set('growth_path', Array(10).fill(0.05))
+    st().set('horizon_years', 7)
+    expect(st().assumptions?.growth_path).toHaveLength(7)
+    st().resetField('horizon_years')
+    expect(st().assumptions?.horizon_years).toBe(10)
+    expect(st().assumptions?.growth_path).toHaveLength(10)
+  })
+
+  it('resetting converge years never exceeds the current horizon (#90)', () => {
+    st().init('AAPL', defs)
+    st().set('horizon_years', 3)
+    st().resetField('margin_converge_years') // default 5 > horizon 3
+    expect(st().assumptions?.margin_converge_years).toBe(3)
+  })
+
   it(`keeps at most ${MAX_DRAFTS} drafts, dropping the oldest`, () => {
     for (let i = 0; i <= MAX_DRAFTS; i++) {
       useAssumptions.setState({ ticker: null, defaults: null, assumptions: null })

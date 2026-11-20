@@ -116,7 +116,11 @@ function makeStore<A extends object, D extends Record<Origin, A>>(model: string,
       undo: () => { const p = get().prev; if (p) put({ ...p, prev: null }) },
       resetField: (field) => {
         const s = get()
-        if (s.defaults && s.assumptions) put({ assumptions: { ...s.assumptions, [field]: s.defaults[s.origin][field] }, scenario: 'custom', prev: null })
+        if (!s.defaults || !s.assumptions) return
+        const value = s.defaults[s.origin][field]
+        // same invariants as `set` (path length = horizon, converge <= horizon), or the server answers 422
+        const a = norm ? norm(s.assumptions, field, value) : { ...s.assumptions, [field]: value }
+        put({ assumptions: a, scenario: modified(a, s.defaults[s.origin]) ? 'custom' : s.origin, prev: null })
       },
       reset: () => get().applyScenario('base'),
     }
@@ -126,6 +130,7 @@ function makeStore<A extends object, D extends Record<Origin, A>>(model: string,
 export const useAssumptions = makeStore<Assumptions, ScenarioSet>('fcff', undefined, (a, field, value) => {
   const n = { ...a, [field]: value } as Assumptions
   if (field === 'horizon_years' && n.margin_converge_years > (value as number)) n.margin_converge_years = value as number
+  if (field === 'margin_converge_years' && n.margin_converge_years > n.horizon_years) n.margin_converge_years = n.horizon_years
   if (field === 'horizon_years' && n.growth_path) { // keep the custom path the same length as the horizon
     const len = value as number, gp = n.growth_path.slice(0, len)
     while (gp.length < len) gp.push(gp[gp.length - 1])

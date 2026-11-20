@@ -1,5 +1,5 @@
 import { ArrowRight, CircleHelp, Equal, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { Model } from '../api/types'
 import { Alert } from '@/components/ui/alert'
@@ -120,6 +120,9 @@ export function VerdictCompact({ vm, className, children }: { vm: SummaryVM; cla
   )
 }
 
+/** CSS variable with the visible sticky bar's height (0px when hidden); see STICKY_PANEL. */
+export const BAR_VAR = '--verdict-bar-h'
+
 /** Condensed verdict bar that slides in once the hero / header has scrolled out of view. */
 export function StickyVerdictBar({ vm, action }: { vm: SummaryVM; action?: ReactNode }) {
   const [show, setShow] = useState(false)
@@ -130,8 +133,16 @@ export function StickyVerdictBar({ vm, action }: { vm: SummaryVM; action?: React
     io.observe(el)
     return () => io.disconnect()
   }, [])
+  // Sticky side panels (assumptions, MC distributions) read this offset so the fixed bar never covers their top.
+  const bar = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const root = document.documentElement.style
+    root.setProperty(BAR_VAR, show && bar.current ? `${bar.current.offsetHeight}px` : '0px')
+    return () => { root.removeProperty(BAR_VAR) }
+  }, [show])
   return (
     <div
+      ref={bar}
       inert={!show} aria-hidden={!show}
       className={cn('fixed inset-x-0 top-0 z-40 border-b border-border bg-card/95 shadow-sm backdrop-blur transition-[transform,opacity] duration-200 motion-reduce:transition-none', show ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0')}
     >

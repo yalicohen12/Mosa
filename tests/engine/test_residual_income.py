@@ -152,3 +152,25 @@ def test_defaults_sofi_like_placeholder():
     base = ri_base_from_financials(f, 15.0)
     assert np.isfinite(ri_value(base, a).value_per_share)
     assert np.isfinite(ri_mc(base, a, n=1000).mean)
+
+
+def test_base_uses_cover_share_count_when_close():
+    f = jpm_like()
+    assert ri_base_from_financials(f, 100.0).diluted_shares == pytest.approx(2900.0)  # TTM diluted, millions
+    assert ri_base_from_financials(f, 100.0, shares_outstanding=2.7e9).diluted_shares == pytest.approx(2700.0)
+    b = ri_base_from_financials(f, 100.0, shares_outstanding=9e9)  # >2x apart: distrust the cover count
+    assert b.diluted_shares == pytest.approx(2900.0) and b.warnings
+
+
+def test_high_roe_is_not_capped_at_25pct():
+    f = Financials(annual=[_fp(f"FY{2021 + i}", 10e9 + i * 1e9, 4.2e9, fy=2021 + i) for i in range(4)])  # ~40% ROE
+    a, _, _, _ = derive_ri_assumptions(f, MACRO, 100.0, 1000.0)
+    assert a.roe_start > 0.30
+
+
+def test_acquisition_and_ttm_gap_warnings():
+    ann = [_fp("FY2022", 50e9, 5e9, fy=2022), _fp("FY2023", 52e9, 5e9, fy=2023), _fp("FY2024", 110e9, 4e9, fy=2024)]  # equity doubles
+    f = Financials(annual=ann, ttm=_fp("TTM", 112e9, 25e9))
+    _, _, dq, _ = derive_ri_assumptions(f, MACRO, 100.0, 1000.0)
+    msgs = " ".join(d["msg"] for d in dq)
+    assert "acquisition or restructuring suspected" in msgs and "TTM ROE" in msgs

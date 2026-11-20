@@ -11,7 +11,8 @@ from app.engine.residual_income import RI_LIMITS, RIAssumptions, RIBase, RI_MIN_
 from app.engine.schemas import LIMITS
 
 TANGIBLE_THRESHOLD = 0.20  # goodwill + intangibles / equity above this: value on tangible book
-ROE_CAP = 0.25
+ROE_CAP = 0.40  # placeholder guard; SCHW's real ROTCE is ~39% (a 25% cap understated it)
+JUMP = 0.35  # year-on-year equity or share-count change that suggests an acquisition
 FADE_WEIGHT = 0.5  # roe_end = blend of roe_start and Ke + 2pt (PLACEHOLDER weight, a judgement)
 KE_PREMIUM = 0.02
 LOSS_MAKER_ROE_END = 0.10  # PLACEHOLDER sustainable ROE for loss-makers
@@ -52,7 +53,7 @@ def _payouts(fin: Financials) -> list[float]:
     return out
 
 
-def ri_base_from_financials(fin: Financials, price: float | None, splits=()) -> RIBase:
+def ri_base_from_financials(fin: Financials, price: float | None, splits=(), shares_outstanding: float | None = None) -> RIBase:
     # ponytail: `splits` is accepted for signature parity with base_from_fundamentals but unused: FinPeriod carries no share-count basis date
     p = _latest(fin)
     if p is None or not p.equity_common:
@@ -60,10 +61,14 @@ def ri_base_from_financials(fin: Financials, price: float | None, splits=()) -> 
     sh = p.diluted_shares or next((x.diluted_shares for x in reversed(fin.annual) if x.diluted_shares), None)
     if not sh:
         raise ValueError("no diluted share count")
+    warn = []
+    if shares_outstanding and 0.5 < shares_outstanding / sh < 2:  # current cover-page count beats the weighted-average diluted count (BAC: 6.90B vs 7.31B)
+        sh = shares_outstanding
+    elif shares_outstanding:
+        warn.append("cover-page share count differs >2x from the filed diluted count; using the filed count")
     shm = sh / 1e6
     total = p.equity_common / 1e6 / shm
     tang = (p.tangible_equity if p.tangible_equity is not None else p.equity_common) / 1e6 / shm
-    warn = []
     if p.tangible_equity is None:
         warn.append("tangible equity unavailable; tangible book set to total book")
     if p.equity_common <= 0:
@@ -121,10 +126,17 @@ def derive_ri_assumptions(fin: Financials, macro: MacroInputs, price: float | No
     else:
         start = _clamp(med, 0.0, ROE_CAP)
         end = _clamp(FADE_WEIGHT * start + (1 - FADE_WEIGHT) * (ke + KE_PREMIUM), 0.0, ROE_CAP)
-        prov["roe_start"] = f"median of last {len(last3)} FY ROE on average {'tangible' if tang else 'common'} equity = {med:.1%}" + (" (clamped to 0-25%)" if start != med else "")
+        prov["roe_start"] = f"median of last {len(last3)} FY ROE on average {'tangible' if tang else 'common'} equity = {med:.1%}" + (" (clamped to 0-40%)" if start != med else "")
         prov["roe_end"] = f"{FADE_WEIGHT:.0%} x roe_start + {1 - FADE_WEIGHT:.0%} x (Ke + {KE_PREMIUM:.0%}) = {end:.1%} (blend weight is a judgement)"
         if end < ke:
             note("roe_end", f"sustainable ROE {end:.1%} is below Ke {ke:.1%}: the model values the franchise below book", "info")
+
+    if ttm_roe is not None and not loss_maker and abs(ttm_roe - start) > 0.05:
+        note("roe_start", f"TTM ROE {ttm_roe:.1%} differs from the 3-year median {start:.1%} by more than 5pt (one-offs or an acquisition?); check roe_start", "warn")
+    for prev, p in zip(fin.annual[-4:], fin.annual[-3:]):  # only transitions inside the 3-year ROE window
+        for what, a_, b_ in (("equity", prev.equity_common, p.equity_common), ("share count", prev.diluted_shares, p.diluted_shares)):
+            if a_ and b_ and a_ > 0 and abs(b_ / a_ - 1) > JUMP:
+                note("roe_start", f"{what} moved {b_ / a_ - 1:+.0%} in {p.label}: acquisition or restructuring suspected, so ROE history around it is unreliable", "warn")
 
     # --- payout
     pays = _payouts(fin)[-3:]

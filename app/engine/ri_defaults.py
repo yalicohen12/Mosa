@@ -5,6 +5,7 @@ import statistics
 
 from pydantic import BaseModel
 
+from app.data.errors import Unsupported
 from app.data.models import Financials, FinPeriod
 from app.engine.defaults import MacroInputs, _clamp
 from app.engine.residual_income import RI_LIMITS, RIAssumptions, RIBase, RI_MIN_SPREAD
@@ -25,7 +26,7 @@ def _latest(fin: Financials) -> FinPeriod | None:
 
 
 def _use_tangible(p: FinPeriod | None) -> bool:
-    return bool(p and p.equity_common and p.equity_common > 0 and p.tangible_equity is not None
+    return bool(p and p.equity_common and p.equity_common > 0 and p.tangible_equity is not None and p.tangible_equity > 0  # negative tangible book (BLK) is not a valuation base
                 and (p.equity_common - p.tangible_equity) / p.equity_common > TANGIBLE_THRESHOLD)
 
 
@@ -57,10 +58,10 @@ def ri_base_from_financials(fin: Financials, price: float | None, splits=(), sha
     # ponytail: `splits` is accepted for signature parity with base_from_fundamentals but unused: FinPeriod carries no share-count basis date
     p = _latest(fin)
     if p is None or not p.equity_common:
-        raise ValueError("no common equity")
+        raise Unsupported("no common equity in SEC filings")
     sh = p.diluted_shares or next((x.diluted_shares for x in reversed(fin.annual) if x.diluted_shares), None)
     if not sh:
-        raise ValueError("no diluted share count")
+        raise Unsupported("no diluted share count in SEC filings")
     warn = []
     if shares_outstanding and 0.5 < shares_outstanding / sh < 2:  # current cover-page count beats the weighted-average diluted count (BAC: 6.90B vs 7.31B)
         sh = shares_outstanding
@@ -155,6 +156,14 @@ def derive_ri_assumptions(fin: Financials, macro: MacroInputs, price: float | No
                       risk_free=_clamp(rf, *RI_LIMITS["risk_free"]))
     if cur is None or not cur.equity_common or cur.equity_common <= 0:
         note("use_tangible", "common equity missing or not positive: book value unusable", "critical")
+    else:  # input sanity (critical = reliability 'low')
+        if cur.tangible_equity is not None and cur.tangible_equity <= 0:
+            note("tangible_equity", "tangible equity <= 0 (goodwill/intangibles exceed book): valued on total common equity, check it suits this business", "critical")
+        if price and shares_m and cur.equity_common / 1e6 / shares_m < 0.01 * price:
+            note("equity_common", "book value per share is under 1% of the price: tiny equity, RI value is not meaningful", "critical")
+        ni = cur.net_income_common
+        if ni is not None and abs(ni / cur.equity_common) > 1.0:
+            note("net_income_common", f"net income / equity = {ni / cur.equity_common:.0%}: absurd for a balance-sheet business, inputs suspect", "critical")
     return a, prov, dq, None
 
 

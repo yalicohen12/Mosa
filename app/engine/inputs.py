@@ -1,6 +1,7 @@
 """The only engine module that reads Fundamentals. Converts USD -> USD millions, shares -> millions."""
 from dataclasses import dataclass
 
+from app.data.errors import Unsupported
 from app.data.models import Fundamentals
 
 
@@ -23,7 +24,7 @@ def base_from_fundamentals(f: Fundamentals, price: float | None, splits=()) -> B
     """`splits`: [(date, ratio)] from prices. Yahoo prices are split-adjusted, so shares reported before a split must be scaled to match."""
     ttm = f.ttm or (f.annual[-1] if f.annual else None)
     if ttm is None or ttm.income.revenue is None:
-        raise ValueError(f"{f.ticker}: no TTM/annual revenue")
+        raise Unsupported(f"{f.ticker}: no TTM/annual revenue in US-GAAP filings (foreign private issuer filing IFRS/20-F?)")
     b = ttm.balance
     warn = []
     leases = b.operating_leases or 0.0
@@ -36,7 +37,7 @@ def base_from_fundamentals(f: Fundamentals, price: float | None, splits=()) -> B
         sh, basis = f.shares_outstanding, f.latest_filing
         warn.append("diluted share count unavailable; using cover-page shares outstanding")
     if not sh:
-        raise ValueError(f"{f.ticker}: no share count")
+        raise Unsupported(f"{f.ticker}: no share count in SEC filings")
     ratio = 1.0
     for sd, r in splits:
         if basis and sd > basis:

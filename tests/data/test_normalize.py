@@ -119,3 +119,9 @@ def test_share_unit_rescale():
     assert _share_unit(7.0e8, 7.05e8) == 1.0           # already right
     assert _share_unit(5e8, 1.2e9) == 1.0              # within 3x: a real buyback/split difference, not a unit error
     assert _share_unit(716.4, None) == 1.0
+
+
+def test_sector_routing_insurers_and_asset_managers():
+    assert sector_model(6324) == "unsupported" and sector_model(6331) == "unsupported"
+    assert sector_model(6282) == "fcff"
+    assert all(sector_model(s) == "residual_income" for s in (6021, 6199, 6141, 6211))

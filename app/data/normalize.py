@@ -123,7 +123,8 @@ def build_index(facts: dict) -> dict[str, dict[date, list[Row]]]:
                 key = (r.get("start"), r["end"])
                 filed = _d(r["filed"])
                 first[key] = min(first.get(key, filed), filed)
-                rank = (filed, FORM_RANK[r["form"]])
+                fy_len = bool(r.get("start")) and 350 <= (_d(r["end"]) - _d(r["start"])).days <= 380
+                rank = (not fy_len or r["form"].startswith("10-K"), filed, FORM_RANK[r["form"]])  # a bad FY-length 10-Q row must not shadow the 10-K (FIX revenue)
                 if key not in best or rank > best[key][0]:
                     best[key] = (rank, r["val"], filed, r["form"])
         byend: dict[date, list[Row]] = defaultdict(list)
@@ -399,13 +400,20 @@ def _share_unit(v: float, cover: float | None) -> float:
 
 
 def sector_model(sic: int | None) -> str:
-    if sic == 6798:
+    if sic == 6798 or (sic is not None and 6300 <= sic <= 6399):  # REITs; insurers (63xx: out of scope for RI, spec phase-5)
         return "unsupported"
+    if sic is not None and 6280 <= sic <= 6289:  # investment advice / asset managers (KKR, ...): fee businesses, not balance-sheet ones
+        return "fcff"
     if sic is not None and (6000 <= sic <= 6399 or 6700 <= sic <= 6799):  # banks, SOFI/COF (6199/6141), SCHW is 6211 (brokers) below
         return "residual_income"
     if sic is not None and 6200 <= sic <= 6299:
         return "residual_income"
     return "fcff"
+
+
+def unsupported_reason(sic: int | None) -> str:
+    return ("Insurer (SIC 63xx): residual-income model for insurers is not built" if sic is not None and 6300 <= sic <= 6399
+            else "REIT (FFO-based model not built)")
 
 
 def _ri_period(ctx: _Ctx, label: str, fy: int | None, end: date, bal_end: date, get) -> FinPeriod:

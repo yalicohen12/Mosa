@@ -59,3 +59,35 @@ def test_montecarlo_endpoints():
                                    {"a": "terminal_growth", "b": "revenue_growth_y1", "rho": -0.9}]}
     assert client.post("/api/companies/T/montecarlo", json={"assumptions": a, "config": bad, "n": 1000}).status_code == 422
     assert client.post("/api/companies/T/montecarlo", json={"assumptions": a, "n": 10}).status_code == 422  # n >= 500
+
+
+def test_foreign_filer_is_unsupported_not_error(monkeypatch):
+    def nofin(t):
+        raise routes.NoFinancials("TSM: no us-gaap facts")
+    monkeypatch.setattr(routes.service, "get_fundamentals", nofin)
+    monkeypatch.setattr(routes.edgar, "resolve_ticker", lambda t: (1, "Taiwan Semi"))
+    r = client.get("/api/companies/TSM")
+    assert r.status_code == 200 and r.json()["status"] == "unsupported" and "IFRS" in r.json()["reason"] and r.json()["name"] == "Taiwan Semi"
+    assert client.post("/api/companies/TSM/valuation", json={"assumptions": {}}).status_code == 422
+
+
+def test_no_revenue_is_unsupported(monkeypatch):
+    f = routes.service.get_fundamentals("T").model_copy(update={"ttm": None, "annual": []})
+    monkeypatch.setattr(routes.service, "get_fundamentals", lambda t: f)
+    r = client.get("/api/companies/T").json()
+    assert r["status"] == "unsupported" and "revenue" in r["reason"]
+
+
+def test_reliability_rules():
+    ok = {"scenario_values": {"bear": 5, "base": 10, "bull": 15}, "data_quality": [], "history": [{"ebit_margin": 0.1}]}
+    assert routes.reliability(ok) == {"level": "ok", "reasons": []}
+    assert routes.reliability({**ok, "data_quality": [{"severity": "critical", "msg": "missing:capex"}]})["level"] == "low"
+    neg = {**ok, "scenario_values": {"bear": -5, "base": -1, "bull": 3}}
+    assert routes.reliability(neg)["level"] == "unusable"  # profitable, base <= 0
+    assert routes.reliability({**neg, "history": [{"ebit_margin": -0.1}]})["level"] == "low"
+    assert routes.reliability({**ok, "scenario_values": {"bear": 12, "base": 10, "bull": 15}})["level"] == "low"
+    assert routes.reliability({**ok, "scenario_values": {"bear": 5, "base": float("nan"), "bull": 15}})["level"] == "unusable"
+
+
+def test_payload_has_reliability():
+    assert client.get("/api/companies/T").json()["reliability"]["level"] in ("ok", "low")

@@ -105,3 +105,16 @@ Company -> Damodaran industry via `app/data/industry_map.py` (Yahoo industry, el
 5. Energy: apply the same through-cycle treatment?
 6. Is a 10% loss-maker placeholder reasonable? Per-industry targets (e.g. software 20%, autos 6%)?
 7. Replace all of this with analyst-style per-company overrides, or a backtested rule?
+
+
+## Reliability signal
+
+`GET /api/companies/{t}` returns `reliability: {"level": "ok" | "low" | "unusable", "reasons": [...]}` for every `status: "ready"` payload. It is derived from `data_quality` and the scenario values; the numbers are never floored or hidden.
+
+- `low`: any `critical` data_quality item (a missing core input such as total_debt, capex or ebit; RI sanity checks: tangible equity <= 0, book value per share < 1% of price, |net income / equity| > 100%); or base <= 0 for a loss-making company; or bear/base/bull not ordered.
+- `unusable`: a bear/base/bull value is not finite, or base <= 0 for a profitable company ("not meaningful": check the inputs and whether the model fits the business).
+- `ok`: none of the above.
+
+## Unsupported by design
+
+`status: "unsupported"` (HTTP 200, with `reason`) is returned for: REITs (SIC 6798), insurers (SIC 63xx, residual income is out of scope), foreign private issuers with no us-gaap facts (IFRS filers), and filers with no usable US-GAAP revenue / share count / common equity. Unknown or delisted tickers stay a 404 (`ticker_not_found`). Asset managers (SIC 628x) are valued with the FCFF model; broker/dealers (6211, incl. BLK) stay on residual income, and a non-positive tangible equity falls back to total book with a critical flag.

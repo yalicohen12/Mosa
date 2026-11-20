@@ -10,7 +10,9 @@ from app.engine.inputs import BaseInputs
 
 MULTIPLES = ["pe", "pb", "ps", "ev_sales", "ev_ebitda", "ev_ebit", "ev_fcf"]
 EQUITY = {"pe", "pb", "ps"}
-LABELS = {"pe": "P/E", "pb": "P/B", "ps": "P/S", "ev_sales": "EV/Sales", "ev_ebitda": "EV/EBITDA", "ev_ebit": "EV/EBIT", "ev_fcf": "EV/FCF"}
+FIN_MULTIPLES = ["pe", "pb", "ptbv"]  # financials: per-share metrics (EPS, book, tangible book); no EV/sales multiples
+FIN_CORE = ["pe", "ptbv"]  # P/B is shown but excluded from the blend: it ignores intangibles, P/TBV is the cleaner book anchor
+LABELS = {"ptbv": "P/TBV", "pe": "P/E", "pb": "P/B", "ps": "P/S", "ev_sales": "EV/Sales", "ev_ebitda": "EV/EBITDA", "ev_ebit": "EV/EBIT", "ev_fcf": "EV/FCF"}
 CORE = ["pe", "ev_ebitda", "ev_ebit", "ev_fcf"]  # profit-based multiples drive the blend; P/B, P/S, EV/Sales ignore margins
 MIN_PEERS = 3
 MIN_HISTORY = 8
@@ -38,16 +40,16 @@ def stats(values, min_n: int = MIN_PEERS) -> dict | None:
             "min": float(v.min()), "max": float(v.max())}
 
 
-def peer_stats(rows: list[dict]) -> dict[str, dict | None]:
-    return {k: stats(r["multiples"].get(k) for r in rows) for k in MULTIPLES}
+def peer_stats(rows: list[dict], keys=MULTIPLES) -> dict[str, dict | None]:
+    return {k: stats(r["multiples"].get(k) for r in rows) for k in keys}
 
 
-def history_stats(series: list[dict], current: dict) -> dict[str, dict | None]:
+def history_stats(series: list[dict], current: dict, keys=MULTIPLES, min_n: int = MIN_HISTORY) -> dict[str, dict | None]:
     """series: [{date, pe, ...}] (None = n.m.). Adds `current` and its percentile rank (share of history <= current)."""
     out = {}
-    for k in MULTIPLES:
+    for k in keys:
         vals = [p.get(k) for p in series if p.get(k) is not None]
-        s = stats(vals, MIN_HISTORY)
+        s = stats(vals, min_n)
         if s and current.get(k) is not None:
             s["current"] = current[k]
             s["percentile"] = float(np.mean(np.array(vals) <= current[k]))
@@ -74,9 +76,9 @@ def implied_all(st: dict, metrics: dict, base: BaseInputs) -> dict[str, dict | N
     return {k: implied_range(st.get(k), k, metrics.get(k), base) for k in MULTIPLES}
 
 
-def composite(implied: dict) -> dict | None:
+def composite(implied: dict, core=CORE) -> dict | None:
     """Relative value = median of the available core peer-implied low/mid/high (skips n.m. multiples)."""
-    use = [k for k in CORE if implied.get(k)]
+    use = [k for k in core if implied.get(k)]
     if not use:
         return None
     return {**{n: float(np.median([implied[k][n] for k in use])) for n in ("low", "mid", "high")}, "basis": use}
@@ -92,15 +94,64 @@ def blend(dcf: dict | None, rel: dict | None, dcf_weight: float = 0.5) -> dict |
 
 
 def football_field(dcf: dict | None, peer_imp: dict, hist_imp: dict, week52: tuple[float, float] | None, price: float,
-                   blended: dict | None) -> dict:
+                   blended: dict | None, keys=MULTIPLES, dcf_label: str = "DCF (bear-bull)") -> dict:
     bars = []
     if dcf:
-        bars.append({"label": "DCF (bear-bull)", "kind": "dcf", **{n: dcf[n] for n in ("low", "mid", "high")}})
+        bars.append({"label": dcf_label, "kind": "dcf", **{n: dcf[n] for n in ("low", "mid", "high")}})
     for kind, imp, suffix in (("peer", peer_imp, "peers"), ("history", hist_imp, "own history")):
         bars += [{"label": f"{LABELS[k]} ({suffix})", "kind": kind, **{n: imp[k][n] for n in ("low", "mid", "high")}}
-                 for k in MULTIPLES if imp.get(k)]
+                 for k in keys if imp.get(k)]
     if week52:
         bars.append({"label": "52-week range", "kind": "range52w", "low": week52[0], "mid": price, "high": week52[1]})
     if blended:
         bars.append({"label": "Blended value", "kind": "blend", **{n: blended[n] for n in ("low", "mid", "high")}})
     return {"bars": bars, "price": price}
+
+
+# ---- financials (residual-income companies): per-share metrics, no EV bridge ----
+def fin_metrics(fin, base) -> dict[str, float | None]:
+    """EPS, book and tangible book per share on the RIBase share count (so P/E = mcap / net income to common)."""
+    from app.engine.ri_defaults import _latest
+    p = _latest(fin)
+    ni = p.net_income_common if p else None
+    return {"pe": ni / 1e6 / base.diluted_shares if ni is not None else None, "pb": base.total_bv_ps, "ptbv": base.tangible_bv_ps}
+
+
+def fin_multiples(metrics: dict, price: float) -> dict[str, float | None]:
+    return {k: price / m if m is not None and m > 0 else None for k, m in metrics.items()}  # non-positive denominator -> n.m.
+
+
+def fin_implied(st: dict, metrics: dict) -> dict[str, dict | None]:
+    out = {}
+    for k in FIN_MULTIPLES:
+        s, m = st.get(k), metrics.get(k)
+        r = {n: s[q] * m for n, q in (("low", "p25"), ("mid", "median"), ("high", "p75"))} if s and m is not None and m > 0 else None
+        out[k] = r if r and all(x > 0 for x in r.values()) else None
+    return out
+
+
+def fin_history(fin, px, fye_month: int | None, lag_days: int = 60) -> list[dict]:
+    """Point-in-time P/E, P/B, P/TBV per fiscal year: price on the first bar >= FY end + lag (10-K filing), that FY's per-share figures.
+    ponytail: annual only (FinPeriod has no filing date); shares are split-adjusted to today's basis with px.splits."""
+    from bisect import bisect_left
+    from datetime import date, timedelta
+    bars = sorted(px.bars, key=lambda b: b.date)
+    dates = [b.date for b in bars]
+    m = fye_month or 12
+    out = []
+    for p in fin.annual:
+        if p.fiscal_year is None or not p.diluted_shares:
+            continue
+        end = date(p.fiscal_year + (m == 12) , m % 12 + 1, 1) - timedelta(days=1)  # last day of FY month
+        d = end + timedelta(days=lag_days)
+        j = bisect_left(dates, d)
+        if j >= len(bars):
+            continue
+        sh = p.diluted_shares
+        for sd, ratio in px.splits:
+            if sd > d:
+                sh *= ratio
+        price = bars[j].close
+        per = lambda v: v / sh if v is not None else None  # noqa: E731
+        out.append({"date": bars[j].date.isoformat(), **fin_multiples({"pe": per(p.net_income_common), "pb": per(p.equity_common), "ptbv": per(p.tangible_equity)}, price)})
+    return out

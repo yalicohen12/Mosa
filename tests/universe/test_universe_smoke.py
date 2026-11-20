@@ -24,7 +24,7 @@ def test_summarize_synthetic():
     rows = [_rows(ticker="A"), _rows(ticker="B", base=-1.0, bear=-2.0, bull=0.0, base_over_price="", profitable=1),
             _rows(ticker="C", base_over_price=4.0, critical_flags=1, tv_share=0.95), _rows(ticker="D", bear=20.0),
             _rows(ticker="E", model="error", error="boom"), _rows(ticker="F", model="unsupported"),
-            _rows(ticker="G", base=float("nan")), *[_rows(ticker=f"S{i}", sector="Energy", base_over_price=0.3) for i in range(3)]]
+            _rows(ticker="G", base=float("nan")), _rows(ticker="H", reliability="unusable"), _rows(ticker="I", reliability="low"), *[_rows(ticker=f"S{i}", sector="Energy", base_over_price=0.3) for i in range(3)]]
     s = ur.summarize(rows)
     assert [t for t, _ in s["crashes"]] == ["E"] and s["unsupported"] == ["F"] and s["nan_inf"] == ["G"]
     assert [t for t, _ in s["neg_base_profitable"]] == ["B"]
@@ -32,6 +32,7 @@ def test_summarize_synthetic():
     assert s["order_violations"] == ["D"]
     assert s["by_sector"]["Energy"]["biased"] and not s["by_sector"]["Tech"]["biased"]
     assert s["tv_high"][0][0] == "C" and s["critical_tickers"] == ["C"]
+    assert s["unusable"] == ["H"] and s["low"] == ["I"]
     assert "Failure modes" in ur.render_md(s, "2000-01-01")
 
 

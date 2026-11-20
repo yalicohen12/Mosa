@@ -1,4 +1,5 @@
 """Thin API layer: fetch data, call the engine, return JSON. No valuation math here."""
+import math
 import time
 from dataclasses import dataclass, field
 
@@ -8,7 +9,8 @@ from fastapi import APIRouter, HTTPException, Query
 from app.data import beta as beta_mod
 from app.data import edgar, macro as macro_mod, prices, service
 from app.data.industry_map import industry_row
-from app.data.errors import DataError, EdgarUnavailable, InsufficientHistory, NoFinancials, PriceUnavailable, TickerNotFound
+from app.data.normalize import unsupported_reason
+from app.data.errors import DataError, EdgarUnavailable, InsufficientHistory, NoFinancials, PriceUnavailable, TickerNotFound, Unsupported
 from app.engine.dcf import value
 from app.engine.defaults import MacroInputs, derive_assumptions, scenarios
 from app.engine.inputs import BaseInputs, base_from_fundamentals
@@ -51,14 +53,61 @@ def _http(e: DataError) -> HTTPException:
     return HTTPException(code, f"{e.code}: {e.message}")
 
 
+def _unsupported(ticker: str, reason: str, **meta) -> Ctx:
+    return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": reason, "ticker": ticker.upper(), **meta})
+
+
+def reliability(p: dict) -> dict:
+    """level: ok | low (a critical data_quality flag, a missing core input, a non-positive base or unordered scenarios) |
+    unusable (a non-finite scenario value, or base <= 0 for a profitable company: 'not meaningful'). Numbers are never altered."""
+    sv, reasons, level = p["scenario_values"], [], "ok"
+    crit = [d["msg"] for d in p["data_quality"] if d["severity"] == "critical"]
+    if crit:
+        level, reasons = "low", [f"critical input: {m}" for m in crit]
+    vals = [sv.get(k) for k in ("bear", "base", "bull")]
+    if any(v is None or not math.isfinite(v) for v in vals):
+        return {"level": "unusable", "reasons": reasons + ["a scenario value is not finite"]}
+    if sv["base"] <= 0:
+        last = (p.get("history") or [{}])[-1]
+        profitable = (last.get("ebit_margin") or last.get("roe") or 0) > 0
+        if profitable:
+            return {"level": "unusable", "reasons": reasons + ["base value <= 0 for a profitable company: not meaningful (check inputs, model fit)"]}
+        level = "low"
+        reasons.append("base value <= 0 (loss-making company)")
+    if not vals[0] <= vals[1] <= vals[2]:
+        level = "low"
+        reasons.append("scenario values not ordered bear <= base <= bull")
+    return {"level": level, "reasons": reasons}
+
+
 def _build(ticker: str) -> Ctx:
-    f = service.get_fundamentals(ticker)
+    try:
+        f = service.get_fundamentals(ticker)
+    except NoFinancials as e:  # no us-gaap facts: foreign private issuer (IFRS / 20-F)
+        try:
+            name = edgar.resolve_ticker(ticker.upper())[1]
+        except DataError:
+            name = ""
+        return _unsupported(ticker, "Foreign private issuer: files IFRS (20-F/40-F), not supported", name=name)
+    try:
+        return _build_ready(ticker, f)
+    except Unsupported as e:
+        return _unsupported(ticker, f"Insufficient US-GAAP data: {e.message}", name=f.name)
+
+
+def _build_ready(ticker: str, f) -> Ctx:
+    ctx = _build_inner(ticker, f)
+    if ctx.payload["status"] == "ready":
+        ctx.payload["reliability"] = reliability(ctx.payload)
+    return ctx
+
+
+def _build_inner(ticker: str, f) -> Ctx:
     px = prices.get_prices(ticker)
     meta = {"ticker": f.ticker, "name": f.name, "sector": px.sector, "industry": px.industry, "sector_model": f.sector_model,
             "as_of": px.last_date.isoformat(), "price": px.last_price}
     if f.sector_model != "fcff" and f.sector_model != "residual_income":
-        reason = "REIT (FFO-based model not built)" if f.sector_model == "unsupported" else "Financial company: residual-income model is planned (phase 5)"
-        return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": reason, **meta})
+        return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": unsupported_reason(f.sic), **meta})
     ri = f.sector_model == "residual_income"
     base = None if ri else base_from_fundamentals(f, px.last_price, px.splits)
     dq = [{"field": x.field or x.code, "severity": x.severity, "msg": x.message or x.code} for x in f.quality.flags

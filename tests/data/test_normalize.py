@@ -150,3 +150,8 @@ def test_derived_ebit_signs_and_missing_tags():
 def test_reported_ebit_untouched():
     f = _cop_like([_fy("IncomeLossFromEquityMethodInvestments", 30)], ebit=222)
     assert f.annual[-1].income.ebit == 222 and not any(x.code == "ebit_derived" for x in f.quality.flags)
+
+def test_sector_routing_insurers_and_asset_managers():
+    assert sector_model(6324) == "unsupported" and sector_model(6331) == "unsupported"
+    assert sector_model(6282) == "fcff"
+    assert all(sector_model(s) == "residual_income" for s in (6021, 6199, 6141, 6211))

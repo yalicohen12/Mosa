@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useCoalesced } from './live'
 import { buildSearch, type Origin, type Rec } from './urlstate'
-import { ApiError, getCompany, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
+import { getCompany, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
 import type { Assumptions, AxisSpec, RIAssumptions, SensParam } from './api/types'
 
 export function useDebouncedValue<T>(value: T, ms: number): T {
@@ -56,11 +56,13 @@ export function useUrlSync(origin: Origin, a: object | null, base: object | unde
   }, [origin, a, base, search, nav])
 }
 
-/** Result view: last good data survives 422s; `stale` drives dimming. */
-function useLive<T>(q: { data: T | undefined; isFetching: boolean; error: Error | null }, pending: boolean) {
+/** Result view: last good data survives 422s; `stale` drives dimming; `retry` re-sends the same request (server errors). */
+function useLive<T>(q: { data: T | undefined; isFetching: boolean; error: Error | null; refetch: () => unknown }, pending: boolean) {
   const good = useRef<T | undefined>(undefined)
   if (q.data !== undefined) good.current = q.data
-  return { data: good.current, stale: pending || q.isFetching, error: q.error instanceof ApiError ? q.error : q.error }
+  const { refetch } = q
+  const retry = useCallback(() => { void refetch() }, [refetch])
+  return { data: good.current, stale: pending || q.isFetching, error: q.error, retry }
 }
 
 export function useValuation(ticker: string, a: Assumptions | null) {

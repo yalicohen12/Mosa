@@ -2,14 +2,28 @@ import type { Assumptions, Company, Model, RIAssumptions, RIValuation, MCConfig,
 
 const FIX = import.meta.env.VITE_USE_FIXTURES === '1'
 
+/** Codes the API sends in every error body (app/api/errors.py). Status-based fallbacks cover older or proxy responses. */
+const BY_STATUS: Record<number, string> = { 0: 'network_error', 400: 'bad_request', 404: 'not_found', 422: 'invalid_input', 500: 'internal', 502: 'upstream_unavailable', 503: 'upstream_unavailable', 504: 'upstream_unavailable' }
+const INPUT_CODES = new Set(['validation_error', 'invalid_input'])
+
+export interface ErrorBody { detail?: unknown; code?: string; message?: string; retryable?: boolean }
+
 export class ApiError extends Error {
   status: number
   detail: unknown
-  constructor(status: number, detail: unknown) {
-    super(typeof detail === 'string' ? detail : `HTTP ${status}`)
+  /** Machine-readable reason, e.g. ticker_not_found, no_financials, validation_error, edgar_unavailable. */
+  code: string
+  /** True when the same request may succeed later (upstream outage, server error, network); false for bad input or a missing company. */
+  retryable: boolean
+  constructor(status: number, detail: unknown, body: Omit<ErrorBody, 'detail'> = {}) {
+    super(body.message ?? (typeof detail === 'string' ? detail : `HTTP ${status}`))
     this.status = status
     this.detail = detail
+    this.code = body.code ?? BY_STATUS[status] ?? (status >= 500 ? 'internal' : 'error')
+    this.retryable = body.retryable ?? (status === 0 || status >= 500)
   }
+  /** The request was understood but the inputs were rejected (a 422 with field errors): the only case for "Input rejected". */
+  get isInput(): boolean { return INPUT_CODES.has(this.code) || (this.status === 422 && Array.isArray(this.detail)) }
   /** pydantic 422 detail -> {field: msg}; entries not tied to one field go under "_" */
   fieldErrors(): Record<string, string> {
     const out: Record<string, string> = {}
@@ -24,11 +38,17 @@ export class ApiError extends Error {
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(path, init)
+  let r: Response
+  try {
+    r = await fetch(path, init)
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e // cancelled by the caller, not a failure
+    throw new ApiError(0, 'Network error: the Mosa server could not be reached', { code: 'network_error', retryable: true })
+  }
   if (!r.ok) {
-    let detail: unknown = r.statusText
-    try { detail = (await r.json()).detail ?? detail } catch { /* non-JSON body */ }
-    throw new ApiError(r.status, detail)
+    let body: ErrorBody = {}
+    try { body = (await r.json()) as ErrorBody } catch { /* non-JSON body (proxy page, empty 502) */ }
+    throw new ApiError(r.status, body.detail ?? r.statusText, body)
   }
   return r.json()
 }
@@ -47,7 +67,9 @@ export async function getCompany(ticker: string, signal?: AbortSignal): Promise<
   if (FIX) {
     await sleep(400)
     if (ticker === 'REIT') return { status: 'unsupported', ticker, name: 'Example REIT', reason: 'REIT (use FFO-based models)' }
-    if (ticker === 'NOPE') throw new ApiError(404, `Unknown ticker ${ticker}`)
+    if (ticker === 'NOPE') throw new ApiError(404, `Unknown ticker ${ticker}`, { code: 'ticker_not_found', retryable: false })
+    if (ticker === 'SPY') throw new ApiError(404, 'no_financials: no financial statements', { code: 'no_financials', retryable: false })
+    if (ticker === 'DOWN') throw new ApiError(503, 'edgar_unavailable: SEC EDGAR did not respond', { code: 'edgar_unavailable', retryable: true })
     if (ticker === 'JPM') return (await import('../fixtures/company-ri.json')).default as unknown as Company
     if (ticker === 'SOFI') return (await import('../fixtures/company-ri-sofi.json')).default as unknown as Company
     return { ...((await import('../fixtures/company.json')).default as unknown as Company), ticker } as Company

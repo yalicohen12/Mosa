@@ -43,8 +43,8 @@ def _mean(xs):
     return sum(xs) / len(xs) if xs else None
 
 
-def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) -> tuple[Assumptions, dict[str, str], list[dict]]:
-    """-> (base Assumptions, provenance per field, data-quality notes [{field,severity,msg}])."""
+def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) -> tuple[Assumptions, dict[str, str], list[dict], tuple[float, float] | None]:
+    """-> (base Assumptions, provenance per field, data-quality notes [{field,severity,msg}], (bear, bull) target margins for cyclicals else None)."""
     prov: dict[str, str] = {}
     dq: list[dict] = []
     note = lambda field, msg, sev="warn": dq.append({"field": field, "severity": sev, "msg": msg})  # noqa: E731
@@ -126,6 +126,14 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     if target != raw_target:
         prov["ebit_margin_target"] += f" (clamped from {raw_target:.1%} to [-10%, 60%])"
     converge = 5
+    anchors = None
+    if cyc and len(through) >= 4 and abs(start - target) > 0.10 and target >= LOSS_MAKER_TARGET:
+        # three views of a cyclical: full mean reversion (bear), halfway (base), current margins largely persist (bull)
+        thr = target
+        target = (thr + start) / 2
+        anchors = (min(start, thr), max(start, thr) - (0.05 if start > thr else 0.0))
+        prov["ebit_margin_target"] = (f"MIDPOINT (assumption) of through-cycle median {thr:.1%} and current margin {start:.1%}; "
+                                      f"bear = {anchors[0]:.0%}, bull = {anchors[1]:.0%}")
     if cyc and target < LOSS_MAKER_TARGET <= start:  # profitable now but a loss-heavy history (e.g. spin-off years): floor, don't call it a loss-maker
         note("ebit_margin_target", f"through-cycle median {target:.0%} is distorted by loss years; floored at {LOSS_MAKER_TARGET:.0%}. Set your own", "warn")
         prov["ebit_margin_target"] += f" (floored at {LOSS_MAKER_TARGET:.0%}: history contains loss years)"
@@ -216,12 +224,12 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         note("terminal_growth", "terminal growth lowered to stay 0.5 pt below WACC")
     if a.wacc < 0.06:
         note("wacc", f"computed WACC {a.wacc:.1%} is low; consider a higher discount rate", "warn")
-    return Assumptions.model_validate(a.model_dump()), prov, dq
+    return Assumptions.model_validate(a.model_dump()), prov, dq, anchors
 
 
-def scenarios(base: Assumptions) -> ScenarioSet:
+def scenarios(base: Assumptions, margins: tuple[float, float] | None = None) -> ScenarioSet:
     """Bear/bull as deltas on base (spec 1.2), re-clamped so every preset is valid."""
-    def make(dg, dm, dw, dtg, mult) -> Assumptions:
+    def make(dg, dm, dw, dtg, mult, m=None) -> Assumptions:
         lo, hi = LIMITS["revenue_growth_y1"]
         wacc = _clamp(base.wacc + dw, *LIMITS["wacc_override"])
         tg = _clamp(base.terminal_growth + dtg, LIMITS["terminal_growth"][0], base.risk_free)
@@ -229,10 +237,11 @@ def scenarios(base: Assumptions) -> ScenarioSet:
             tg = min(tg, wacc - MIN_SPREAD)
         return base.model_copy(update={
             "revenue_growth_y1": _clamp(base.revenue_growth_y1 + dg, lo, hi),
-            "ebit_margin_target": _clamp(base.ebit_margin_target + dm, *LIMITS["ebit_margin_target"]),
+            "ebit_margin_target": _clamp(base.ebit_margin_target + dm if m is None else m, *LIMITS["ebit_margin_target"]),
             "wacc_override": wacc, "terminal_growth": tg,
             "exit_ebitda_multiple": _clamp(base.exit_ebitda_multiple * mult, *LIMITS["exit_ebitda_multiple"])})
 
-    bear, bull = make(-0.03, -0.02, +0.010, -0.005, 0.8), make(+0.03, +0.02, -0.005, +0.0025, 1.2)
+    bear = make(-0.03, -0.02, +0.010, -0.005, 0.8, margins[0] if margins else None)
+    bull = make(+0.03, +0.02, -0.005, +0.0025, 1.2, margins[1] if margins else None)  # margins: absolute cyclical anchors override the +/-2pt delta
     # revalidate (model_copy skips validators)
     return ScenarioSet(bear=Assumptions.model_validate(bear.model_dump()), base=base, bull=Assumptions.model_validate(bull.model_dump()))

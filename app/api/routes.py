@@ -58,8 +58,8 @@ def _build(ticker: str) -> Ctx:
         b = beta_mod.compute_beta(ticker).adjusted
     except (InsufficientHistory, DataError):
         b = None
-    a, prov, ddq = derive_assumptions(f, MacroInputs(risk_free=rf, erp=erp, beta_adjusted=b), base)
-    sc = scenarios(a)
+    a, prov, ddq, anchors = derive_assumptions(f, MacroInputs(risk_free=rf, erp=erp, beta_adjusted=b), base)
+    sc = scenarios(a, anchors)
     sv = {k: value(base, getattr(sc, k), reverse=False).value_per_share for k in BLEND}
     sv["blended"] = sum(sv[k] * w for k, w in BLEND.items())
     weekly = [[b.date.isoformat(), round(b.close, 2)] for b in px.bars[::5][-262:]]  # ~5y of weekly closes

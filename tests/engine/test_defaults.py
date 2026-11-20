@@ -39,7 +39,7 @@ def company(growth, margin):
 def test_defaults_are_valid_and_scenarios_ordered(name, growth, margin):
     f = company(growth, margin)
     base = base_from_fundamentals(f, price=50.0)
-    a, prov, dq = derive_assumptions(f, MACRO, base)
+    a, prov, dq, _ = derive_assumptions(f, MACRO, base)
     assert prov["revenue_growth_y1"] and prov["tax_rate"]
     assert -0.10 <= a.revenue_growth_y1 <= 0.30
     s = scenarios(a)
@@ -52,14 +52,14 @@ def test_defaults_are_valid_and_scenarios_ordered(name, growth, margin):
 
 def test_loss_maker_flags_tax_default_and_lease_note():
     f = company(0.15, -0.08)
-    a, prov, dq = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
     assert a.tax_rate == 0.21 and any(d["field"] == "tax_rate" for d in dq)
     assert any(d["field"] == "ebit_margin" for d in dq)  # lease interest add-back noted
 
 
 def test_margin_clamp_is_reported_in_provenance():
     f = company(0.10, 0.75)
-    a, prov, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    a, prov, _, anchors = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
     assert a.ebit_margin_target == 0.60 and "clamped" in prov["ebit_margin_target"]
 
 
@@ -71,8 +71,10 @@ def test_cyclical_uses_through_cycle_margin_not_peak():
         p.income.ebit = p.income.revenue * 0.70
     f.ttm.income.ebit = f.ttm.income.revenue * 0.70
     f.sic = 3674
-    a, prov, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
-    assert a.ebit_margin_target < 0.40 and "through-cycle" in prov["ebit_margin_target"]
+    a, prov, _, anchors = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    bear, bull = scenarios(a, anchors).bear, scenarios(a, anchors).bull
+    assert anchors and bear.ebit_margin_target < a.ebit_margin_target < bull.ebit_margin_target  # three views of the cycle
+    assert 0.20 <= bear.ebit_margin_target < 0.30 and "MIDPOINT" in prov["ebit_margin_target"]
     f.sic = 7372  # non-cyclical keeps the old rule: within 5pt of today's margin
-    b, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
     assert b.ebit_margin_target >= 0.60

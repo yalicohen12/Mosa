@@ -1,0 +1,223 @@
+ticker,note
+AAPL,mega tech
+MSFT,mega tech
+NVDA,mega semis cyclical-flagged
+GOOGL,mega dual-class
+AMZN,mega consumer/cloud
+META,mega dual-class
+TSLA,mega auto
+BRK-B,mega dual-class conglomerate insurer
+AVGO,mega semis
+LLY,mega pharma
+V,mega payments
+JPM,mega bank
+XOM,mega energy
+WMT,mega retail
+UNH,mega managed care
+PG,mega staples
+HD,large negative equity
+KO,large staples
+COST,large retail low margin
+ORCL,large software leveraged
+CRM,large software
+ADBE,large software buybacks
+NFLX,large media
+AMD,large semis
+INTC,large semis turnaround loss
+QCOM,large semis
+TXN,large semis analog cyclical
+MU,large memory cyclical
+AMAT,large semicap cyclical
+IBM,large IT services
+PLTR,high growth recent profitability
+SNOW,loss-making software
+SNAP,loss-making social
+RIVN,loss-making auto
+LCID,loss-making auto thin history
+UBER,turned profitable
+ABNB,recent IPO profitable
+COIN,crypto broker cyclical
+HOOD,broker fintech recent IPO
+SOFI,fintech bank
+AFRM,fintech lender loss-making
+UPST,fintech lender volatile
+DASH,recent IPO loss then profit
+RBLX,loss-making gaming
+DKNG,loss-making gambling
+RDDT,very recent IPO
+ARM,foreign filer recent IPO
+CAVA,recent IPO restaurant
+KVUE,spin-off consumer health
+GEHC,spin-off healthcare equipment
+GE,spin-off family aerospace
+GEV,spin-off energy equipment
+VST,power producer
+HON,spin-off activity industrial
+SOLV,spin-off medtech
+DD,merger/spin-off chemicals
+DOW,chemicals cyclical
+LYB,chemicals cyclical
+LIN,industrial gases
+SHW,paints
+ECL,chemicals
+NUE,steel cyclical
+STLD,steel cyclical
+CLF,steel cyclical thin margin
+FCX,miner cyclical
+NEM,gold miner
+MP,rare earth loss-making miner
+ALB,lithium cyclical
+CF,fertilizer cyclical
+MOS,fertilizer cyclical
+CVX,energy major
+COP,E&P cyclical
+EOG,E&P
+OXY,E&P conglomerate
+DVN,E&P
+SLB,oil services
+HAL,oil services
+MPC,refining cyclical
+VLO,refining cyclical
+KMI,midstream
+WMB,midstream
+FANG,E&P mid
+RIG,offshore driller loss-making
+ZIM,shipping foreign filer
+MATX,shipping
+KEX,shipping mid
+F,autos cyclical
+GM,autos cyclical
+STLA,autos foreign filer
+RACE,autos foreign filer
+BA,negative equity loss-making
+LMT,defense
+RTX,defense merger
+CAT,industrial cyclical
+DE,industrial cyclical finance arm
+UPS,logistics
+UNP,rail
+DAL,airline cyclical
+UAL,airline cyclical leveraged
+CCL,cruise leveraged
+SBUX,negative equity
+MCD,negative equity
+YUM,negative equity
+DPZ,negative equity
+CMG,restaurant
+NKE,apparel
+LULU,apparel
+TGT,retail
+LOW,negative equity
+TJX,retail
+M,department store thin
+KSS,department store distressed
+PFE,pharma
+MRK,pharma
+ABBV,pharma negative-ish equity
+BMY,pharma
+AMGN,biotech negative-ish equity
+GILD,biotech
+VRTX,biotech
+REGN,biotech
+MRNA,biotech loss-making
+NVAX,biotech with revenue loss-making
+SRPT,biotech with revenue
+INCY,biotech mid
+TMO,life sciences
+ISRG,medtech
+MDT,medtech foreign-domiciled
+CVS,health retail
+HCA,hospitals negative equity
+BAC,bank
+WFC,bank
+C,bank
+GS,broker/bank
+MS,broker/bank
+SCHW,broker
+IBKR,broker
+COF,consumer lender
+AXP,card issuer
+PGR,insurer P&C
+TRV,insurer P&C
+ALL,insurer P&C
+MET,insurer life
+PRU,insurer life
+AIG,insurer
+CB,insurer foreign-domiciled
+BLK,asset manager
+KKR,alt asset manager
+BX,alt asset manager
+KEY,regional bank
+FITB,regional bank
+NYCB,regional bank distressed
+PYPL,fintech
+MA,payments negative-ish equity
+DUK,regulated utility
+SO,regulated utility
+NEE,utility renewables
+AEP,regulated utility
+PCG,utility loss history
+CEG,power producer spin-off
+AWK,water utility
+AMT,REIT unsupported
+PLD,REIT unsupported
+O,REIT unsupported
+EQIX,REIT data center unsupported
+SPG,REIT unsupported
+TSM,ADR foreign filer
+BABA,ADR foreign filer
+NVO,ADR foreign filer
+ASML,ADR foreign filer
+SHOP,foreign filer
+TM,ADR foreign filer
+SAP,ADR foreign filer
+SPOT,foreign filer
+VZ,telecom leveraged
+T,telecom leveraged
+TMUS,telecom
+CMCSA,media
+DIS,media
+WBD,media loss leveraged
+CHTR,negative equity cable
+EA,gaming
+TTWO,gaming loss-making
+ANET,networking
+PANW,software
+CRWD,software
+DDOG,software small profit
+ZM,software
+ROKU,loss-making media
+PINS,social
+ETSY,marketplace negative equity
+CHWY,retail thin margin
+W,loss-making retail
+CVNA,negative equity loss then profit
+EL,staples
+KHC,staples impairments
+MO,negative equity
+PM,negative equity
+KDP,staples
+GIS,staples
+CLX,negative equity
+KMB,negative equity
+DG,retail
+BBY,retail
+WBA,pharmacy loss-making
+MMM,spin-off litigation
+EMR,industrial
+ITW,negative-ish equity
+ETN,industrial foreign-domiciled
+URI,rental leveraged
+WM,waste
+J,mid engineering
+FIX,mid construction
+TOL,mid homebuilder cyclical
+DHI,homebuilder cyclical
+LEN,homebuilder cyclical
+MHK,mid cyclical durable
+HUN,mid chemicals cyclical
+AA,mid aluminum cyclical
+CMC,mid steel
+RS,mid metals distributor
+TECK,foreign miner
+PBR,ADR energy state-owned

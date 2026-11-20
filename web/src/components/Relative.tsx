@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, putPeers } from '../api/client'
 import type { AnyReady, HistStats, MultipleKey, RelativeReady } from '../api/types'
+import { AnimatedNumber, SPRING } from '../motion'
 import { fmtBig, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
 import { useRelative } from '../hooks'
 import { axisName, CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multsFor, pctileText, valueName, weightName } from '../relative'
@@ -61,8 +62,8 @@ function BlendCard({ r, w, setW, ri }: { r: RelativeReady; w: number; setW: (n: 
     <Card>
       <CardTitle>{weightName(ri)} + multiples mix</CardTitle>
       <div className="flex flex-wrap items-baseline gap-3">
-        <strong className="text-[2rem] tabular-nums">{fmtUsd(b?.mid)}</strong>
-        <span className={upsideClass(up)}>{fmtSignedPct(up)} vs {fmtUsd(r.price)}</span>
+        <strong className="text-[2rem] tabular-nums"><AnimatedNumber value={b?.mid} format={fmtUsd} spring={SPRING.track} /></strong>
+        <span className={upsideClass(up)}><AnimatedNumber value={up} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /> vs {fmtUsd(r.price)}</span>
       </div>
       <Sub className="block">Range {fmtUsd(b?.low, 0)} – {fmtUsd(b?.high, 0)}</Sub>
       <label className="my-3 flex flex-col gap-1 text-[.9rem]" htmlFor="dcfw">

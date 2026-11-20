@@ -8,6 +8,7 @@ import { useChartTheme, useEChart } from '../theme'
 import type { Note } from '../dataQuality'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table'
+import { AnimatedNumber, SPRING } from '../motion'
 import { PanelTitle, BridgeTable, ReverseTable, Section, Sub, ToggleField, TvBar, type BridgeRow } from './Bits'
 import { CompanyHeaderView } from './Header'
 import { ScenarioPicker } from './ScenarioStatus'
@@ -71,9 +72,9 @@ export function RISummary({ r, price }: { r: RIValuation; price: number }) {
     ['Opening book value / share', fmtUsd(r.bv0)],
     ['Σ PV of residual income', fmtUsd(sumPv(r.rows))],
     ['PV of terminal residual income', fmtUsd(r.tv_pv)],
-    ['Value per share', fmtUsd(r.value_per_share), true],
+    ['Value per share', <AnimatedNumber value={r.value_per_share} format={fmtUsd} spring={SPRING.track} />, true],
     ['Price', fmtUsd(price)],
-    ['Margin of safety', <span className={upsideClass(r.margin_of_safety)}>{fmtSignedPct(r.margin_of_safety)}</span>, true],
+    ['Margin of safety', <span className={upsideClass(r.margin_of_safety)}><AnimatedNumber value={r.margin_of_safety} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></span>, true],
   ]
   return (
     <Card>

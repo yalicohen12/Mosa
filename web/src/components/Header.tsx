@@ -7,6 +7,7 @@ import type { Note } from '../dataQuality'
 import { fmtSignedPct, fmtUsd, upsideClass } from '../format'
 import type { ScenarioName } from '../store'
 import type { Origin } from '../urlstate'
+import { AnimatedNumber, SPRING } from '../motion'
 import { Sub } from './Bits'
 import { DataQualityBadge } from './Notes'
 import { ScenarioChips, ScenarioStatus } from './ScenarioStatus'
@@ -38,15 +39,15 @@ export function CompanyHeaderView({ company, notes, valueLabel, value, upside, m
       <div className="flex flex-wrap items-center justify-end gap-1.5 max-[1099px]:justify-start">
         <ScenarioChips scenario={store.scenario} values={sv} fmt={(n) => fmtUsd(n, 0)} onPick={store.applyScenario} />
         <Popover>
-          <PopoverTrigger className="cursor-pointer rounded px-1.5 text-[.85rem] text-secondary-foreground underline decoration-dotted underline-offset-4 outline-ring focus-visible:outline-2">Scenario-weighted <strong>{fmtUsd(sv.blended, 0)}</strong></PopoverTrigger>
+          <PopoverTrigger className="cursor-pointer rounded px-1.5 text-[.85rem] text-secondary-foreground underline decoration-dotted underline-offset-4 outline-ring focus-visible:outline-2">Scenario-weighted <strong><AnimatedNumber value={sv.blended} format={(n) => fmtUsd(n, 0)} /></strong></PopoverTrigger>
           <PopoverContent>Bear, base and bull values weighted by scenario probability.</PopoverContent>
         </Popover>
       </div>
       <ScenarioStatus scenario={store.scenario} origin={store.origin} canUndo={!!store.prev} onUndo={store.undo} onResetScenario={store.reset} />
       <div className="col-span-full flex flex-wrap items-center gap-x-[22px] gap-y-2 border-t border-border pt-2.5" aria-live="polite">
-        <Stat label={valueLabel}><strong className="text-[1.7rem] tabular-nums">{fmtUsd(value)}</strong></Stat>
-        <Stat label="Upside"><strong className={cn('text-[1.15rem] tabular-nums', upsideClass(upside))}>{fmtSignedPct(upside)}</strong></Stat>
-        <Stat label="Margin of safety"><strong className={cn('text-[1.15rem] tabular-nums', upsideClass(mos))}>{fmtSignedPct(mos)}</strong></Stat>
+        <Stat label={valueLabel}><strong className="text-[1.7rem] tabular-nums"><AnimatedNumber value={value} format={fmtUsd} spring={SPRING.track} /></strong></Stat>
+        <Stat label="Upside"><strong className={cn('text-[1.15rem] tabular-nums', upsideClass(upside))}><AnimatedNumber value={upside} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></strong></Stat>
+        <Stat label="Margin of safety"><strong className={cn('text-[1.15rem] tabular-nums', upsideClass(mos))}><AnimatedNumber value={mos} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></strong></Stat>
         {tvBadge && <Badge variant="warn">{tvBadge}</Badge>}
       </div>
     </header>

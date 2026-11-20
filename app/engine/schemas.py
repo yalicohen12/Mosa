@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -16,6 +16,7 @@ LIMITS = {  # field -> (min, max); served to the UI so sliders match the server
     "sbc_pct_rev": (0.0, 0.30), "wacc_override": (0.03, 0.25), "risk_free": (0.0, 0.10), "beta": (0.2, 3.0),
     "equity_risk_premium": (0.02, 0.10), "specific_premium": (0.0, 0.10), "cost_of_debt_pretax": (0.0, 0.20),
     "debt_weight": (0.0, 0.80), "terminal_growth": (-0.02, 0.06), "exit_ebitda_multiple": (2.0, 40.0),
+    "growth_path": (-0.50, 1.00),  # per element of the custom per-year revenue growth path
 }
 
 
@@ -28,7 +29,7 @@ class Assumptions(BaseModel):
     horizon_years: int = Field(default=10, ge=5, le=10)
     revenue_growth_y1: float = _f("revenue_growth_y1")
     revenue_growth_end: float | None = Field(default=None, ge=-0.30, le=0.60)  # None = terminal_growth
-    growth_path: list[float] | None = None
+    growth_path: list[Annotated[float, _f("growth_path")]] | None = None
     ebit_margin_start: float = _f("ebit_margin_start")
     ebit_margin_target: float = _f("ebit_margin_target")
     margin_converge_years: int = Field(default=5, ge=1, le=10)

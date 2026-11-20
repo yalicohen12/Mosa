@@ -28,7 +28,7 @@ def build(f, px, macro: MacroInputs, meta: dict, dq: list[dict], weekly: list) -
     fin = f.financials
     if fin is None:
         raise ValueError("no financials block for a residual-income company")
-    base = rd.ri_base_from_financials(fin, px.last_price, px.splits)
+    base = rd.ri_base_from_financials(fin, px.last_price, px.splits, f.shares_outstanding)
     a, prov, ddq, anchors = rd.derive_ri_assumptions(fin, macro, px.last_price, base.diluted_shares)
     sc = rd.ri_scenarios(a, anchors)
     from app.engine.residual_income import ri_value

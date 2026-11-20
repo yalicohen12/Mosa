@@ -23,7 +23,7 @@ For banks/lenders (and fintechs like SOFI) debt and deposits are operating input
 
 ## Defaults (judgement values are marked)
 - Basis: tangible if (equity − tangible equity) / equity > 20% of the latest period, else total. ROE is computed on the same basis, on average book (opening and closing).
-- `roe_start` = clamp(median of last 3 FY ROE, 0–25%). `roe_end` = clamp(0.5·roe_start + 0.5·(Ke + 2 pt), 0–25%) (the 0.5 weight is a judgement).
+- `roe_start` = clamp(median of last 3 FY ROE, 0–40%). `roe_end` = clamp(0.5·roe_start + 0.5·(Ke + 2 pt), 0–40%) (the 0.5 weight is a judgement).
 - Loss-makers (median ROE ≤ 0 or no history; SOFI-like): `roe_start` = TTM net income / average book (capped at 10%), `roe_end` = **PLACEHOLDER 10%** over 10 years, flagged in provenance and data-quality notes.
 - `payout` = median of (dividends + buybacks) / NI over the last 3 profitable FY, clamped 0–0.95; 50% placeholder if no history.
 - g = min(2.5%, rf − 0.25%), ω = 1.

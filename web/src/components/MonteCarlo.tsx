@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Model, MCConfig, MCResult, MCVarName, MCVariable, ReverseSolve } from '../api/types'
-import { fmtPct, fmtSignedPct, fmtUsd, fmtX } from '../format'
+import { fmtPct, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
 import { addPair, hasPair, isEdited, isStale, mcKey, mcRun, mcReset, MC_VARS, patchVar, removePair, setRho, switchDist } from '../mc'
 import { useAssumptions, useMC, useRI } from '../store'
 import { useChartTheme, useEChart } from '../theme'
@@ -88,7 +88,7 @@ function Headline({ r }: { r: MCResult }) {
     <section className="card">
       <div className="mc-cards">
         <div className="big-stat"><span className="muted">P(value &gt; price)</span><strong className="huge">{fmtPct(r.prob_above_price, 0)}</strong></div>
-        <div><span className="muted">Expected return</span><strong className={(r.expected_return ?? 0) >= 0 ? 'pos' : 'neg'}>{fmtSignedPct(r.expected_return)}</strong><small className="muted">mean {fmtUsd(r.mean)}</small></div>
+        <div><span className="muted">Expected return</span><strong className={upsideClass(r.expected_return)}>{fmtSignedPct(r.expected_return)}</strong><small className="muted">mean {fmtUsd(r.mean)}</small></div>
         <div><span className="muted">Median value</span><strong>{fmtUsd(med)}</strong><small className="muted">{vs(med)} ({fmtUsd(p)})</small></div>
         <div><span className="muted">P10 downside</span><strong>{fmtUsd(p10)}</strong><small className="muted">{vs(p10)}</small></div>
       </div>
@@ -146,14 +146,14 @@ function Histogram({ r }: { r: MCResult }) {
       yAxis: { type: 'value', axisLabel: { show: false }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false } },
       series: [{ type: 'line', xAxisIndex: 1, data: [], silent: true, markLine: { symbol: 'none', silent: true, animation: false, data: lines } }, {
         type: 'bar', barCategoryGap: '8%', silent: false,
-        data: counts.map((c, i) => ({ value: c, itemStyle: { color: r.price != null && mid[i] < r.price ? t.neg : t.accent, opacity: 0.75 } })),
+        data: counts.map((c, i) => ({ value: c, itemStyle: { color: r.price != null && mid[i] < r.price ? t.over : t.accent, opacity: 0.75 } })),
       }],
     }
   }, [t, r])
   const ref = useEChart(option)
   return (
     <section className="card">
-      <h3>Histogram <span className="muted">{r.n.toLocaleString()} draws · bars below the price in red · dotted P5 / P50 / P95{r.price != null && r.price > r.histogram.edges[r.histogram.edges.length - 1] ? ` · price ${fmtUsd(r.price, 0)} lies beyond the right edge (P99)` : ''}</span></h3>
+      <h3>Histogram <span className="muted">{r.n.toLocaleString()} draws · bars below the price in orange · dotted P5 / P50 / P95{r.price != null && r.price > r.histogram.edges[r.histogram.edges.length - 1] ? ` · price ${fmtUsd(r.price, 0)} lies beyond the right edge (P99)` : ''}</span></h3>
       <div ref={ref} className="chart" role="img" aria-label="Histogram of simulated value per share with price and DCF value marked" />
     </section>
   )
@@ -181,8 +181,8 @@ function Tornado({ r }: { r: MCResult }) {
       yAxis: { type: 'category', inverse: true, data: rows.map((x) => `${humanise(x.variable)} · ${(x.variance_share * 100).toFixed(0)}%`), axisLabel: { color: t.text, width: 190, overflow: 'truncate' }, axisLine: { lineStyle: { color: t.border } }, axisTick: { show: false } },
       series: [
         { type: 'bar', stack: 's', silent: true, itemStyle: { color: 'transparent' }, data: rows.map((x) => x.a) },
-        { type: 'bar', stack: 's', barWidth: 16, itemStyle: { color: t.neg, opacity: 0.8 }, data: rows.map((x) => x.left) },
-        { type: 'bar', stack: 's', barWidth: 16, itemStyle: { color: t.pos, opacity: 0.8 }, data: rows.map((x) => x.right),
+        { type: 'bar', stack: 's', barWidth: 16, itemStyle: { color: t["chart-line"], opacity: 0.8 }, data: rows.map((x) => x.left) },
+        { type: 'bar', stack: 's', barWidth: 16, itemStyle: { color: t.accent, opacity: 0.8 }, data: rows.map((x) => x.right),
           markLine: { symbol: 'none', silent: true, animation: false, data: [{ xAxis: c, label: { formatter: `DCF ${fmtUsd(c, 0)}`, color: t.accent, fontSize: 11, position: 'start' }, lineStyle: { color: t.accent, type: 'solid' } }] } },
       ],
     }
@@ -190,7 +190,7 @@ function Tornado({ r }: { r: MCResult }) {
   const ref = useEChart(option)
   return (
     <section className="card">
-      <h3>Tornado <span className="muted">value swing per input at ±1 sd (or low/high), others at centre · % = share of variance</span></h3>
+      <h3>Tornado <span className="muted">value swing per input: grey bar = input low, teal bar = input high, at ±1 sd (or low/high), others at centre · % = share of variance</span></h3>
       <div ref={ref} className="chart" role="img" aria-label="Tornado chart of value sensitivity per input" />
     </section>
   )

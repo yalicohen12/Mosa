@@ -1,0 +1,44 @@
+import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+
+export function Footer() {
+  return (
+    <footer className="site-footer">
+      <p>
+        <strong>Not investment advice.</strong> Mosa is a modelling tool: values are estimates from the assumptions shown, not recommendations
+        or price targets. Do your own research; you are responsible for your decisions.
+      </p>
+      <p>
+        Data: company filings via <a href="https://www.sec.gov/edgar" rel="noreferrer">SEC EDGAR</a>, prices and peer data via Yahoo Finance (delayed, may be wrong),
+        rates via <a href="https://fred.stlouisfed.org" rel="noreferrer">FRED</a>, industry benchmarks and risk premium from{' '}
+        <a href="https://pages.stern.nyu.edu/~adamodar/" rel="noreferrer">Damodaran</a> (NYU Stern). Figures are not audited or guaranteed.
+      </p>
+    </footer>
+  )
+}
+
+export function NotFound() {
+  return (
+    <main className="search-page">
+      <h1>Page not found</h1>
+      <p className="muted">That address does not exist. <Link to="/">Search for a company</Link>.</p>
+    </main>
+  )
+}
+
+/** A render exception in any child shows a recoverable message instead of a blank page. */
+export class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null }
+  static getDerivedStateFromError(error: Error) { return { error } }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error(error, info.componentStack) }
+  render() {
+    if (!this.state.error) return this.props.children
+    return (
+      <main className="search-page" role="alert">
+        <h1>Something went wrong</h1>
+        <p className="muted">{this.state.error.message}</p>
+        <p><button onClick={() => { this.setState({ error: null }) }}>Try again</button> <a href="/">Back to search</a></p>
+      </main>
+    )
+  }
+}

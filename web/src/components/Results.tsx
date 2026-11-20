@@ -1,21 +1,24 @@
 import type { ReactNode } from 'react'
 import type { CompanyReady, ForecastRow, ReverseKey, ValuationResult } from '../api/types'
 import { fmtM, fmtPct, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
+import type { Note } from '../dataQuality'
 import { useAssumptions } from '../store'
+import { DataQualityBadge } from './Notes'
+import { ScenarioStatus } from './ScenarioStatus'
 
 export const TV_WARN = 0.75
 const num = (n: number | null | undefined, f: (x: number) => string = fmtM): ReactNode =>
-  n == null ? '–' : <span className={n < 0 ? 'neg' : ''}>{f(n)}</span>
+  n == null ? '–' : f(n)
 
-export function CompanyHeader({ company, result }: { company: CompanyReady; result?: ValuationResult }) {
-  const { scenario, applyScenario } = useAssumptions()
+export function CompanyHeader({ company, result, notes }: { company: CompanyReady; result?: ValuationResult; notes: Note[] }) {
+  const { scenario, origin, prev, undo, reset, applyScenario } = useAssumptions()
   const sv = company.scenario_values
   const tv = result?.terminal.tv_share_of_ev
   return (
     <header className="company-head">
       <div>
         <h1>{company.ticker} <span className="name">{company.name}</span></h1>
-        <div className="muted">{company.sector} · {company.industry} · as of {company.as_of}</div>
+        <div className="muted">{company.sector} · {company.industry} · as of {company.as_of} <DataQualityBadge notes={notes} reliability={company.reliability} /></div>
       </div>
       <div className="price"><span className="muted">Price</span><strong>{fmtUsd(company.price)}</strong></div>
       <div className="chips" aria-label="Scenario values">
@@ -24,13 +27,14 @@ export function CompanyHeader({ company, result }: { company: CompanyReady; resu
             {k[0].toUpperCase() + k.slice(1)} <strong>{fmtUsd(sv[k], 0)}</strong>
           </button>
         ))}
-        <span className="chip static" title="Probability-weighted blend">Blended <strong>{fmtUsd(sv.blended, 0)}</strong></span>
+        <span className="stat" title="Bear, base and bull values weighted by scenario probability">Scenario-weighted <strong>{fmtUsd(sv.blended, 0)}</strong></span>
       </div>
+      <ScenarioStatus scenario={scenario} origin={origin} canUndo={!!prev} onUndo={undo} onResetScenario={reset} />
       <div className="tile" aria-live="polite">
         <div><span className="muted">DCF value</span><strong className="big">{fmtUsd(result?.value_per_share)}</strong></div>
         <div><span className="muted">Upside</span><strong className={upsideClass(result?.upside)}>{fmtSignedPct(result?.upside)}</strong></div>
         <div><span className="muted">Margin of safety</span><strong className={upsideClass(result?.margin_of_safety)}>{fmtSignedPct(result?.margin_of_safety)}</strong></div>
-        {tv != null && tv > TV_WARN && <span className="badge warn" title="Terminal value share of EV">TV {fmtPct(tv, 0)}</span>}
+        {tv != null && tv > TV_WARN && <span className="badge warn">Terminal value is {fmtPct(tv, 0)} of EV</span>}
       </div>
     </header>
   )
@@ -65,7 +69,6 @@ export function ValuationSummary({ r }: { r: ValuationResult }) {
       <div className="implied muted">
         Implied exit multiple ≈ {fmtX(t.implied_exit_multiple)} · implied perpetual growth ≈ {fmtPct(t.implied_growth, 2)}
       </div>
-      {r.warnings.length > 0 && <ul className="warnings">{r.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
     </section>
   )
 }
@@ -133,7 +136,7 @@ export function ReverseDcfCard({ r }: { r: ValuationResult }) {
               <tr key={k}>
                 <th scope="row">{l}</th>
                 {s.solved && s.implied != null
-                  ? <><td>{fmtPct(s.implied, 2)}</td><td>{fmtPct(s.current, 2)}</td><td className={d! > 0 ? 'up' : 'down'}>{d! > 0 ? '▲' : '▼'} {(Math.abs(d!) * 100).toFixed(2)} pt</td></>
+                  ? <><td>{fmtPct(s.implied, 2)}</td><td>{fmtPct(s.current, 2)}</td><td className="delta">{d! > 0 ? '▲' : '▼'} {(Math.abs(d!) * 100).toFixed(2)} pt</td></>
                   : <><td className="muted">{s.reason ?? 'No solution'}</td><td>{fmtPct(s.current, 2)}</td><td /></>}
               </tr>
             )

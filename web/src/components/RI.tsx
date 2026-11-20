@@ -5,6 +5,9 @@ import { fmtPct, fmtSignedPct, fmtUsd, upsideClass } from '../format'
 import { historySeries, roeGapPt, sumPv } from '../ri'
 import { useRI, type ScenarioName } from '../store'
 import { useChartTheme, useEChart } from '../theme'
+import type { Note } from '../dataQuality'
+import { DataQualityBadge } from './Notes'
+import { ScenarioStatus } from './ScenarioStatus'
 import { SliderField, type Unit } from './SliderField'
 
 type NumKey = { [K in keyof RIAssumptions]: RIAssumptions[K] extends number ? K : never }[keyof RIAssumptions]
@@ -55,15 +58,15 @@ export function RIPanel({ company, errors }: { company: CompanyRI; errors: Recor
   )
 }
 
-export function RIHeader({ company, result }: { company: CompanyRI; result?: RIValuation }) {
-  const { scenario, applyScenario } = useRI()
+export function RIHeader({ company, result, notes }: { company: CompanyRI; result?: RIValuation; notes: Note[] }) {
+  const { scenario, origin, prev, undo, reset, applyScenario } = useRI()
   const sv = company.scenario_values
   const up = result && company.price ? result.value_per_share / company.price - 1 : null
   return (
     <header className="company-head">
       <div>
         <h1>{company.ticker} <span className="name">{company.name}</span></h1>
-        <div className="muted">{company.sector} · {company.industry} · as of {company.as_of}</div>
+        <div className="muted">{company.sector} · {company.industry} · as of {company.as_of} <DataQualityBadge notes={notes} reliability={company.reliability} /></div>
       </div>
       <div className="price"><span className="muted">Price</span><strong>{fmtUsd(company.price)}</strong></div>
       <div className="chips" aria-label="Scenario values">
@@ -72,13 +75,14 @@ export function RIHeader({ company, result }: { company: CompanyRI; result?: RIV
             {k[0].toUpperCase() + k.slice(1)} <strong>{fmtUsd(sv[k], 0)}</strong>
           </button>
         ))}
-        <span className="chip static" title="Probability-weighted blend">Blended <strong>{fmtUsd(sv.blended, 0)}</strong></span>
+        <span className="stat" title="Bear, base and bull values weighted by scenario probability">Scenario-weighted <strong>{fmtUsd(sv.blended, 0)}</strong></span>
       </div>
+      <ScenarioStatus scenario={scenario} origin={origin} canUndo={!!prev} onUndo={undo} onResetScenario={reset} />
       <div className="tile" aria-live="polite">
         <div><span className="muted">RI value</span><strong className="big">{fmtUsd(result?.value_per_share)}</strong></div>
         <div><span className="muted">Upside</span><strong className={upsideClass(up)}>{fmtSignedPct(up)}</strong></div>
         <div><span className="muted">Margin of safety</span><strong className={upsideClass(result?.margin_of_safety)}>{fmtSignedPct(result?.margin_of_safety)}</strong></div>
-        {result && result.tv_share > TV_WARN && <span className="badge warn" title="Terminal value share of the value per share">TV {fmtPct(result.tv_share, 0)}</span>}
+        {result && result.tv_share > TV_WARN && <span className="badge warn">Terminal value is {fmtPct(result.tv_share, 0)} of the value</span>}
       </div>
     </header>
   )
@@ -116,7 +120,7 @@ export function RIForecastTable({ r }: { r: RIValuation }) {
             {r.rows.map((x) => (
               <tr key={x.year}>
                 <th scope="row">Y{x.year}</th><td>{fmtPct(x.roe)}</td><td>{fmtUsd(x.bv_open)}</td>
-                <td className={x.ri < 0 ? 'neg' : ''}>{fmtUsd(x.ri)}</td><td className={x.pv < 0 ? 'neg' : ''}>{fmtUsd(x.pv)}</td>
+                <td>{fmtUsd(x.ri)}</td><td>{fmtUsd(x.pv)}</td>
               </tr>
             ))}
             <tr className="term"><th scope="row">Terminal</th><td /><td /><td /><td>{fmtUsd(r.tv_pv)}</td></tr>
@@ -137,7 +141,7 @@ export function RIReverseCard({ r, a, price }: { r: RIValuation; a: RIAssumption
         <tbody><tr>
           <th scope="row">Sustainable ROE</th>
           {imp != null && gap != null
-            ? <><td>{fmtPct(imp, 2)}</td><td>{fmtPct(a.roe_end, 2)}</td><td className={gap > 0 ? 'up' : 'down'}>{gap > 0 ? '▲' : '▼'} {Math.abs(gap).toFixed(2)} pt</td></>
+            ? <><td>{fmtPct(imp, 2)}</td><td>{fmtPct(a.roe_end, 2)}</td><td className="delta">{gap > 0 ? '▲' : '▼'} {Math.abs(gap).toFixed(2)} pt</td></>
             : <><td className="muted">No solution</td><td>{fmtPct(a.roe_end, 2)}</td><td /></>}
         </tr></tbody>
       </table>
@@ -163,7 +167,7 @@ export function RIHistoryChart({ company }: { company: CompanyRI }) {
       yAxis: [axis((v) => `$${v}`, true), axis((v) => `${Math.round(v * 100)}%`, false)],
       series: [
         line('Book value / sh', s.bv, t['chart-line'], 0), line('Tangible BV / sh', s.tbv, t.accent, 0),
-        line('ROE', s.roe, t.pos, 1), line('ROTCE', s.rotce, t.warn, 1), line('Payout', s.payout, t.muted, 1),
+        line('ROE', s.roe, t.accent, 1), line('ROTCE', s.rotce, t.warn, 1), line('Payout', s.payout, t.muted, 1),
       ],
     }
   }, [t, s])

@@ -131,7 +131,12 @@ export interface DataQuality {
   severity: 'info' | 'warn' | 'critical'
   msg: string
 }
+export interface Reliability {
+  level: 'ok' | 'low' | 'unusable'
+  reasons: string[]
+}
 export interface CompanyReady {
+  reliability?: Reliability
   status: 'ready'
   model?: 'fcff'
   ticker: string
@@ -260,6 +265,7 @@ export interface RIHistoryRow {
   payout: number | null
 }
 export interface CompanyRI {
+  reliability?: Reliability
   status: 'ready'
   model: 'ri'
   ticker: string

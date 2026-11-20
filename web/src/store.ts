@@ -1,93 +1,95 @@
 import { create } from 'zustand'
 import type { Assumptions, MCConfig, MCResult, RIAssumptions, RIScenarioSet, ScenarioSet } from './api/types'
+import { decodeAssumptions, type Origin, type Rec, type UrlInit } from './urlstate'
 
-export type ScenarioName = 'bear' | 'base' | 'bull' | 'custom'
+export type ScenarioName = Origin | 'custom'
 
-interface State {
+// ---- Per-ticker persistence, shared by both models (a revisit or refetch keeps the user's edits) ----
+interface Saved<A> { scenario: ScenarioName; origin: Origin; assumptions: A }
+const keyOf = (model: string, t: string) => `mosa:assumptions:${model}:${t}`
+export const loadSaved = <A,>(model: string, t: string, legacyKey?: string): Saved<A> | null => {
+  try { return JSON.parse(localStorage.getItem(keyOf(model, t)) ?? (legacyKey ? localStorage.getItem(legacyKey) : null) ?? 'null') } catch { return null }
+}
+const save = (model: string, t: string, v: Saved<unknown>) => {
+  try { localStorage.setItem(keyOf(model, t), JSON.stringify(v)) } catch { /* storage unavailable */ }
+}
+
+interface Snapshot<A> { scenario: ScenarioName; origin: Origin; assumptions: A }
+interface AState<A, D extends Record<Origin, A>> {
   ticker: string | null
-  defaults: ScenarioSet | null
+  defaults: D | null
   scenario: ScenarioName
-  origin: 'bear' | 'base' | 'bull' // scenario whose values are the per-field "default"
-  assumptions: Assumptions | null
-  init: (ticker: string, defaults: ScenarioSet) => void
-  set: <K extends keyof Assumptions>(field: K, value: Assumptions[K]) => void
-  applyScenario: (s: 'bear' | 'base' | 'bull') => void
-  resetField: (field: keyof Assumptions) => void
+  origin: Origin // scenario whose values are the per-field "default"
+  assumptions: A | null
+  prev: Snapshot<A> | null // what a scenario click replaced, so it can be undone
+  /** Precedence: URL (shared link) > localStorage > server defaults. */
+  init: (ticker: string, defaults: D, url?: UrlInit | null) => void
+  set: <K extends keyof A>(field: K, value: A[K]) => void
+  applyScenario: (s: Origin) => void
+  undo: () => void
+  resetField: (field: keyof A) => void
   reset: () => void
 }
 
-export const useAssumptions = create<State>((set, get) => ({
-  ticker: null,
-  defaults: null,
-  scenario: 'base',
-  origin: 'base',
-  assumptions: null,
-  init: (ticker, defaults) => {
-    if (get().ticker === ticker && get().defaults === defaults) return
-    set({ ticker, defaults, scenario: 'base', origin: 'base', assumptions: { ...defaults.base } })
-  },
-  set: (field, value) =>
-    set((s) => {
-      if (!s.assumptions) return s
-      const a = { ...s.assumptions, [field]: value }
-      if (field === 'horizon_years' && a.margin_converge_years > (value as number)) a.margin_converge_years = value as number
-      if (field === 'horizon_years' && a.growth_path) { // keep the custom path the same length as the horizon
-        const n = value as number, gp = a.growth_path.slice(0, n)
-        while (gp.length < n) gp.push(gp[gp.length - 1])
-        a.growth_path = gp
-      }
-      return { assumptions: a, scenario: 'custom' }
-    }),
-  applyScenario: (name) =>
-    set((s) => (s.defaults ? { scenario: name, origin: name, assumptions: { ...s.defaults[name] } } : s)),
-  resetField: (field) =>
-    set((s) => {
-      if (!s.defaults || !s.assumptions) return s
-      return { assumptions: { ...s.assumptions, [field]: s.defaults[s.origin][field] }, scenario: 'custom' }
-    }),
-  reset: () => get().applyScenario('base'),
-}))
+const modified = (a: unknown, d: unknown) => JSON.stringify(a) !== JSON.stringify(d)
 
-// ---- Residual-income assumptions (financials); per-model, persisted per ticker in localStorage ----
-interface RIState {
-  ticker: string | null
-  defaults: RIScenarioSet | null
-  scenario: ScenarioName
-  origin: 'bear' | 'base' | 'bull'
-  assumptions: RIAssumptions | null
-  init: (ticker: string, defaults: RIScenarioSet) => void
-  set: <K extends keyof RIAssumptions>(field: K, value: RIAssumptions[K]) => void
-  applyScenario: (s: 'bear' | 'base' | 'bull') => void
-  resetField: (field: keyof RIAssumptions) => void
-  reset: () => void
-}
-const riKey = (t: string) => `ri-assumptions:${t}`
-export const loadRI = (t: string): { scenario: ScenarioName; origin: 'bear' | 'base' | 'bull'; assumptions: RIAssumptions } | null => {
-  try { return JSON.parse(localStorage.getItem(riKey(t)) ?? 'null') } catch { return null }
-}
-const saveRI = (s: RIState) => {
-  try { if (s.ticker && s.assumptions) localStorage.setItem(riKey(s.ticker), JSON.stringify({ scenario: s.scenario, origin: s.origin, assumptions: s.assumptions })) } catch { /* storage unavailable */ }
-}
-export const useRI = create<RIState>((set, get) => {
-  const put = (p: Partial<RIState>) => { set(p); saveRI(get()) }
-  return {
-    ticker: null, defaults: null, scenario: 'base', origin: 'base', assumptions: null,
-    init: (ticker, defaults) => {
-      if (get().ticker === ticker && get().defaults === defaults) return
-      const saved = loadRI(ticker)
-      // saved values only apply when they carry every current field (schema may have grown)
-      const ok = saved && Object.keys(defaults.base).every((k) => k in saved.assumptions)
-      set({ ticker, defaults, scenario: ok ? saved.scenario : 'base', origin: ok ? saved.origin : 'base', assumptions: ok ? saved.assumptions : { ...defaults.base } })
-    },
-    set: (field, value) => { const s = get(); if (s.assumptions) put({ assumptions: { ...s.assumptions, [field]: value }, scenario: 'custom' }) },
-    applyScenario: (name) => { const s = get(); if (s.defaults) put({ scenario: name, origin: name, assumptions: { ...s.defaults[name] } }) },
-    resetField: (field) => {
+function makeStore<A extends object, D extends Record<Origin, A>>(model: string, legacyKey?: (t: string) => string, norm?: (a: A, field: keyof A, value: unknown) => A) {
+  return create<AState<A, D>>((set, get) => {
+    const put = (p: Partial<AState<A, D>>) => {
+      set(p)
       const s = get()
-      if (s.defaults && s.assumptions) put({ assumptions: { ...s.assumptions, [field]: s.defaults[s.origin][field] }, scenario: 'custom' })
-    },
-    reset: () => get().applyScenario('base'),
+      if (s.ticker && s.assumptions) save(model, s.ticker, { scenario: s.scenario, origin: s.origin, assumptions: s.assumptions })
+    }
+    return {
+      ticker: null, defaults: null, scenario: 'base', origin: 'base', assumptions: null, prev: null,
+      init: (ticker, defaults, url) => {
+        if (get().ticker === ticker && get().defaults === defaults) return
+        const fresh = { ticker, defaults, prev: null }
+        if (url) {
+          const a = decodeAssumptions(defaults[url.origin] as unknown as Rec, url.diff) as unknown as A
+          set({ ...fresh, origin: url.origin, scenario: modified(a, defaults[url.origin]) ? 'custom' : url.origin, assumptions: a })
+          return
+        }
+        const saved = loadSaved<A>(model, ticker, legacyKey?.(ticker))
+        // saved values only apply when they carry every current field (the schema may have grown)
+        const ok = saved && Object.keys(defaults.base).every((k) => k in saved.assumptions)
+        set(ok ? { ...fresh, scenario: saved.scenario, origin: saved.origin, assumptions: saved.assumptions } : { ...fresh, scenario: 'base', origin: 'base', assumptions: { ...defaults.base } })
+      },
+      set: (field, value) => {
+        const s = get()
+        if (!s.assumptions) return
+        const a = norm ? norm(s.assumptions, field, value) : { ...s.assumptions, [field]: value }
+        put({ assumptions: a, scenario: 'custom', prev: null })
+      },
+      applyScenario: (name) => {
+        const s = get()
+        if (!s.defaults) return
+        // keep what the click discards when the user had edits, so "Undo" can bring it back
+        const lost = s.assumptions && modified(s.assumptions, s.defaults[s.origin]) ? { scenario: s.scenario, origin: s.origin, assumptions: s.assumptions } : null
+        put({ scenario: name, origin: name, assumptions: { ...s.defaults[name] }, prev: lost })
+      },
+      undo: () => { const p = get().prev; if (p) put({ ...p, prev: null }) },
+      resetField: (field) => {
+        const s = get()
+        if (s.defaults && s.assumptions) put({ assumptions: { ...s.assumptions, [field]: s.defaults[s.origin][field] }, scenario: 'custom', prev: null })
+      },
+      reset: () => get().applyScenario('base'),
+    }
+  })
+}
+
+export const useAssumptions = makeStore<Assumptions, ScenarioSet>('fcff', undefined, (a, field, value) => {
+  const n = { ...a, [field]: value } as Assumptions
+  if (field === 'horizon_years' && n.margin_converge_years > (value as number)) n.margin_converge_years = value as number
+  if (field === 'horizon_years' && n.growth_path) { // keep the custom path the same length as the horizon
+    const len = value as number, gp = n.growth_path.slice(0, len)
+    while (gp.length < len) gp.push(gp[gp.length - 1])
+    n.growth_path = gp
   }
+  return n
 })
+export const useRI = makeStore<RIAssumptions, RIScenarioSet>('ri', (t) => `ri-assumptions:${t}`)
+export const loadRI = (t: string) => loadSaved<RIAssumptions>('ri', t, `ri-assumptions:${t}`)
 
 // ---- Monte Carlo tab state (survives tab switches; reset when the ticker changes) ----
 interface MCState {

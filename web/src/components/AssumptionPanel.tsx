@@ -3,7 +3,7 @@ import type { Assumptions, CompanyReady, ValuationResult } from '../api/types'
 import { bounds } from '../bounds'
 import { fmtPct } from '../format'
 import { useAssumptions, type ScenarioName } from '../store'
-import { SliderField, type Unit } from './SliderField'
+import { PctCell, SliderField, type Unit } from './SliderField'
 
 type NumKey = { [K in keyof Assumptions]: NonNullable<Assumptions[K]> extends number ? K : never }[keyof Assumptions]
 interface Spec { key: NumKey; label: string; step: number; unit: Unit }
@@ -97,10 +97,7 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
         {a.growth_path && (
           <div className="growth-path" role="group" aria-label="Revenue growth by year (%)">
             {a.growth_path.map((g, i) => (
-              <label key={i}>Y{i + 1}
-                <input type="number" step={0.5} value={+(g * 100).toFixed(2)}
-                  onChange={(e) => set('growth_path', a.growth_path!.map((x, j) => (j === i ? (+e.target.value || 0) / 100 : x)))} />
-              </label>
+              <PctCell key={i} label={`Y${i + 1}`} value={g} onChange={(v) => set('growth_path', a.growth_path!.map((x, j) => (j === i ? v : x)))} />
             ))}
           </div>
         )}

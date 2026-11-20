@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { fmtM, fmtPct, fmtUsd, fmtX } from '../format'
 import type { Note } from '../dataQuality'
 import { useAssumptions } from '../store'
+import { AnimatedNumber, SPRING } from '../motion'
 import { BridgeTable, ReverseTable, Sub, TvBar, type BridgeRow } from './Bits'
 import { CompanyHeaderView } from './Header'
 
@@ -39,7 +40,7 @@ export function ValuationSummary({ r }: { r: ValuationResult }) {
     ['+ Cash & investments', fmtM(b.cash_and_investments)],
     ['Equity value', fmtM(r.equity_value), true],
     ['÷ Diluted shares (M)', fmtM(r.diluted_shares)],
-    ['Value per share', fmtUsd(r.value_per_share), true],
+    ['Value per share', <AnimatedNumber value={r.value_per_share} format={fmtUsd} spring={SPRING.track} />, true],
   ]
   return (
     <Card>

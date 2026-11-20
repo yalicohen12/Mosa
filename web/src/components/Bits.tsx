@@ -7,6 +7,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { fmtPct } from '../format'
+import { PENDING_DELAY_MS } from '../motion/tokens'
+import { useDelayedFlag } from '../motion/useDelayedFlag'
 
 /** Small uppercase heading of a side panel. */
 export const PanelTitle = ({ children }: { children: ReactNode }) => <h2 className="text-base font-semibold uppercase tracking-wider text-muted-foreground">{children}</h2>
@@ -94,7 +96,17 @@ export function ToggleField({ id, checked, onChange, kind = 'checkbox', children
 /** Assumptions panel on the left, results on the right (stacked below 1100 px). */
 export const Split = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-[340px_minmax(0,1fr)]">{children}</div>
 
-/** Results column; `stale` dims it while a newer response is on its way. */
-export const ResultsCol = ({ stale, children }: { stale?: boolean; children: ReactNode }) => (
-  <div className={cn('flex min-w-0 flex-col gap-3.5 transition-opacity motion-reduce:transition-none', stale && 'opacity-60')} aria-busy={stale}>{children}</div>
-)
+/** Results column. While a newer response is on its way (and only after PENDING_DELAY_MS, so fast answers never flash) a 2 px hairline sweeps along the top and the column eases to a light dim; opacity/transform only. */
+export function ResultsCol({ stale, children }: { stale?: boolean; children: ReactNode }) {
+  const pending = useDelayedFlag(!!stale, PENDING_DELAY_MS)
+  return (
+    <div className={cn('relative flex min-w-0 flex-col gap-3.5 transition-opacity duration-[220ms] ease-out motion-reduce:transition-none', pending && 'opacity-80')} aria-busy={stale}>
+      {pending && (
+        <div className="pointer-events-none absolute inset-x-0 -top-1 h-0.5 overflow-hidden rounded-full" role="presentation">
+          <div className="h-full w-2/5 animate-[mosa-sweep_1.2s_var(--ease-out)_infinite] bg-primary motion-reduce:w-full motion-reduce:animate-none motion-reduce:opacity-40" />
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}

@@ -1,57 +1,85 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { SensitivityGrid } from '../api/types'
-import { fmtPct, fmtSignedPct, fmtUsd } from '../format'
-import { Card, CardTitle } from '@/components/ui/card'
-import { Sub } from './Bits'
-import { useChartTheme, useEChart } from '../theme'
-
-const axisFmt = (param: string, v: number) =>
-  param === 'exit_ebitda_multiple' ? `${v.toFixed(1)}x` : param === 'terminal_growth' ? fmtPct(v, 2) : fmtPct(v, 1)
-const label = (p: string) => ({ wacc: 'WACC', terminal_growth: 'g', revenue_growth_y1: 'Growth Y1', ebit_margin_target: 'Margin', exit_ebitda_multiple: 'Exit multiple', cost_of_equity: 'Ke', roe_end: 'Sustainable ROE' })[p] ?? p
+import { axisFmt, heatCss, heatmapOption, HEAT_RANGE, lerpGrid, paramLabel } from '../charts/options'
+import { fmtSignedPct, fmtUsd } from '../format'
+import { useTween } from '../motion/useTween'
+import { PENDING_DELAY_MS } from '../motion/tokens'
+import { useDelayedFlag } from '../motion/useDelayedFlag'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { useChartTheme, useCompact, useEChart } from '../theme'
+import { chartHeight, ChartFrame } from './ChartFrame'
 
 type Cell = [number, number, number | null, number | null]
 
-export function SensitivityHeatmap({ grid, stale, onPick }: { grid: SensitivityGrid | undefined; stale: boolean; onPick: (x: number, y: number, xp: string, yp: string) => void }) {
-  const t = useChartTheme()
-  const option = useMemo(() => {
-    if (!grid) return {}
-    const [by, bx] = grid.base_cell
-    const data = grid.values.flatMap((row, yi) =>
-      row.map((v, xi) => {
-        const itemStyle: Record<string, unknown> = {}
-        if (v == null) itemStyle.color = t.border
-        if (yi === by && xi === bx) { itemStyle.borderColor = t.text; itemStyle.borderWidth = 2 }
-        return { value: [xi, yi, v, grid.upside[yi][xi]] as Cell, itemStyle }
-      }),
-    )
-    return {
-      animation: false,
-      grid: { left: 56, right: 8, top: 8, bottom: 40 },
-      tooltip: {
-        formatter: (p: { value: Cell }) => {
-          const [xi, yi, v, u] = p.value
-          return `${label(grid.x.param)} ${axisFmt(grid.x.param, grid.x.values[xi])}, ${label(grid.y.param)} ${axisFmt(grid.y.param, grid.y.values[yi])} → ${v == null ? 'n/a' : `${fmtUsd(v, 1)} (${fmtSignedPct(u, 0)})`}`
-        },
-      },
-      xAxis: { type: 'category', data: grid.x.values.map((v) => axisFmt(grid.x.param, v)), name: label(grid.x.param), nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: t.muted }, axisLabel: { color: t.muted }, axisLine: { show: false }, axisTick: { show: false } },
-      yAxis: { type: 'category', data: grid.y.values.map((v) => axisFmt(grid.y.param, v)), name: label(grid.y.param), nameTextStyle: { color: t.muted }, axisLabel: { color: t.muted }, axisLine: { show: false }, axisTick: { show: false } },
-      visualMap: { show: false, type: 'continuous', dimension: 3, min: -0.5, max: 0.5, inRange: { color: [t["heat-over"], t.surface, t["heat-under"]] }, outOfRange: { color: t.border } },
-      series: [{
-        type: 'heatmap', data,
-        label: { show: true, color: t.text, fontSize: 11, formatter: (p: { value: Cell }) => (p.value[2] == null ? '' : `$${Math.round(p.value[2])}`) },
-        itemStyle: { borderColor: t.surface, borderWidth: 1 },
-      }],
-    }
-  }, [grid, t])
-  const ref = useEChart(option, (p) => {
-    if (!grid || !Array.isArray(p.value)) return
-    const [xi, yi, v] = p.value as Cell
-    if (v != null) onPick(grid.x.values[xi], grid.y.values[yi], grid.x.param, grid.y.param)
-  })
+/** Real table of buttons: the keyboard and screen-reader twin of the canvas (each cell applies like a click does). */
+function HeatTable({ grid, onPick }: { grid: SensitivityGrid; onPick: (xi: number, yi: number) => void }) {
+  const [by, bx] = grid.base_cell
+  const xl = paramLabel(grid.x.param), yl = paramLabel(grid.y.param)
   return (
-    <Card className={stale ? 'opacity-60' : ''}>
-      <CardTitle>Sensitivity <Sub>$/share; colour = upside vs price; click a cell to apply</Sub></CardTitle>
-      <div ref={ref} className="h-[360px] w-full" role="img" aria-label="Sensitivity heatmap of value per share" />
-    </Card>
+    <div className="mt-2 overflow-x-auto">
+      <table className="w-full border-separate border-spacing-0.5 text-[.8rem] tabular-nums">
+        <caption className="sr-only">Value per share by {xl} (columns) and {yl} (rows); activate a cell to apply those assumptions</caption>
+        <thead><tr><th scope="col" className="px-1 text-left font-normal text-muted-foreground">{yl} \ {xl}</th>{grid.x.values.map((v, i) => <th key={i} scope="col" className="px-1 font-semibold">{axisFmt(grid.x.param, v)}</th>)}</tr></thead>
+        <tbody>
+          {grid.values.map((row, yi) => (
+            <tr key={yi}>
+              <th scope="row" className="px-1 text-left font-semibold">{axisFmt(grid.y.param, grid.y.values[yi])}</th>
+              {row.map((v, xi) => {
+                const u = grid.upside[yi][xi], base = yi === by && xi === bx
+                const text = v == null ? 'n/a' : `$${Math.round(v)}`
+                return (
+                  <td key={xi} className="p-0">
+                    <button
+                      type="button" disabled={v == null} onClick={() => onPick(xi, yi)} style={{ background: heatCss(u) }}
+                      aria-label={`${xl} ${axisFmt(grid.x.param, grid.x.values[xi])}, ${yl} ${axisFmt(grid.y.param, grid.y.values[yi])}: ${v == null ? 'not available' : `${fmtUsd(v, 1)} per share, ${fmtSignedPct(u, 0)} versus price`}${base ? ', base case' : ''}. Apply.`}
+                      className={cn('w-full min-w-11 cursor-pointer rounded px-1 py-1.5 text-foreground outline-ring transition-transform duration-[120ms] hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-offset-1 active:scale-95 disabled:cursor-default disabled:opacity-60 motion-reduce:transition-none', base && 'outline outline-2 outline-foreground')}
+                    >{text}</button>
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+const pct = (u: number) => `${u > 0 ? '+' : u < 0 ? '−' : ''}${Math.round(Math.abs(u) * 100)}%`
+
+export function SensitivityHeatmap({ grid, stale, error, onPick }: { grid: SensitivityGrid | undefined; stale: boolean; error?: unknown; onPick: (x: number, y: number, xp: string, yp: string) => void }) {
+  const t = useChartTheme()
+  const compact = useCompact()
+  const height = chartHeight(compact, 360, 320)
+  const [table, setTable] = useState(false)
+  // colour/number continuity: cells morph from the previous grid (reduced motion: instant)
+  const shown = useTween(useMemo(() => grid && { v: grid.values, u: grid.upside }, [grid]), (a, b, k) => (a && b ? { v: lerpGrid(a.v, b.v, k)!, u: lerpGrid(a.u, b.u, k)! } : b))
+  const option = useMemo(() => (grid && shown ? heatmapOption({ t, grid, values: shown.v, upside: shown.u, compact }) : {}), [grid, shown, t, compact])
+  const pick = (xi: number, yi: number) => grid && grid.values[yi][xi] != null && onPick(grid.x.values[xi], grid.y.values[yi], grid.x.param, grid.y.param)
+  const ref = useEChart(option, (p) => {
+    if (Array.isArray(p.value)) { const [xi, yi] = p.value as Cell; pick(xi, yi) }
+  })
+  const pending = useDelayedFlag(stale, PENDING_DELAY_MS)
+  const flat = grid?.values.flat().filter((v): v is number => v != null) ?? []
+  return (
+    <ChartFrame
+      chartRef={ref} className={cn('transition-opacity duration-[220ms] motion-reduce:transition-none', pending && 'opacity-85')}
+      title="Sensitivity" sub="$/share; colour = upside vs price; click a cell to apply" height={height}
+      status={error && !grid ? 'error' : grid ? 'ready' : 'loading'} message="Sensitivity unavailable for these inputs."
+      aria={grid ? `Sensitivity heatmap of value per share by ${paramLabel(grid.x.param)} and ${paramLabel(grid.y.param)}: ${fmtUsd(Math.min(...flat), 0)} to ${fmtUsd(Math.max(...flat), 0)}, base case ${fmtUsd(grid.values[grid.base_cell[0]][grid.base_cell[1]] ?? 0, 0)}. A table version follows.` : 'Sensitivity heatmap of value per share'}
+    >
+      {grid && <>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[.78rem] text-muted-foreground">
+          <div className="flex min-w-48 flex-1 flex-col gap-0.5" aria-hidden="true">
+            <div className="h-2 rounded-sm border border-border" style={{ background: 'linear-gradient(to right, var(--heat-over), var(--card), var(--heat-under))' }} />
+            <div className="flex justify-between tabular-nums"><span>{pct(-HEAT_RANGE)} (overvalued)</span><span>0% = price</span><span>{pct(HEAT_RANGE)} (undervalued)</span></div>
+          </div>
+          <span className="flex items-center gap-1.5"><i className="inline-block size-3 rounded-sm border-2 border-foreground" aria-hidden="true" />Base case</span>
+          <Button variant="link" aria-expanded={table} onClick={() => setTable((v) => !v)}>{table ? 'Hide table' : 'View as table'}</Button>
+        </div>
+        {table && <HeatTable grid={grid} onPick={pick} />}
+      </>}
+    </ChartFrame>
   )
 }

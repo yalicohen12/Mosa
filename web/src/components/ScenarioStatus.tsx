@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { AnimatedNumber } from '../motion'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { dismissToast, notify } from '@/lib/notify'
 import type { Origin } from '../urlstate'
@@ -34,7 +35,7 @@ const SCEN: [Origin, string][] = [['bear', 'Bear'], ['base', 'Base'], ['bull', '
 export function ScenarioChips({ scenario, values, fmt, onPick }: { scenario: ScenarioName; values: Record<Origin, number>; fmt: (n: number) => string; onPick: (s: Origin) => void }) {
   return (
     <ToggleGroup type="single" variant="pill" aria-label="Scenario values" value={scenario} onValueChange={(v) => v && v !== 'custom' && onPick(v as Origin)} className="justify-end max-[1099px]:justify-start">
-      {SCEN.map(([k, l]) => <ToggleGroupItem key={k} variant="pill" value={k}>{l} <strong>{fmt(values[k])}</strong></ToggleGroupItem>)}
+      {SCEN.map(([k, l]) => <ToggleGroupItem key={k} variant="pill" value={k}>{l} <strong><AnimatedNumber value={values[k]} format={fmt} /></strong></ToggleGroupItem>)}
     </ToggleGroup>
   )
 }

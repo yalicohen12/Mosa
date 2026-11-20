@@ -203,3 +203,15 @@ def test_growth_hold_needs_high_roic_and_raises_value():
     base = base_from_fundamentals(company(0.12, 0.30), 50.0)
     held = value(base, high, reverse=False).value_per_share
     assert held > value(base, high.model_copy(update={"growth_hold_years": 0}), reverse=False).value_per_share
+
+
+def test_tax_provenance_says_clamped_only_when_clamped():
+    f = company(0.06, 0.2)
+    for p in f.annual:
+        p.income.pretax_income, p.income.income_tax = 100.0, 20.0  # 20% effective: inside 10-35%
+    _, prov, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert "clamped" not in prov["tax_rate"]
+    for p in f.annual:
+        p.income.income_tax = 60.0  # 60%: clamped to 35%
+    _, prov, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert "clamped" in prov["tax_rate"]

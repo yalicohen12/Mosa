@@ -192,8 +192,9 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         if pretax and pretax > 0 and p.income.income_tax is not None:
             rates.append(p.income.income_tax / pretax)
     if rates:
-        tax = _clamp(sum(rates) / len(rates), 0.10, 0.35)
-        prov["tax_rate"] = f"mean effective rate {sum(rates) / len(rates):.1%} over {len(rates)} FY (clamped to 10-35%)"
+        raw_tax = sum(rates) / len(rates)
+        tax = _clamp(raw_tax, 0.10, 0.35)
+        prov["tax_rate"] = f"mean effective rate {raw_tax:.1%} over {len(rates)} FY" + (" (clamped to 10-35%)" if tax != raw_tax else "")
     else:
         tax, prov["tax_rate"] = 0.21, "no profitable years: 21% statutory"
         note("tax_rate", "no positive pretax income in the last 3 FY; using 21%")

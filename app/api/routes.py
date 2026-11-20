@@ -16,6 +16,7 @@ from app.engine.defaults import MacroInputs, derive_assumptions, scenarios
 from app.engine.inputs import BaseInputs, base_from_fundamentals
 from app.engine import montecarlo
 from app.api import ri as ri_api
+from app.api.errors import ApiError, from_data_error
 from app.engine import residual_income as ri_eng, ri_montecarlo
 from app.engine.schemas import (LIMITS, MIN_SPREAD, Assumptions, MCConfig, MCRequest, MCResult, ScenarioSet, SensitivityGrid, SensitivityRequest,
                                 ValuationRequest, ValuationResult)
@@ -49,8 +50,7 @@ _ctx: dict[str, Ctx] = {}  # ponytail: in-process cache, single user
 
 
 def _http(e: DataError) -> HTTPException:
-    code = 404 if isinstance(e, (TickerNotFound, NoFinancials)) else 503
-    return HTTPException(code, f"{e.code}: {e.message}")
+    return from_data_error(e)
 
 
 def _unsupported(ticker: str, reason: str, **meta) -> Ctx:
@@ -164,7 +164,7 @@ def _get(ticker: str) -> Ctx:
         except DataError as e:
             raise _http(e) from e
         except ValueError as e:  # e.g. no revenue / share count
-            raise HTTPException(422, str(e)) from e
+            raise ApiError(422, "invalid_data", str(e)) from e
     return c
 
 
@@ -177,7 +177,7 @@ def _ri(a) -> ri_eng.RIAssumptions:
 def _ready(ticker: str) -> Ctx:
     c = _get(ticker)
     if c.payload["status"] != "ready":
-        raise HTTPException(422, c.payload["reason"])
+        raise ApiError(422, "unsupported", c.payload["reason"])
     return c
 
 

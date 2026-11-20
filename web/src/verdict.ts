@@ -1,6 +1,6 @@
 import type { Reliability } from './api/types'
 import { fmtUsd } from './format'
-import { MOS_OVERVALUED, MOS_UNDERVALUED } from './verdictConfig'
+import { bandOfMos } from './verdictConfig'
 
 export type VerdictKind = 'under' | 'fair' | 'over' | 'nm'
 export interface Verdict {
@@ -21,7 +21,7 @@ export function verdictOf(price: number | null | undefined, value: number | null
   if (rel?.level === 'unusable') return { kind: 'nm', mos: null, upside: null, low: false, reasons: reasons.length ? reasons : ['The underlying data is too weak.'] }
   if (price == null || value == null || !(price > 0) || !(value > 0)) return { kind: 'nm', mos: null, upside: null, low: false, reasons: ['No positive base value to compare with the price.'] }
   const mos = round(1 - price / value)
-  const kind: VerdictKind = mos >= MOS_UNDERVALUED ? 'under' : mos <= MOS_OVERVALUED ? 'over' : 'fair'
+  const kind: VerdictKind = bandOfMos(mos)
   return { kind, mos, upside: round(value / price - 1), low: rel?.level === 'low', reasons: rel?.level === 'low' ? reasons : [] }
 }
 

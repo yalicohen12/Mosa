@@ -79,13 +79,22 @@ RI_INST = {
     "loans": ["LoansAndLeasesReceivableNetReportedAmount", "LoansAndLeasesReceivableNetOfDeferredIncome",
               "FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss"],
 }
+# Non-operating items removed from DERIVED EBIT only (pretax + interest); signed as reported (gain/income +, loss -), each subtracted when its tag exists.
+ADJ = {
+    "adj_equity_income": ["IncomeLossFromEquityMethodInvestments"],
+    "adj_gain_ppe": ["GainLossOnSaleOfPropertyPlantEquipment", "GainLossOnDispositionOfAssets", "GainLossOnSaleOfPropertyPlantEquipmentAndOtherAssets"],
+    "adj_gain_business": ["GainLossOnSaleOfBusiness", "GainLossOnDispositionOfBusiness"],
+    "adj_gain_invest": ["GainLossOnSaleOfInvestments", "GainLossOnSaleOfEquityInvestments", "GainLossOnInvestments"],
+    "adj_invest_income": ["InvestmentIncomeInterest", "InvestmentIncomeInterestAndDividend"],
+}
 DUR.update(RI_DUR)
+DUR.update(ADJ)
 INST.update(RI_INST)
 RI_FIELDS = {*RI_DUR, *RI_INST}
 MAX_PICK = {"cogs"}  # some filers tag a small sub-item under the first tag (CAT: 49M vs CostOfRevenue 44.8B) -> take the largest
 CORE = ["revenue", "net_income", "cfo", "ebit", "pretax_income"]  # fields that define fiscal periods
 FLOW = ["revenue", "cogs", "ebit", "da", "sbc", "interest_expense", "pretax_income", "income_tax",
-        "net_income", "diluted_shares", "cfo", "capex", "gross_reported"]
+        "net_income", "diluted_shares", "cfo", "capex", "gross_reported", *ADJ]
 
 
 class Row(NamedTuple):
@@ -306,11 +315,19 @@ def _flow_period(ctx: _Ctx, s: date, ends: dict[int, date], k: int, fy_end: date
     return vals, (max(filed) if filed else None), (max(first) if first else None), derived, shares_approx
 
 
+def _derived_ebit(vals: dict) -> tuple[float | None, dict[str, float]]:
+    """pretax + interest expense, less non-operating items whose tag exists. Returns (ebit, {adj_field: amount removed})."""
+    if vals.get("pretax_income") is None or vals.get("interest_expense") is None:
+        return None, {}
+    removed = {k: vals[k] for k in ADJ if vals.get(k)}
+    return vals["pretax_income"] + vals["interest_expense"] - sum(removed.values()), removed
+
+
 def _mk(vals: dict, bs: BalanceSheet) -> tuple[IncomeStmt, CashFlow]:
     rev, cogs = vals.get("revenue"), vals.get("cogs")
     ebit = vals.get("ebit")
-    if ebit is None and vals.get("pretax_income") is not None and vals.get("interest_expense") is not None:
-        ebit = vals["pretax_income"] + vals["interest_expense"]
+    if ebit is None:
+        ebit = _derived_ebit(vals)[0]
     inc = IncomeStmt(revenue=rev, cogs=cogs, gross_profit=(rev - cogs) if rev is not None and cogs is not None else None,
                      ebit=ebit, da=vals.get("da"), sbc=vals.get("sbc"), interest_expense=vals.get("interest_expense"),
                      pretax_income=vals.get("pretax_income"), income_tax=vals.get("income_tax"),
@@ -495,7 +512,7 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
         e, s = latest_fy.period.end, latest_fy.period.start
         ctx.balance(e, record=True)
         for f in DUR:
-            if f in RI_FIELDS:
+            if f in RI_FIELDS or f in ADJ:
                 continue
             r = ctx.dur(f, e, "FY", s)
             if r:
@@ -504,7 +521,9 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
                     flags.append(Flag(code="tag_fallback", field=f, message=f"{f}:{r.tag}", period=e))
         inc = latest_fy.income
         if ctx.dur("ebit", e, "FY", s) is None and inc.ebit is not None:
-            flags.append(Flag(code="ebit_derived", severity="warn", field="ebit", message="pretax + interest", period=e))
+            removed = _derived_ebit({f: (ctx.dur(f, e, "FY", s) or Row(0, e, e, "", None)).val for f in (*ADJ, "pretax_income", "interest_expense")})[1]
+            msg = "pretax + interest" + "".join(f"; removed {k[4:]}={v:g}" for k, v in removed.items())
+            flags.append(Flag(code="ebit_derived", severity="warn", field="ebit", message=msg, period=e))
         if ctx.tags_used.get("da") == "Depreciation":
             flags.append(Flag(code="da_partial", severity="warn", field="da", message="only Depreciation tag found", period=e))
         if inc.sbc is None:

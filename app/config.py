@@ -3,7 +3,7 @@ from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
 FRED_API_KEY = os.environ.get("FRED_API_KEY")  # optional; the CSV endpoint needs no key
-NORMALIZER_VERSION = 11
+NORMALIZER_VERSION = 13
 
 
 def sec_user_agent() -> str:

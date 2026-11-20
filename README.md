@@ -71,3 +71,6 @@ Mosa is also an MCP server: `python -m app.mcp_server` over stdio, or `http://lo
 - [docs/plans/](docs/plans/): product, system, design and market plans
 - [docs/data/licensing.md](docs/data/licensing.md): data-source terms and what they allow (self-hosted vs hosted)
 - Work is tracked in [GitHub issues](https://github.com/yalicohen12/Mosa/issues)
+
+## Licence
+Mosa is licensed under [AGPL-3.0-or-later](LICENSE). The valuation engine in `app/engine/` is licensed under [Apache-2.0](app/engine/LICENSE), so it can be reused in notebooks and other tools. See [CONTRIBUTING.md](CONTRIBUTING.md) and ADR 014 in `docs/architecture/decisions.md`.

@@ -236,3 +236,14 @@ def test_bull_scenario_valid_when_terminal_growth_sits_on_the_spread_bound():
     a = a.model_copy(update={"wacc_override": 0.0602, "risk_free": 0.0507, "terminal_growth": 0.0482, "terminal_wacc_delta": 0.0})  # DUK-like: g near rf, low WACC
     s = scenarios(a)
     assert s.bull.wacc + s.bull.terminal_wacc_delta - s.bull.terminal_growth >= 0.005
+
+
+def test_nwc_default_ignores_long_term_securities():
+    # long-term marketable securities are cash-like for the bridge but are not current assets (#82)
+    plain = company(0.04, 0.22)
+    lts = company(0.04, 0.22)
+    for i, p in enumerate(lts.annual):
+        p.balance = p.balance.model_copy(update={"long_term_securities": 1.3e10 - i * 1e9})  # run-down, working capital flat
+    a0, *_ = derive_assumptions(plain, MACRO, base_from_fundamentals(plain, 50.0))
+    a1, *_ = derive_assumptions(lts, MACRO, base_from_fundamentals(lts, 50.0))
+    assert a1.nwc_pct_delta_rev == pytest.approx(a0.nwc_pct_delta_rev)

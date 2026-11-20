@@ -13,7 +13,9 @@ from app import config
 from app.api import errors
 from app.api.relative import router as relative_router
 from app.api.routes import router
+from app.api.snapshots import router as snapshots_router
 from app.core import db
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -26,6 +28,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
 errors.install(app)
 app.include_router(router)
 app.include_router(relative_router)
+app.include_router(snapshots_router)
 
 
 @app.get("/api/health")

@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, model_validator
 
 MIN_SPREAD = 0.005  # WACC - g floor
+ASSUMPTIONS_VERSION = 1  # bump when stored Assumptions JSON needs an upgrade step on read (saved scenarios, snapshots)
 
 LIMITS = {  # field -> (min, max); served to the UI so sliders match the server
     "horizon_years": (5, 10), "revenue_growth_y1": (-0.30, 0.60), "revenue_growth_end": (-0.30, 0.60),

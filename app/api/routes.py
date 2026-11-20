@@ -44,7 +44,7 @@ def _build(ticker: str) -> Ctx:
     if f.sector_model != "fcff":
         reason = "REIT (FFO-based model not built)" if f.sector_model == "unsupported" else "Financial company: residual-income model is planned (phase 5)"
         return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": reason, **meta})
-    base = base_from_fundamentals(f, px.last_price)
+    base = base_from_fundamentals(f, px.last_price, px.splits)
     dq = [{"field": x.field or x.code, "severity": x.severity, "msg": x.message or x.code} for x in f.quality.flags
           if x.severity in ("warn", "critical") and not x.code.startswith(("quarter_gap", "tag_fallback"))]
     try:
@@ -58,8 +58,8 @@ def _build(ticker: str) -> Ctx:
         b = beta_mod.compute_beta(ticker).adjusted
     except (InsufficientHistory, DataError):
         b = None
-    a, prov, ddq = derive_assumptions(f, MacroInputs(risk_free=rf, erp=erp, beta_adjusted=b), base)
-    sc = scenarios(a)
+    a, prov, ddq, anchors = derive_assumptions(f, MacroInputs(risk_free=rf, erp=erp, beta_adjusted=b), base)
+    sc = scenarios(a, anchors)
     sv = {k: value(base, getattr(sc, k), reverse=False).value_per_share for k in BLEND}
     sv["blended"] = sum(sv[k] * w for k, w in BLEND.items())
     weekly = [[b.date.isoformat(), round(b.close, 2)] for b in px.bars[::5][-262:]]  # ~5y of weekly closes

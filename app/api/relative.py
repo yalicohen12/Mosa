@@ -26,7 +26,7 @@ def _hist_key(k: str) -> str:
 def _build(ticker: str) -> dict:
     f = service.get_fundamentals(ticker)
     px = prices.get_prices(ticker)
-    base = base_from_fundamentals(f, px.last_price)
+    base = base_from_fundamentals(f, px.last_price, px.splits)
     metrics = ttm_metrics(f)
     cur = relative.current_multiples(metrics, base, px.last_price)
     pr = peers.resolve(ticker)

@@ -1,0 +1,478 @@
+"""companyfacts JSON -> Fundamentals. Pure: no I/O. See docs/specs/phase-1-data-layer.md section 3 and docs/data/tag-mapping.md."""
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta, timezone
+from typing import NamedTuple
+
+from app.data.errors import NoFinancials
+from app.data.models import (BalanceSheet, CashFlow, Flag, Fundamentals, IncomeStmt, Period, PeriodData, Quality)
+
+FORMS = {"10-K", "10-K/A", "10-Q", "10-Q/A"}
+FORM_RANK = {"10-K/A": 3, "10-K": 2, "10-Q/A": 1, "10-Q": 0}
+CLASSES = {"Q": (80, 100), "H1": (170, 195), "M9": (260, 285), "FY": (350, 380)}
+
+# Duration fields: ordered tag fallback, chosen PER PERIOD (history stitches across tag changes).
+DUR = {
+    "revenue": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet",
+                "RevenueFromContractWithCustomerIncludingAssessedTax"],
+    "cogs": ["CostOfGoodsAndServicesSold", "CostOfRevenue", "CostOfGoodsSold",
+             "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization"],
+    "gross_reported": ["GrossProfit"],
+    "ebit": ["OperatingIncomeLoss"],
+    "da": ["DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet",
+           "DepreciationAndAmortization", "Depreciation"],
+    "sbc": ["ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"],
+    "interest_expense": ["InterestExpenseNonoperating", "InterestExpense", "InterestExpenseDebt", "InterestAndDebtExpense"],
+    "pretax_income": ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+                      "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"],
+    "income_tax": ["IncomeTaxExpenseBenefit"],
+    "net_income": ["NetIncomeLoss", "ProfitLoss"],  # ProfitLoss includes NCI; CAT FY2025 10-K only has this
+    "diluted_shares": ["WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic"],
+    "cfo": ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"],
+    "capex": ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"],
+}
+INST = {
+    "cash": ["CashAndCashEquivalentsAtCarryingValue", "CashAndDueFromBanks",
+             "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
+    "short_term_investments": ["MarketableSecuritiesCurrent", "ShortTermInvestments", "OtherShortTermInvestments"],
+    "long_term_securities": ["MarketableSecuritiesNoncurrent", "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent"],  # AAPL ~$90B; counted as cash-like
+    "debt_current_total": ["DebtCurrent"],
+    "ltd_current": ["LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent"],
+    "st_borrowings": ["ShortTermBorrowings"],
+    "commercial_paper": ["CommercialPaper"],
+    "ltd_noncurrent": ["LongTermDebtNoncurrent"],
+    "ltd_cap_lease": ["LongTermDebtAndCapitalLeaseObligations"],
+    "ltd_total": ["LongTermDebt"],
+    "finance_lease": ["FinanceLeaseLiability"],
+    "finance_lease_c": ["FinanceLeaseLiabilityCurrent"],
+    "finance_lease_nc": ["FinanceLeaseLiabilityNoncurrent"],
+    "op_lease": ["OperatingLeaseLiability"],
+    "op_lease_c": ["OperatingLeaseLiabilityCurrent"],
+    "op_lease_nc": ["OperatingLeaseLiabilityNoncurrent"],
+    "total_assets": ["Assets"],
+    "total_liabilities": ["Liabilities"],
+    "l_and_e": ["LiabilitiesAndStockholdersEquity"],
+    "equity": ["StockholdersEquity"],
+    "equity_incl_nci": ["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
+    "nci": ["MinorityInterest", "NonredeemableNoncontrollingInterest"],
+    "nci_redeemable": ["RedeemableNoncontrollingInterestEquityCarryingAmount",
+                       "TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests"],  # mezzanine (UBER)
+    "current_assets": ["AssetsCurrent"],
+    "current_liabilities": ["LiabilitiesCurrent"],
+}
+MAX_PICK = {"cogs"}  # some filers tag a small sub-item under the first tag (CAT: 49M vs CostOfRevenue 44.8B) -> take the largest
+CORE = ["revenue", "net_income", "cfo", "ebit", "pretax_income"]  # fields that define fiscal periods
+FLOW = ["revenue", "cogs", "ebit", "da", "sbc", "interest_expense", "pretax_income", "income_tax",
+        "net_income", "diluted_shares", "cfo", "capex", "gross_reported"]
+
+
+class Row(NamedTuple):
+    val: float
+    filed: date
+    first: date
+    tag: str
+    start: date | None
+    form: str = ""
+
+
+def _d(s: str) -> date:
+    return date.fromisoformat(s)
+
+
+def _cls(start: date | None, end: date) -> str | None:
+    if start is None:
+        return None
+    days = (end - start).days
+    return next((c for c, (lo, hi) in CLASSES.items() if lo <= days <= hi), None)
+
+
+def build_index(facts: dict) -> dict[str, dict[date, list[Row]]]:
+    """Extract + dedupe (spec 3.1/3.2): tag -> end -> rows. Latest `filed` wins per (tag,start,end); first_filed = earliest."""
+    wanted = {t for tags in (*DUR.values(), *INST.values()) for t in tags}
+    gaap = facts.get("facts", {}).get("us-gaap", {})
+    out: dict[str, dict[date, list[Row]]] = {}
+    for tag in wanted & gaap.keys():
+        best: dict[tuple, tuple] = {}
+        first: dict[tuple, date] = {}
+        for unit in ("USD", "shares"):
+            for r in gaap[tag]["units"].get(unit, []):
+                if r.get("form") not in FORMS or "end" not in r:
+                    continue
+                key = (r.get("start"), r["end"])
+                filed = _d(r["filed"])
+                first[key] = min(first.get(key, filed), filed)
+                rank = (filed, FORM_RANK[r["form"]])
+                if key not in best or rank > best[key][0]:
+                    best[key] = (rank, r["val"], filed, r["form"])
+        byend: dict[date, list[Row]] = defaultdict(list)
+        for (s, e), (rank, val, filed, form) in sorted(best.items(), key=lambda kv: (kv[0][1], kv[0][0] or "")):
+            row = Row(float(val), filed, first[(s, e)], tag, _d(s) if s else None, form)
+            # comparatives in later filings start a day off (10-01 vs 09-30): same period, merge (latest value, earliest first_filed)
+            twin = next((i for i, o in enumerate(byend[_d(e)]) if o.start and row.start and abs((o.start - row.start).days) <= 3), None)
+            if twin is None:
+                byend[_d(e)].append(row)
+            else:
+                o = byend[_d(e)][twin]
+                keep = row if row.filed > o.filed else o
+                byend[_d(e)][twin] = keep._replace(first=min(o.first, row.first))
+        out[tag] = byend
+    return out
+
+
+class _Ctx:
+    def __init__(self, facts: dict):
+        self.idx = build_index(facts)
+        self.flags: list[Flag] = []
+        self.tags_used: dict[str, str] = {}
+
+    # ---- durations
+    def dur(self, field: str, end: date, cls: str, start: date | None = None) -> Row | None:
+        lo, hi = CLASSES[cls]
+        found = []
+        for tag in DUR[field]:
+            for row in self.idx.get(tag, {}).get(end, []):
+                if row.start and lo <= (end - row.start).days <= hi and (start is None or abs((row.start - start).days) <= 3) \
+                        and (cls != "FY" or row.form.startswith("10-K")):  # 10-Qs also carry trailing-12-month rows (AMZN)
+                    if field not in MAX_PICK:
+                        return row
+                    found.append(row)
+        return max(found, key=lambda r: r.val) if found else None
+
+    def first_known(self, end: date) -> date | None:
+        """Earliest filing in which ANY core tag reported a period ending `end` (the tag we pick may only exist in later comparatives)."""
+        firsts = [r.first for f in CORE for tag in DUR[f] for r in self.idx.get(tag, {}).get(end, [])]
+        return min(firsts) if firsts else None
+
+    # ---- instants
+    def inst(self, name: str, end: date) -> Row | None:
+        for tag in INST[name]:
+            byend = self.idx.get(tag, {})
+            cands = [e for e in byend if abs((e - end).days) <= 7 and any(r.start is None for r in byend[e])]
+            if cands:
+                e = min(cands, key=lambda x: abs((x - end).days))
+                return next(r for r in byend[e] if r.start is None)
+        return None
+
+    def balance(self, end: date, record: bool = False) -> BalanceSheet:
+        g = lambda n: (r.val if (r := self.inst(n, end)) else None)  # noqa: E731
+        used = {}
+
+        def first_of(*names):
+            for n in names:
+                r = self.inst(n, end)
+                if r:
+                    used[n] = r.tag
+                    return r.val
+            return None
+
+        def total(*names):
+            vals = [first_of(*n) if isinstance(n, tuple) else first_of(n) for n in names]
+            vals = [v for v in vals if v is not None]
+            return sum(vals) if vals else None
+
+        dc = first_of("debt_current_total")
+        if dc is None:  # DebtCurrent already includes CP -> use alone; otherwise sum components (no double count)
+            dc = total(("ltd_current",), "st_borrowings", "commercial_paper")
+        dnc = first_of("ltd_noncurrent")
+        if dnc is None and (v := first_of("ltd_cap_lease")) is not None:
+            dnc = v
+            if record:
+                self.flags.append(Flag(code="finance_leases_in_debt", field="debt_noncurrent", message="debt tag includes capital leases"))
+        if dnc is None and (v := first_of("ltd_total")) is not None:
+            # LongTermDebt is the total incl. its current portion; subtract only that portion, not CP/borrowings
+            dnc = v - (first_of("ltd_current") or dc or 0.0)
+        fl = first_of("finance_lease")
+        if fl is None:
+            fl = total("finance_lease_c", "finance_lease_nc")
+        ol = first_of("op_lease")
+        if ol is None:
+            ol = total("op_lease_c", "op_lease_nc")
+        nci_perm = g("nci")
+        red = g("nci_redeemable")
+        nci = None if nci_perm is None and red is None else (nci_perm or 0.0) + (red or 0.0)
+        eq = g("equity")
+        if eq is None and (e2 := g("equity_incl_nci")) is not None:
+            eq = e2 - (nci_perm or 0.0)
+        tl = g("total_liabilities")
+        if tl is None and (le := g("l_and_e")) is not None and eq is not None:
+            tl = le - eq - (nci or 0.0)
+        bs = BalanceSheet(cash=first_of("cash"), short_term_investments=first_of("short_term_investments"), long_term_securities=first_of("long_term_securities"),
+                          debt_current=dc, debt_noncurrent=dnc, finance_leases=fl, operating_leases=ol,
+                          total_assets=g("total_assets"), total_liabilities=tl, equity=eq, nci=nci,
+                          current_assets=g("current_assets"), current_liabilities=g("current_liabilities"))
+        if record:
+            self.tags_used.update({f"balance.{k}": v for k, v in used.items()})
+        return bs
+
+
+def _fiscal_label(end: date) -> int:
+    return end.year - 1 if end.month <= 2 else end.year
+
+
+def _fy_list(ctx: _Ctx) -> list[tuple[date, date]]:
+    """[(start, end)] of fiscal years, oldest first."""
+    fy: dict[date, date] = {}
+    for f in CORE:
+        for tag in DUR[f]:
+            for end, rows in ctx.idx.get(tag, {}).items():
+                for r in rows:
+                    if _cls(r.start, end) == "FY" and r.form.startswith("10-K"):
+                        fy.setdefault(end, r.start)
+    return sorted((s, e) for e, s in fy.items())
+
+
+def _quarter_ends(ctx: _Ctx, s: date) -> dict[int, date]:
+    """Most common end date of the Q1 / H1 / M9 rows that start at fiscal-year start s."""
+    cnt: dict[str, Counter] = {c: Counter() for c in ("Q", "H1", "M9")}
+    for f in CORE:
+        for tag in DUR[f]:
+            for end, rows in ctx.idx.get(tag, {}).items():
+                for r in rows:
+                    c = _cls(r.start, end)
+                    if c in cnt and abs((r.start - s).days) <= 3:
+                        cnt[c][end] += 1
+    return {k: cnt[c].most_common(1)[0][0] for k, c in ((1, "Q"), (2, "H1"), (3, "M9")) if cnt[c]}
+
+
+def _flow_period(ctx: _Ctx, s: date, ends: dict[int, date], k: int, fy_end: date | None):
+    """Return ({field: value}, filed, first_filed, derived, flags) for fiscal quarter k of the year starting s."""
+    vals: dict[str, float | None] = {}
+    filed, first, derived = [], [], False
+    sh_filed = None
+    shares_approx = False
+    for f in FLOW:
+        v = None
+        rows: list[Row] = []
+        cum = lambda c, e: ctx.dur(f, e, c, s) if e else None  # noqa: E731
+        q1, h1, m9 = cum("Q", ends.get(1)), cum("H1", ends.get(2)), cum("M9", ends.get(3))
+        fy = cum("FY", fy_end)
+        if k == 1:
+            rows = [q1] if q1 else []
+        elif k in (2, 3):
+            e = ends.get(k)
+            direct = ctx.dur(f, e, "Q") if e else None
+            hi_cum, lo_cum = (h1, q1) if k == 2 else (m9, h1)
+            if direct:
+                rows = [direct]
+            elif hi_cum and lo_cum:
+                v, rows = hi_cum.val - lo_cum.val, [hi_cum, lo_cum]
+        else:
+            e = fy_end
+            direct = ctx.dur(f, e, "Q") if e else None
+            if direct:
+                rows = [direct]
+            elif fy and m9:
+                v, rows = fy.val - m9.val, [fy, m9]
+            elif fy and q1 and h1 and m9 is None:  # M9 missing: FY - (Q1+Q2+Q3)
+                q3 = ctx.dur(f, ends.get(3), "Q") if ends.get(3) else None
+                if q3:
+                    v, rows = fy.val - q1.val - (h1.val - q1.val) - q3.val, [fy, q1, h1, q3]
+        if f == "diluted_shares" and k == 4 and fy:
+            # weighted averages are not subtractable and Q1-Q3 may be on another split basis: use the FY average (spec 3.7, simplified)
+            v, rows, shares_approx = fy.val, [fy], True
+        if v is None and len(rows) == 1:
+            v = rows[0].val
+        if len(rows) > 1 or k == 4 and rows:
+            derived = derived or len(rows) > 1
+        if rows and f != "gross_reported":
+            filed += [r.filed for r in rows]
+            first += [r.first for r in rows]
+        vals[f] = v
+        if f == "diluted_shares" and rows:
+            sh_filed = max(r.filed for r in rows)
+    vals["_shares_filed"] = sh_filed
+    return vals, (max(filed) if filed else None), (max(first) if first else None), derived, shares_approx
+
+
+def _mk(vals: dict, bs: BalanceSheet) -> tuple[IncomeStmt, CashFlow]:
+    rev, cogs = vals.get("revenue"), vals.get("cogs")
+    ebit = vals.get("ebit")
+    if ebit is None and vals.get("pretax_income") is not None and vals.get("interest_expense") is not None:
+        ebit = vals["pretax_income"] + vals["interest_expense"]
+    inc = IncomeStmt(revenue=rev, cogs=cogs, gross_profit=(rev - cogs) if rev is not None and cogs is not None else None,
+                     ebit=ebit, da=vals.get("da"), sbc=vals.get("sbc"), interest_expense=vals.get("interest_expense"),
+                     pretax_income=vals.get("pretax_income"), income_tax=vals.get("income_tax"),
+                     net_income=vals.get("net_income"), diluted_shares=vals.get("diluted_shares"))
+    cfo, capex = vals.get("cfo"), vals.get("capex")
+    cf = CashFlow(cfo=cfo, capex=capex, fcf=(cfo - capex) if cfo is not None and capex is not None else None)
+    return inc, cf
+
+
+def build_annual(ctx: _Ctx, fys) -> list[PeriodData]:
+    out = []
+    for s, e in fys:
+        vals, filed, first, sh_filed = {}, [], [], None
+        for f in FLOW:
+            r = ctx.dur(f, e, "FY", s)
+            vals[f] = r.val if r else None
+            if f == "diluted_shares" and r:
+                sh_filed = r.filed
+            if r and f != "gross_reported":
+                filed.append(r.filed); first.append(r.first)
+        if not filed:
+            continue
+        inc, cf = _mk(vals, None)
+        out.append(PeriodData(period=Period(start=s, end=e, kind="FY", fiscal_year=_fiscal_label(e), filed=max(filed),
+                                            first_filed=ctx.first_known(e) or max(first), shares_filed=sh_filed), income=inc, balance=ctx.balance(e), cashflow=cf))
+    return out[-10:]
+
+
+def build_quarterly(ctx: _Ctx, fys) -> list[PeriodData]:
+    out: list[PeriodData] = []
+    years = list(fys[-11:])  # ~40 quarters (10y of history for multiples; spec said 20)
+    if years:  # open fiscal year after the last reported FY
+        years.append((years[-1][1] + timedelta(days=1), None))
+    for s, e in years:
+        ends = _quarter_ends(ctx, s)
+        if e:
+            ends[4] = e
+        label = _fiscal_label(e or s + timedelta(days=364))
+        for k in (1, 2, 3, 4):
+            if k not in ends:
+                if e or k == 1:
+                    if e:
+                        ctx.flags.append(Flag(code=f"quarter_gap:{s}", severity="warn", message=f"Q{k} missing for FY starting {s}"))
+                continue
+            vals, filed, first, derived, approx = _flow_period(ctx, s, ends, k, e)
+            if filed is None:
+                if e:
+                    ctx.flags.append(Flag(code=f"quarter_gap:{ends[k]}", severity="warn", message=f"no data for Q{k} ending {ends[k]}"))
+                continue
+            first = ctx.first_known(ends[k]) or first
+            inc, cf = _mk(vals, None)
+            ps = s if k == 1 else (ends[k - 1] + timedelta(days=1) if k - 1 in ends else None)
+            out.append(PeriodData(period=Period(start=ps, end=ends[k], kind="Q", fiscal_year=label, fiscal_quarter=k, filed=filed,
+                                                first_filed=first, shares_filed=vals.get("_shares_filed"), derived=derived or k == 4),
+                                  income=inc, balance=ctx.balance(ends[k]), cashflow=cf))
+            if approx:
+                ctx.flags.append(Flag(code="q4_shares_approx", period=ends[k], message="Q4 weighted shares approximated"))
+    return out[-40:]
+
+
+def build_ttm(quarterly: list[PeriodData]) -> PeriodData | None:
+    q = quarterly[-4:]
+    if len(q) < 4 or any(not 75 <= (b.period.end - a.period.end).days <= 105 for a, b in zip(q, q[1:])):
+        return None
+    add = lambda objs, f: None if any(getattr(o, f) is None for o in objs) else sum(getattr(o, f) for o in objs)  # noqa: E731
+    inc = [p.income for p in q]
+    cf = [p.cashflow for p in q]
+    income = IncomeStmt(**{f: add(inc, f) for f in IncomeStmt.model_fields if f != "diluted_shares"})
+    shares = [i.diluted_shares for i in inc]
+    income.diluted_shares = sum(shares) / 4 if all(s is not None for s in shares) else None
+    cash = CashFlow(cfo=add(cf, "cfo"), capex=add(cf, "capex"), fcf=add(cf, "fcf"))
+    last = q[-1].period
+    return PeriodData(period=Period(start=q[0].period.start, end=last.end, kind="Q", fiscal_year=last.fiscal_year,
+                                    fiscal_quarter=last.fiscal_quarter, filed=last.filed, first_filed=last.first_filed, derived=True),
+                      income=income, balance=q[-1].balance, cashflow=cash)
+
+
+def _share_unit(v: float, cover: float | None) -> float:
+    """1, 1e3 or 1e6: the scale that brings a reported share count within 3x of the cover-page count (1 if no cover count or already close)."""
+    if not cover or cover < 1e6 or cover / 3 <= v <= cover * 3:
+        return 1.0
+    for k in (1e3, 1e6):
+        if cover / 3 <= v * k <= cover * 3:
+            return k
+    return 1.0
+
+
+def sector_model(sic: int | None) -> str:
+    if sic == 6798:
+        return "unsupported"
+    if sic is not None and (6000 <= sic <= 6399 or 6700 <= sic <= 6799):
+        return "residual_income"
+    return "fcff"
+
+
+def current_shares(facts: dict) -> tuple[float | None, date | None, bool]:
+    rows = [r for r in facts.get("facts", {}).get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
+            if r.get("form") in FORMS]
+    if not rows:
+        return None, None, False
+    end = max(r["end"] for r in rows)
+    latest = [r for r in rows if r["end"] == end]
+    filed = max(r["filed"] for r in latest)
+    latest = [r for r in latest if r["filed"] == filed]
+    vals = {(r["accn"], r["val"]) for r in latest}  # ponytail: equal-valued classes in one filing would collapse
+    return float(sum(v for _, v in vals)), _d(end), len(vals) > 1
+
+
+def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, name: str = "",
+              today: date | None = None) -> Fundamentals:
+    if "us-gaap" not in facts.get("facts", {}):
+        raise NoFinancials(f"{ticker}: no us-gaap facts (foreign filer?)")
+    today = today or date.today()
+    ctx = _Ctx(facts)
+    flags = ctx.flags
+    sm = sector_model(sic)
+    if "Assets" not in ctx.idx and not any(t in ctx.idx for t in DUR["revenue"]):
+        flags.append(Flag(code="cik_no_financials", severity="critical", message="CIK has no Assets/Revenue facts"))
+    fys = _fy_list(ctx)
+    annual = build_annual(ctx, fys)
+    quarterly = build_quarterly(ctx, fys)
+    ttm = build_ttm(quarterly)
+    if ttm is not None and annual:  # some filers only report these in the 10-K (CSCO D&A): use the latest FY value for the TTM
+        for fld in ("da", "sbc", "interest_expense"):
+            if getattr(ttm.income, fld) is None and getattr(annual[-1].income, fld) is not None:
+                setattr(ttm.income, fld, getattr(annual[-1].income, fld))
+                flags.append(Flag(code=f"ttm_{fld}_from_fy", severity="warn", field=fld, message=f"quarterly {fld} not reported; TTM uses latest FY value"))
+    if ttm is None and annual:
+        flags.append(Flag(code="ttm_unavailable", severity="warn", message="fewer than 4 consecutive quarters"))
+    shares, shares_date, multi = current_shares(facts)
+    if multi:
+        flags.append(Flag(code="multi_class_shares", message="summed multiple share classes"))
+    if sm != "fcff":
+        flags.append(Flag(code="sector_unsupported", severity="critical", message=f"{sm}: FCFF DCF not applicable"))
+
+    latest_fy = annual[-1] if annual else None
+    if latest_fy:
+        e, s = latest_fy.period.end, latest_fy.period.start
+        ctx.balance(e, record=True)
+        for f in DUR:
+            r = ctx.dur(f, e, "FY", s)
+            if r:
+                ctx.tags_used[f] = r.tag
+                if r.tag != DUR[f][0] and f != "gross_reported":
+                    flags.append(Flag(code="tag_fallback", field=f, message=f"{f}:{r.tag}", period=e))
+        inc = latest_fy.income
+        if ctx.dur("ebit", e, "FY", s) is None and inc.ebit is not None:
+            flags.append(Flag(code="ebit_derived", severity="warn", field="ebit", message="pretax + interest", period=e))
+        if ctx.tags_used.get("da") == "Depreciation":
+            flags.append(Flag(code="da_partial", severity="warn", field="da", message="only Depreciation tag found", period=e))
+        if inc.sbc is None:
+            flags.append(Flag(code="sbc_missing", severity="warn", field="sbc", period=e))
+        if inc.interest_expense is None:
+            flags.append(Flag(code="interest_missing", field="interest_expense", period=e))
+        if ctx.tags_used.get("diluted_shares") == DUR["diluted_shares"][1]:
+            flags.append(Flag(code="shares_basic_fallback", severity="warn", field="diluted_shares", period=e))
+        gp = ctx.dur("gross_reported", e, "FY", s)
+        if gp and inc.gross_profit and abs(gp.val - inc.gross_profit) > 0.01 * abs(gp.val):
+            flags.append(Flag(code="gp_mismatch", field="gross_profit", period=e))
+        for p in [latest_fy] + ([ttm] if ttm else []):
+            b = p.balance
+            if None not in (b.total_assets, b.total_liabilities, b.equity) and \
+                    abs(b.total_assets - b.total_liabilities - b.equity - (b.nci or 0)) > 0.01 * abs(b.total_assets):
+                flags.append(Flag(code="bs_imbalance", severity="warn", period=p.period.end, message="assets != liabilities + equity"))
+        if sm == "fcff":  # critical fields (spec 6)
+            need = {"revenue": inc.revenue, "ebit": inc.ebit, "da": inc.da, "capex": latest_fy.cashflow.capex,
+                    "cash": latest_fy.balance.cash_and_investments, "total_debt": latest_fy.balance.total_debt,
+                    "equity": latest_fy.balance.equity, "shares": inc.diluted_shares or shares}
+            for k, v in need.items():
+                if v is None:
+                    flags.append(Flag(code=f"missing:{k}", severity="critical", field=k, period=e))
+    latest_filing = max((p.period.filed for p in annual + quarterly), default=today)
+    if (today - latest_filing).days > 140:
+        flags.append(Flag(code="stale_filing", severity="warn", message=f"latest filing {latest_filing}"))
+    flags[:] = list({(f.code, f.period if f.code != 'q4_shares_approx' else None): f for f in flags}.values())  # one q4_shares_approx is enough
+    for p in annual + quarterly + ([ttm] if ttm else []):  # filers that report shares "in millions" (e.g. MCD)
+        v = p.income.diluted_shares
+        if v and (k := _share_unit(v, shares)) != 1:
+            p.income.diluted_shares = v * k
+            flags.append(Flag(code="shares_unit_rescaled", severity="warn", field="diluted_shares", period=p.period.end,
+                              message=f"diluted shares {v:g} look like units of {k:g}; rescaled using the cover-page count"))
+    fy_month = latest_fy.period.end.month if latest_fy else None
+    return Fundamentals(ticker=ticker.upper(), cik=cik, name=name, fiscal_year_end_month=fy_month, sic=sic, sector_model=sm,
+                        annual=annual, quarterly=quarterly, ttm=ttm, shares_outstanding=shares, shares_outstanding_date=shares_date,
+                        latest_filing=latest_filing, quality=Quality(flags=flags, tags_used=ctx.tags_used),
+                        as_of=datetime.now(timezone.utc))

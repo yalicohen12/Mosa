@@ -39,7 +39,7 @@ def company(growth, margin):
 def test_defaults_are_valid_and_scenarios_ordered(name, growth, margin):
     f = company(growth, margin)
     base = base_from_fundamentals(f, price=50.0)
-    a, prov, dq = derive_assumptions(f, MACRO, base)
+    a, prov, dq, _ = derive_assumptions(f, MACRO, base)
     assert prov["revenue_growth_y1"] and prov["tax_rate"]
     assert -0.10 <= a.revenue_growth_y1 <= 0.30
     s = scenarios(a)
@@ -52,6 +52,62 @@ def test_defaults_are_valid_and_scenarios_ordered(name, growth, margin):
 
 def test_loss_maker_flags_tax_default_and_lease_note():
     f = company(0.15, -0.08)
-    a, prov, dq = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
     assert a.tax_rate == 0.21 and any(d["field"] == "tax_rate" for d in dq)
     assert any(d["field"] == "ebit_margin" for d in dq)  # lease interest add-back noted
+
+
+def test_margin_clamp_is_reported_in_provenance():
+    f = company(0.10, 0.75)
+    a, prov, _, anchors = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.ebit_margin_target == 0.60 and "clamped" in prov["ebit_margin_target"]
+
+
+def test_cyclical_uses_through_cycle_margin_not_peak():
+    from app.engine.defaults import is_cyclical
+    assert is_cyclical(3674) and is_cyclical(3572) and is_cyclical(1311) and not is_cyclical(3571) and not is_cyclical(2834) and not is_cyclical(None)
+    f = company(0.10, 0.20)
+    for p in f.annual[-2:]:  # peak: last two fiscal years at 70%
+        p.income.ebit = p.income.revenue * 0.70
+    f.ttm.income.ebit = f.ttm.income.revenue * 0.70
+    f.sic = 3674
+    a, prov, _, anchors = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    bear, bull = scenarios(a, anchors).bear, scenarios(a, anchors).bull
+    assert anchors and bear.ebit_margin_target < a.ebit_margin_target < bull.ebit_margin_target  # three views of the cycle
+    assert 0.20 <= bear.ebit_margin_target < 0.30 and "MIDPOINT" in prov["ebit_margin_target"]
+    f.sic = 7372  # non-cyclical keeps the old rule: within 5pt of today's margin
+    b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert b.ebit_margin_target >= 0.60
+
+
+def test_cyclical_growth_capped_and_peak_margin_converges_faster():
+    from app.engine.defaults import CYCLICAL_GROWTH_CAP, CYCLICAL_PEAK_CONVERGE
+    f = company(0.40, 0.20)
+    for p in f.annual[-2:] + [f.ttm]:
+        p.income.ebit = p.income.revenue * 0.70
+    f.sic = 3674
+    a, prov, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.revenue_growth_y1 == CYCLICAL_GROWTH_CAP and "cyclical placeholder cap" in prov["revenue_growth_y1"]
+    assert a.margin_converge_years == CYCLICAL_PEAK_CONVERGE
+    f.sic = 7372
+    b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert b.revenue_growth_y1 > CYCLICAL_GROWTH_CAP and b.margin_converge_years == 5
+
+
+def test_split_after_latest_filing_scales_shares():
+    f = company(0.05, 0.2)
+    q = f.quarterly[-1].period
+    plain = base_from_fundamentals(f, 100.0).diluted_shares
+    split = base_from_fundamentals(f, 100.0, [(date(2030, 1, 1), 8.0)])
+    old = base_from_fundamentals(f, 100.0, [(date(2000, 1, 1), 8.0)])
+    assert split.diluted_shares == pytest.approx(plain * 8) and any("split" in w for w in split.warnings)
+    assert old.diluted_shares == pytest.approx(plain)  # a split before the filing is already in the reported count
+
+
+def test_low_margin_profitable_company_keeps_its_margin():
+    f = company(0.05, 0.045)  # WMT-like: steady 4.5%
+    a, prov, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.ebit_margin_target == pytest.approx(0.045, abs=0.01) and "PLACEHOLDER" not in prov["ebit_margin_target"]
+    g = company(0.05, -0.05)
+    b, prov, _, _ = derive_assumptions(g, MACRO, base_from_fundamentals(g, 100.0))
+    assert b.ebit_margin_target == 0.10 and "PLACEHOLDER" in prov["ebit_margin_target"]

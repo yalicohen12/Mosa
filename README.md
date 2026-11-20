@@ -16,6 +16,11 @@ npm --prefix web ci
 ```
 
 ## Run
+With [Tilt](https://tilt.dev) (recommended): copy `.env.example` to `.env`, set `SEC_USER_AGENT`, then
+```bash
+tilt up        # Tilt UI :10350, API :8000, Mosa UI :5173; `tilt down` to stop
+```
+The Tilt UI also has manual `tests-backend` and `tests-web` buttons. Without Tilt:
 ```bash
 SEC_USER_AGENT="your name you@example.com" ./dev.sh   # API :8000, UI :5173
 ```

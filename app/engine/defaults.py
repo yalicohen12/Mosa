@@ -19,7 +19,20 @@ class MacroInputs:
     industry_ev_ebitda: float | None = None
 
 
+BREAKEVEN = 0.02  # target margins below this count as loss-making; low but steady margins (WMT 4%, COST 4%) keep their own
 LOSS_MAKER_TARGET = 0.10  # placeholder target EBIT margin for companies with no profitable history
+
+
+# SIC ranges of strongly cyclical industries: oil/gas and mining, chemicals (ex pharma), refining, metals, semis and equipment, autos, shipping
+CYCLICAL_SIC = [(1000, 1499), (2800, 2829), (2860, 2899), (2900, 2999), (3300, 3399), (3550, 3559), (3572, 3572), (3670, 3679), (3710, 3719), (4400, 4499)]
+
+
+CYCLICAL_GROWTH_CAP = 0.15  # placeholders, not data: see docs/models/dcf-fcff.md
+CYCLICAL_PEAK_CONVERGE = 3  # years for a peak margin to fall to target (default 5)
+
+
+def is_cyclical(sic: int | None) -> bool:
+    return sic is not None and any(lo <= sic <= hi for lo, hi in CYCLICAL_SIC)
 
 
 def _clamp(x: float, lo: float, hi: float) -> float:
@@ -35,8 +48,8 @@ def _mean(xs):
     return sum(xs) / len(xs) if xs else None
 
 
-def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) -> tuple[Assumptions, dict[str, str], list[dict]]:
-    """-> (base Assumptions, provenance per field, data-quality notes [{field,severity,msg}])."""
+def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) -> tuple[Assumptions, dict[str, str], list[dict], tuple[float, float] | None]:
+    """-> (base Assumptions, provenance per field, data-quality notes [{field,severity,msg}], (bear, bull) target margins for cyclicals else None)."""
     prov: dict[str, str] = {}
     dq: list[dict] = []
     note = lambda field, msg, sev="warn": dq.append({"field": field, "severity": sev, "msg": msg})  # noqa: E731
@@ -70,7 +83,16 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         cagr, label = (fy[-1].income.revenue / fy[-4].income.revenue) ** (1 / 3) - 1, "3y CAGR"
     prev = build_ttm(f.quarterly[-8:-4]) if len(f.quarterly) >= 8 else None
     yoy = _ratio(ttm.income.revenue, prev.income.revenue) - 1 if ttm and prev and prev.income.revenue else None
-    if cagr is not None and yoy is not None:
+    cyc = is_cyclical(f.sic)
+    if cyc and cagr is not None:
+        g1 = cagr
+        prov["revenue_growth_y1"] = f"{label} {cagr:.1%} (cyclical industry: single-year growth ignored)"
+    elif cagr is not None and yoy is not None and yoy > 3 * max(cagr, 0.05):
+        # yoy far above trend = rebound from a trough, not a growth rate to compound
+        g1 = cagr
+        prov["revenue_growth_y1"] = f"{label} {cagr:.1%} (TTM yoy {yoy:.1%} ignored: >3x trend, likely a rebound)"
+        note("revenue_growth_y1", f"TTM growth {yoy:.0%} is >3x the {label}; default uses the {label} only")
+    elif cagr is not None and yoy is not None:
         g1, prov["revenue_growth_y1"] = 0.6 * cagr + 0.4 * yoy, f"0.6 x {label} {cagr:.1%} + 0.4 x TTM yoy {yoy:.1%}"
     elif yoy is not None or cagr is not None:
         g1 = yoy if yoy is not None else cagr
@@ -79,9 +101,10 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     else:
         g1, prov["revenue_growth_y1"] = 0.05, "no history: 5% placeholder"
         note("revenue_growth_y1", "no usable revenue history; growth is a placeholder", "critical")
-    g1c = _clamp(g1, -0.10, 0.30)
+    ghi = CYCLICAL_GROWTH_CAP if cyc else 0.30  # PLACEHOLDER cap for cyclicals: trailing revenue is usually near a peak
+    g1c = _clamp(g1, -0.10, ghi)
     if g1c != g1:
-        prov["revenue_growth_y1"] += " (clamped to [-10%, 30%])"
+        prov["revenue_growth_y1"] += f" (clamped to [-10%, {ghi:.0%}]" + ("; cyclical placeholder cap)" if cyc else ")")
     g1 = g1c
 
     # --- margins (lease-adjusted)
@@ -94,12 +117,37 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     if start is None:
         start = statistics.median(hist) if hist else 0.10
         note("ebit_margin_start", "no TTM EBIT; using historical median or 10%")
-    target = _clamp(statistics.median(hist) if hist else start, start - 0.05, start + 0.05)
-    target = _clamp(target, -0.10, 0.60)
+    through = [m for m in (margin(p) for p in fy) if m is not None]
+    if cyc and len(through) >= 4:  # through-cycle: median of all fiscal years, NOT tied to today's (peak or trough) margin
+        target = statistics.median(through)
+    else:
+        target = _clamp(statistics.median(hist) if hist else start, start - 0.05, start + 0.05)
+    raw_target, target = target, _clamp(target, -0.10, 0.60)
     prov["ebit_margin_start"] = f"TTM EBIT margin {start:.1%}" + (" (+ lease interest add-back)" if base.leases else "")
-    prov["ebit_margin_target"] = f"median of {len(hist)} margins, kept within +/-5 pt of start"
+    prov["ebit_margin_target"] = (f"through-cycle: median of {len(through)} fiscal-year margins (cyclical industry)" if cyc and len(through) >= 4
+                                  else f"median of {len(hist)} margins, kept within +/-5 pt of start")
+    if cyc and len(through) >= 4 and abs(start - target) > 0.10:
+        note("ebit_margin_target", f"cyclical industry: current margin {start:.0%} is far from the through-cycle {target:.0%}; "
+                                   "the default assumes a return to the average (reached over 5 years)", "info")
+    if target != raw_target:
+        prov["ebit_margin_target"] += f" (clamped from {raw_target:.1%} to [-10%, 60%])"
     converge = 5
-    if target < LOSS_MAKER_TARGET:  # a history-based target can't make a loss-maker profitable: use a visible placeholder
+    anchors = None
+    if cyc and len(through) >= 4 and abs(start - target) > 0.10 and target >= LOSS_MAKER_TARGET:
+        # three views of a cyclical: full mean reversion (bear), halfway (base), current margins largely persist (bull)
+        thr = target
+        target = (thr + start) / 2
+        if start > thr:
+            converge = CYCLICAL_PEAK_CONVERGE
+        anchors = (min(start, thr), max(start, thr) - (0.05 if start > thr else 0.0))
+        prov["ebit_margin_target"] = (f"MIDPOINT (assumption) of through-cycle median {thr:.1%} and current margin {start:.1%}; "
+                                      f"bear = {anchors[0]:.0%}, bull = {anchors[1]:.0%}")
+    if cyc and target < LOSS_MAKER_TARGET <= start:  # profitable now but a loss-heavy history (e.g. spin-off years): floor, don't call it a loss-maker
+        note("ebit_margin_target", f"through-cycle median {target:.0%} is distorted by loss years; floored at {LOSS_MAKER_TARGET:.0%}. Set your own", "warn")
+        prov["ebit_margin_target"] += f" (floored at {LOSS_MAKER_TARGET:.0%}: history contains loss years)"
+        target = LOSS_MAKER_TARGET
+        converge = CYCLICAL_PEAK_CONVERGE if start > target else converge
+    if target < BREAKEVEN:  # a history-based target can't make a loss-maker profitable: use a visible placeholder
         prov["ebit_margin_target"] = (f"PLACEHOLDER {LOSS_MAKER_TARGET:.0%}: company is loss-making, so history gives no path to profit. "
                                       "This is your assumption, not data; set your own")
         note("ebit_margin_target", f"loss-making: target margin is a placeholder {LOSS_MAKER_TARGET:.0%} reached over 10 years; set your own", "warn")
@@ -185,12 +233,12 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         note("terminal_growth", "terminal growth lowered to stay 0.5 pt below WACC")
     if a.wacc < 0.06:
         note("wacc", f"computed WACC {a.wacc:.1%} is low; consider a higher discount rate", "warn")
-    return Assumptions.model_validate(a.model_dump()), prov, dq
+    return Assumptions.model_validate(a.model_dump()), prov, dq, anchors
 
 
-def scenarios(base: Assumptions) -> ScenarioSet:
+def scenarios(base: Assumptions, margins: tuple[float, float] | None = None) -> ScenarioSet:
     """Bear/bull as deltas on base (spec 1.2), re-clamped so every preset is valid."""
-    def make(dg, dm, dw, dtg, mult) -> Assumptions:
+    def make(dg, dm, dw, dtg, mult, m=None) -> Assumptions:
         lo, hi = LIMITS["revenue_growth_y1"]
         wacc = _clamp(base.wacc + dw, *LIMITS["wacc_override"])
         tg = _clamp(base.terminal_growth + dtg, LIMITS["terminal_growth"][0], base.risk_free)
@@ -198,10 +246,11 @@ def scenarios(base: Assumptions) -> ScenarioSet:
             tg = min(tg, wacc - MIN_SPREAD)
         return base.model_copy(update={
             "revenue_growth_y1": _clamp(base.revenue_growth_y1 + dg, lo, hi),
-            "ebit_margin_target": _clamp(base.ebit_margin_target + dm, *LIMITS["ebit_margin_target"]),
+            "ebit_margin_target": _clamp(base.ebit_margin_target + dm if m is None else m, *LIMITS["ebit_margin_target"]),
             "wacc_override": wacc, "terminal_growth": tg,
             "exit_ebitda_multiple": _clamp(base.exit_ebitda_multiple * mult, *LIMITS["exit_ebitda_multiple"])})
 
-    bear, bull = make(-0.03, -0.02, +0.010, -0.005, 0.8), make(+0.03, +0.02, -0.005, +0.0025, 1.2)
+    bear = make(-0.03, -0.02, +0.010, -0.005, 0.8, margins[0] if margins else None)
+    bull = make(+0.03, +0.02, -0.005, +0.0025, 1.2, margins[1] if margins else None)  # margins: absolute cyclical anchors override the +/-2pt delta
     # revalidate (model_copy skips validators)
     return ScenarioSet(bear=Assumptions.model_validate(bear.model_dump()), base=base, bull=Assumptions.model_validate(bull.model_dump()))

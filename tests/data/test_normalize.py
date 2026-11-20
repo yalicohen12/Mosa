@@ -1,0 +1,121 @@
+"""Offline tests on synthetic companyfacts."""
+from datetime import date
+
+from app.data.normalize import normalize, sector_model
+
+
+def fact(tag, rows, unit="USD", ns="us-gaap"):
+    return ns, tag, unit, rows
+
+
+def build(items):
+    facts = {"us-gaap": {}, "dei": {}}
+    for ns, tag, unit, rows in items:
+        facts[ns][tag] = {"units": {unit: rows}}
+    return {"facts": facts}
+
+
+def r(start, end, val, filed, form="10-K"):
+    d = {"end": end, "val": val, "filed": filed, "form": form, "accn": f"a-{filed}"}
+    if start:
+        d["start"] = start
+    return d
+
+
+# FY2024 calendar: Q1 100, Q2 110, Q3 120, FY 460 (=> Q4 130). 2025: Q1 140 only (open year).
+REV = [r("2024-01-01", "2024-03-31", 100, "2024-05-01", "10-Q"), r("2024-04-01", "2024-06-30", 110, "2024-08-01", "10-Q"),
+       r("2024-01-01", "2024-06-30", 210, "2024-08-01", "10-Q"), r("2024-07-01", "2024-09-30", 120, "2024-11-01", "10-Q"),
+       r("2024-01-01", "2024-09-30", 330, "2024-11-01", "10-Q"), r("2024-01-01", "2024-12-31", 460, "2025-02-01"),
+       r("2025-01-01", "2025-03-31", 140, "2025-05-01", "10-Q"),
+       r("2025-01-01", "2025-03-31", 999, "2025-05-02", "8-K")]  # wrong form: ignored
+# Cash flow is YTD only
+CFO = [r("2024-01-01", "2024-03-31", 10, "2024-05-01", "10-Q"), r("2024-01-01", "2024-06-30", 25, "2024-08-01", "10-Q"),
+       r("2024-01-01", "2024-09-30", 45, "2024-11-01", "10-Q"), r("2024-01-01", "2024-12-31", 70, "2025-02-01"),
+       r("2025-01-01", "2025-03-31", 12, "2025-05-01", "10-Q")]
+INST = lambda tag, vals: fact(tag, [r(None, e, v, "2025-02-01") for e, v in vals])  # noqa: E731
+
+
+def mk(extra=()):
+    return build([fact("Revenues", REV), fact("NetCashProvidedByUsedInOperatingActivities", CFO),
+                  fact("NetIncomeLoss", [r("2024-01-01", "2024-12-31", 50, "2025-02-01")]), *extra])
+
+
+def test_q4_ytd_diffs_and_form_filter():
+    f = normalize(mk(), ticker="T", cik=1, today=date(2025, 6, 1))
+    q = {(p.period.fiscal_year, p.period.fiscal_quarter): p for p in f.quarterly}
+    assert [q[(2024, k)].income.revenue for k in (1, 2, 3, 4)] == [100, 110, 120, 130]
+    assert [q[(2024, k)].cashflow.cfo for k in (1, 2, 3, 4)] == [10, 15, 20, 25]  # from YTD diffs
+    assert q[(2024, 4)].period.derived and not q[(2024, 1)].period.derived
+    assert f.annual[-1].income.revenue == 460 and q[(2025, 1)].income.revenue == 140  # 8-K 999 ignored
+
+
+def test_ttm_and_gap():
+    f = normalize(mk(), ticker="T", cik=1, today=date(2025, 6, 1))
+    assert f.ttm.income.revenue == 110 + 120 + 130 + 140 and f.ttm.cashflow.cfo == 15 + 20 + 25 + 12
+    assert f.ttm.period.end == date(2025, 3, 31)
+    g = normalize(build([fact("Revenues", REV[:3])]), ticker="T", cik=1, today=date(2025, 6, 1))
+    assert g.ttm is None
+
+
+def test_latest_filed_wins_and_tag_stitching():
+    old = fact("SalesRevenueNet", [r("2023-01-01", "2023-12-31", 400, "2024-02-01")])
+    restated = [r("2024-01-01", "2024-12-31", 460, "2025-02-01"), r("2024-01-01", "2024-12-31", 470, "2025-06-01", "10-K/A")]
+    f = normalize(build([old, fact("Revenues", restated)]), ticker="T", cik=1, today=date(2025, 7, 1))
+    assert [a.income.revenue for a in f.annual] == [400, 470]  # stitched across tags; restatement wins
+    assert f.quality.tags_used["revenue"] == "Revenues" and any(x.code == "tag_fallback" for x in f.quality.flags)  # 2nd-choice tag
+
+
+def test_debt_composites_no_double_count():
+    fy = [r("2024-01-01", "2024-12-31", 1, "2025-02-01")]
+    items = [fact("NetIncomeLoss", fy), INST("DebtCurrent", [("2024-12-31", 30)]), INST("CommercialPaper", [("2024-12-31", 20)]),
+             INST("LongTermDebtNoncurrent", [("2024-12-31", 100)])]
+    b = normalize(build(items), ticker="T", cik=1, today=date(2025, 3, 1)).annual[-1].balance
+    assert b.debt_current == 30 and b.total_debt == 130  # DebtCurrent used alone
+    items2 = [fact("NetIncomeLoss", fy), INST("LongTermDebt", [("2024-12-31", 150)]), INST("LongTermDebtCurrent", [("2024-12-31", 10)]),
+              INST("CommercialPaper", [("2024-12-31", 5)])]
+    b2 = normalize(build(items2), ticker="T", cik=1, today=date(2025, 3, 1)).annual[-1].balance
+    assert b2.debt_current == 15 and b2.debt_noncurrent == 140  # total LTD minus current portion
+
+
+def test_missing_is_none_and_ebit_derived():
+    fy = [r("2024-01-01", "2024-12-31", 1, "2025-02-01")]
+    items = [fact("NetIncomeLoss", fy), fact("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+                                            [r("2024-01-01", "2024-12-31", 90, "2025-02-01")]),
+             fact("InterestExpense", [r("2024-01-01", "2024-12-31", 10, "2025-02-01")])]
+    f = normalize(build(items), ticker="T", cik=1, today=date(2025, 3, 1))
+    a = f.annual[-1]
+    assert a.income.ebit == 100 and a.income.sbc is None and a.balance.cash is None
+    codes = {x.code for x in f.quality.flags}
+    assert {"ebit_derived", "sbc_missing"} <= codes
+
+
+def test_52_53_week_year_and_label():
+    # Retail year ending 2026-01-31 is labelled FY2025
+    fy = [r("2025-02-01", "2026-01-31", 5, "2026-03-20")]
+    f = normalize(build([fact("NetIncomeLoss", fy)]), ticker="T", cik=1, today=date(2026, 4, 1))
+    assert f.annual[-1].period.fiscal_year == 2025 and f.fiscal_year_end_month == 1
+
+
+def test_sector_routing_and_dei_shares():
+    assert sector_model(6021) == "residual_income" and sector_model(6798) == "unsupported" and sector_model(3571) == "fcff"
+    facts = mk()
+    facts["facts"]["dei"]["EntityCommonStockSharesOutstanding"] = {"units": {"shares": [
+        {"end": "2025-04-20", "val": 600, "accn": "x", "filed": "2025-05-01", "form": "10-Q"},
+        {"end": "2025-04-20", "val": 400, "accn": "x", "filed": "2025-05-01", "form": "10-Q"}]}}
+    f = normalize(facts, ticker="T", cik=1, today=date(2025, 6, 1))
+    assert f.shares_outstanding == 1000 and any(x.code == "multi_class_shares" for x in f.quality.flags)
+
+
+def test_ttm_falls_back_to_fy_for_annual_only_fields():
+    da = fact("DepreciationDepletionAndAmortization", [r("2024-01-01", "2024-12-31", 40, "2025-02-01")])  # 10-K only, no 10-Q rows
+    f = normalize(mk([da]), ticker="T", cik=1, today=date(2025, 6, 1))
+    assert f.ttm.income.da == 40 and any(x.code == "ttm_da_from_fy" for x in f.quality.flags)
+
+
+def test_share_unit_rescale():
+    from app.data.normalize import _share_unit
+    assert _share_unit(716.4, 705_784_744) == 1e6      # reported in millions
+    assert _share_unit(715_000, 705_784_744) == 1e3    # reported in thousands
+    assert _share_unit(7.0e8, 7.05e8) == 1.0           # already right
+    assert _share_unit(5e8, 1.2e9) == 1.0              # within 3x: a real buyback/split difference, not a unit error
+    assert _share_unit(716.4, None) == 1.0

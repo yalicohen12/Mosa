@@ -19,7 +19,8 @@ class BaseInputs:  # $M / M shares
     warnings: tuple[str, ...] = ()
 
 
-def base_from_fundamentals(f: Fundamentals, price: float | None) -> BaseInputs:
+def base_from_fundamentals(f: Fundamentals, price: float | None, splits=()) -> BaseInputs:
+    """`splits`: [(date, ratio)] from prices. Yahoo prices are split-adjusted, so shares reported before a split must be scaled to match."""
     ttm = f.ttm or (f.annual[-1] if f.annual else None)
     if ttm is None or ttm.income.revenue is None:
         raise ValueError(f"{f.ticker}: no TTM/annual revenue")
@@ -29,12 +30,20 @@ def base_from_fundamentals(f: Fundamentals, price: float | None) -> BaseInputs:
     if b.finance_leases and not any(x.code == "finance_leases_in_debt" for x in f.quality.flags):
         leases += b.finance_leases
     # ADR 007: latest weighted-average diluted shares; cover-page count only as a fallback
-    sh = next((q.income.diluted_shares for q in reversed(f.quarterly) if q.income.diluted_shares), None)
+    q = next((q for q in reversed(f.quarterly) if q.income.diluted_shares), None)
+    sh, basis = (q.income.diluted_shares, q.period.shares_filed or q.period.filed) if q else (None, None)
     if sh is None:
-        sh = f.shares_outstanding
+        sh, basis = f.shares_outstanding, f.latest_filing
         warn.append("diluted share count unavailable; using cover-page shares outstanding")
     if not sh:
         raise ValueError(f"{f.ticker}: no share count")
+    ratio = 1.0
+    for sd, r in splits:
+        if basis and sd > basis:
+            ratio *= r
+    if ratio != 1.0:
+        sh *= ratio
+        warn.append(f"share count scaled x{ratio:g} for a stock split after the latest filing")
     for field, v in (("debt", b.total_debt), ("cash", b.cash_and_investments)):
         if v is None:
             warn.append(f"{field} missing; treated as 0")

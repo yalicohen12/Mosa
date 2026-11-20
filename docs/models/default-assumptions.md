@@ -1,0 +1,95 @@
+# Default assumptions: the rulebook
+
+What Mosa pre-fills for **revenue growth** and **EBIT margin**, per type of company, and which numbers are judgement. Source of truth is `app/engine/defaults.py`; this page is for review and argument. Nothing here is calibrated against outcomes (see backtest idea in [ideas](../roadmap/ideas.md)).
+
+Defaults are a starting point: every number is editable in the UI, and each shows its provenance on hover.
+
+## 1. How a forecast is built from the two inputs
+- **Revenue growth:** year-1 growth `g1`, then a straight-line fade to the terminal growth rate (2.5% default) by year 10. A custom per-year path can replace it.
+- **EBIT margin:** starts at today's (TTM) margin and moves in a straight line to the **target margin** over `converge` years (5 normally).
+- So the rules below only choose `g1`, the target margin, and `converge`.
+
+## 2. Revenue growth `g1`
+
+| Company type | Rule | Bounds |
+|---|---|---|
+| **Normal** (≥6 fiscal years of history) | 60% × 5-year revenue CAGR + 40% × latest year-on-year growth | clamp to **-10% … +30%** |
+| **Normal, rebound** | if latest yoy is more than **3×** the CAGR (and 5%), ignore yoy, use CAGR only (a trough rebound, not a trend) | same |
+| **Shorter history** (3-5 years) | same, using a 3-year CAGR | same |
+| **Very short history** | the single available measure (TTM yoy or CAGR), flagged | same |
+| **No history** | 5% placeholder, flagged critical | same |
+| **Cyclical** (see §5) | multi-year CAGR only, single-year growth ignored | clamp to **-10% … +15%** (placeholder) |
+
+## 3. Target EBIT margin
+
+| Company type | Rule | Bounds |
+|---|---|---|
+| **Normal** | median of the last ~5 fiscal-year margins and TTM, kept within **±5 points** of today's margin | clamp to **-10% … +60%** |
+| **Cyclical, today's margin within 10 pts of its all-years median** | median of all fiscal years (up to 6) | same |
+| **Cyclical, today's margin >10 pts from the median** | base = **midpoint** of the median and today's margin; margin falls to it in **3 years** if today's is the peak | |
+| **Cyclical, profitable now, median below 10%** (loss-heavy history) | floored at 10%, flagged | |
+| **Loss-making** (target below **2%**) | **10% placeholder**, reached over **10 years**, flagged PLACEHOLDER | |
+
+Margins are lease-adjusted (lease interest added back to EBIT).
+
+## 4. Bear / Base / Bull
+
+| | Growth `g1` | Margin | Also |
+|---|---|---|---|
+| Bear | base - 3 pts | base - 2 pts | WACC +1.0, terminal growth -0.5, exit multiple ×0.8 |
+| Base | default | default | |
+| Bull | base + 3 pts | base + 2 pts | WACC -0.5, terminal growth +0.25, exit multiple ×1.2 |
+
+For a cyclical with today's margin >10 pts from its median, margins are not ±2: **bear = the through-cycle median, bull = today's margin minus 5 pts** (peak case; in a trough case bull = the median).
+Blended value = 25% bear + 50% base + 25% bull.
+
+## 5. Which companies count as cyclical
+By SIC code (`CYCLICAL_SIC`): oil/gas and mining (10xx-14xx), chemicals ex pharma (28xx), petroleum refining (29xx), primary metals (33xx), semiconductor equipment (355x), computer storage (3572), semiconductors (367x), autos (371x), water transport (44xx). Everything else uses the normal rules.
+Known side effects: NVDA and AVGO are semiconductors, so they get the cyclical cap and margins; energy producers (XOM, CVX, COP) are flagged but their margins are not yet mean-reverted well.
+
+## 6. What the rules produce (growth `g1` / target margin, base case)
+
+| Type | Ticker | g1 | Margin | Comment |
+|---|---|---|---|---|
+| Steady | KO | 7% | 26% | rules work well |
+| Steady | PG | 3% | 22% | |
+| Steady | JNJ | 5% | 22% | |
+| Mega-cap tech | AAPL | 9% | 32% | low vs what the market prices |
+| Mega-cap tech | MSFT | 16% | 47% | |
+| Mega-cap tech | META | 22% | 38% | |
+| High growth | PLTR | 30% | 41% | at the growth cap |
+| High growth | SNOW | 30% | 10% | growth cap; margin from loss placeholder |
+| Low margin, steady | WMT | 5% | 4.5% | keeps own margin |
+| Low margin, steady | COST | 9% | 3.8% | |
+| Cyclical | MU | 15% | 49% (bear 24 / bull 70) | cyclical cap and midpoint |
+| Cyclical | NVDA | 15% | 56% | probably too harsh on growth |
+| Energy | XOM | 13% | 13% | CAGR on commodity swings |
+| Loss-maker | RIVN | 15% | 10% | placeholder |
+
+## 7. Every judgement number in one place (change these if you disagree)
+
+| Number | Where | Meaning |
+|---|---|---|
+| 60% / 40% | growth blend | weight on 5-year CAGR vs latest year |
+| -10% / +30% | growth clamp | normal companies |
+| 3× | rebound guard | latest yoy vs CAGR |
+| 15% | `CYCLICAL_GROWTH_CAP` | placeholder |
+| ±5 pts | margin window | around today's margin |
+| -10% / +60% | margin clamp | |
+| 10 pts | cyclical trigger | today's vs through-cycle |
+| midpoint (50/50) | cyclical base margin | assumption |
+| 3 years | `CYCLICAL_PEAK_CONVERGE` | placeholder; 5 otherwise |
+| 2% | `BREAKEVEN` | below this = loss-maker |
+| 10% over 10 yrs | `LOSS_MAKER_TARGET` | placeholder |
+| ±3 pts growth, ±2 pts margin | scenarios | |
+| 25/50/25 | blend weights | |
+| 5 years, 6 FY | history windows | shorter than a full memory cycle |
+
+## 8. Questions for review
+1. Should growth caps differ by company size or by industry growth rate instead of one 30%?
+2. Is the 60/40 blend of long and short growth right? Should high-growth companies fade from a higher start?
+3. Should cyclical growth really be capped at 15% (hurts NVDA)? Exempt high-growth semis?
+4. Should the cyclical base margin be the midpoint, or weighted toward the through-cycle (about 1/3 current, 2/3 median)?
+5. Energy: apply the same through-cycle treatment?
+6. Is a 10% loss-maker placeholder reasonable? Per-industry targets (e.g. software 20%, autos 6%)?
+7. Replace all of this with analyst-style per-company overrides, or a backtested rule?

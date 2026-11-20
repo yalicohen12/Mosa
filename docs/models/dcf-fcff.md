@@ -23,3 +23,11 @@ Solve (root-find) the single assumption (e.g. growth, margin or WACC) that makes
 
 ## Scenarios
 Bear/base/bull = named assumption sets; blended value = weighted by user probabilities.
+
+## Defaults for cyclical industries (placeholders)
+Flagged by SIC (`defaults.CYCLICAL_SIC`: oil/mining, chemicals, refining, metals, semis and equipment, storage, autos, shipping).
+- Growth: multi-year CAGR only, single-year growth ignored, capped at **15%** (`CYCLICAL_GROWTH_CAP`, placeholder).
+- Target margin: median of all fiscal-year margins (through-cycle). When today's margin is >10 pt away, base = midpoint (assumption), bear = through-cycle, bull = current minus 5 pt (peak) or the through-cycle level (trough).
+- A peak margin falls to target over **3 years** (`CYCLICAL_PEAK_CONVERGE`, placeholder) instead of 5.
+- Profitable cyclical with loss years in history: target floored at the loss-maker placeholder (10%).
+All numbers above are judgement, labelled as such in the UI provenance; none is calibrated against outcomes (backtest idea: roadmap/ideas.md).

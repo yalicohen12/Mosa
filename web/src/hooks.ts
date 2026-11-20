@@ -24,6 +24,19 @@ export function useTickerSearch(q: string) {
   return { ...r, settled: d === q.trim() && !r.isPlaceholderData && !r.isFetching }
 }
 
+/** Live `matchMedia` match (false where unsupported, e.g. jsdom). */
+export function useMediaQuery(query: string): boolean {
+  const get = () => typeof window.matchMedia === 'function' && window.matchMedia(query).matches
+  const [m, setM] = useState(get)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia(query), on = () => setM(mq.matches)
+    on(); mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [query])
+  return m
+}
+
 export function useDocTitle(title: string) {
   useEffect(() => { document.title = title }, [title])
 }

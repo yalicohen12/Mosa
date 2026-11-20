@@ -28,8 +28,10 @@ const Stat = ({ label, children }: { label: string; children: ReactNode }) => <d
 /** Company header shared by both valuation models: identity, price, scenario switch, headline numbers. */
 export function CompanyHeaderView({ company, notes, valueLabel, value, upside, mos, tvBadge, store }: Props) {
   const sv = company.scenario_values
+  const nm = company.reliability?.level === 'unusable' // no colour that reads as a verdict
+  const tone = (n: number | null | undefined) => (nm ? '' : upsideClass(n))
   return (
-    <header className="grid grid-cols-[1fr_auto_auto] items-center gap-x-7 gap-y-3 rounded-[10px] border border-border bg-card px-[18px] py-3.5 max-[1099px]:grid-cols-1">
+    <header id="verdict-anchor" className="grid grid-cols-[1fr_auto_auto] items-center gap-x-7 gap-y-3 rounded-[10px] border border-border bg-card px-[18px] py-3.5 max-[1099px]:grid-cols-1">
       <div>
         <h1 className="text-2xl font-semibold">{company.ticker} <span className="text-base font-normal text-muted-foreground">{company.name}</span></h1>
         <div className="mt-0.5 text-[.85rem] text-muted-foreground">{company.sector} · {company.industry} · as of {company.as_of} <DataQualityBadge notes={notes} reliability={company.reliability} /></div>
@@ -45,8 +47,8 @@ export function CompanyHeaderView({ company, notes, valueLabel, value, upside, m
       <ScenarioStatus scenario={store.scenario} origin={store.origin} canUndo={!!store.prev} onUndo={store.undo} onResetScenario={store.reset} />
       <div className="col-span-full flex flex-wrap items-center gap-x-[22px] gap-y-2 border-t border-border pt-2.5" aria-live="polite">
         <Stat label={valueLabel}><strong className="text-[1.7rem] tabular-nums">{fmtUsd(value)}</strong></Stat>
-        <Stat label="Upside"><strong className={cn('text-[1.15rem] tabular-nums', upsideClass(upside))}>{fmtSignedPct(upside)}</strong></Stat>
-        <Stat label="Margin of safety"><strong className={cn('text-[1.15rem] tabular-nums', upsideClass(mos))}>{fmtSignedPct(mos)}</strong></Stat>
+        <Stat label="Upside"><strong className={cn('text-[1.15rem] tabular-nums', tone(upside))}>{fmtSignedPct(upside)}</strong></Stat>
+        <Stat label="Margin of safety"><strong className={cn('text-[1.15rem] tabular-nums', tone(mos))}>{fmtSignedPct(mos)}</strong></Stat>
         {tvBadge && <Badge variant="warn">{tvBadge}</Badge>}
       </div>
     </header>

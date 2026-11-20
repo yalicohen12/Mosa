@@ -9,7 +9,8 @@ export SEC_USER_AGENT
 HOST="${HOST:-127.0.0.1}"
 case "$HOST" in
   127.0.0.1|localhost|::1) ;;
-  *) echo "WARNING: binding to $HOST: Mosa has no authentication, so anyone on your network can use it (including data fetches and Monte Carlo)." >&2 ;;
+  *) echo "WARNING: binding to $HOST: Mosa has no authentication, so anyone on your network can use it (including data fetches and Monte Carlo)." >&2
+     export MOSA_ALLOWED_HOSTS="${MOSA_ALLOWED_HOSTS:-*}" ;;  # LAN clients use the machine's IP or name as Host
 esac
 .venv/bin/uvicorn app.main:app --reload --host "$HOST" &
 trap 'kill %1' EXIT

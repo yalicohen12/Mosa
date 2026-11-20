@@ -2,7 +2,7 @@
 import time
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.api import routes
 from app.data import multiples, peers, prices, service
@@ -17,7 +17,7 @@ _cache: dict[str, tuple[float, dict]] = {}  # per-ticker everything except the d
 
 
 class PeersBody(BaseModel):
-    tickers: list[str] | None = None  # None/[] -> reset to default
+    tickers: list[str] | None = Field(default=None, max_length=50)  # None/[] -> reset to default; the store keeps at most 15
 
 
 def _hist_key(k: str) -> str:
@@ -95,13 +95,18 @@ def relative_view(ticker: str, dcf_weight: float = Query(0.5, ge=0, le=1)):
 @router.get("/companies/{ticker}/peers")
 def get_peers(ticker: str):
     t = ticker.upper()
-    r = peers.resolve(t, "residual_income" if routes._get(t).payload.get("model") == "ri" else "fcff")
+    model = "residual_income" if routes._get(t).payload.get("model") == "ri" else "fcff"
+    try:
+        r = peers.resolve(t, model)
+    except DataError as e:
+        raise routes._http(e) from e
     return {"source": r["source"], "tickers": [x["ticker"] for x in r["rows"]], "skipped": r["skipped"], "override": peers.get_override(t)}
 
 
 @router.put("/companies/{ticker}/peers")
 def put_peers(ticker: str, body: PeersBody):
     t = ticker.upper()
+    routes._get(t)  # unknown ticker -> 404 before anything is written to peers.json
     try:
         saved = peers.set_override(t, body.tickers)
     except ValueError as e:

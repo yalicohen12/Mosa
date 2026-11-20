@@ -3,6 +3,8 @@ from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
 FRED_API_KEY = os.environ.get("FRED_API_KEY")  # optional; the CSV endpoint needs no key
+# Host header allowlist (blocks DNS-rebinding pages from driving the unauthenticated API). Comma-separated; "*" allows any.
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get("MOSA_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
 NORMALIZER_VERSION = 14  # 12 (reliability routing/10-K row preference) + 13 (derived EBIT) merged
 
 

@@ -16,14 +16,22 @@ const suffix: Record<Unit, string> = { pct: '%', num: '', int: '', x: 'x' }
 const show = (v: number, u: Unit) => `${toDisp(v, u)}${suffix[u]}`
 
 /** Percent cell that keeps what the user is typing ("-", "1.", "") instead of coercing it to 0 on every keystroke; commits only parseable values. */
-export function PctCell({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+/*  With `min`/`max` (the server's per-element limits, e.g. limits.growth_path) an out-of-range value is never sent, so it
+ *  can't cause a 422: the cell is marked invalid with the allowed range, and on blur it snaps to the nearest bound. */
+export function PctCell({ label, value, onChange, min = -Infinity, max = Infinity }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number }) {
   const [txt, setTxt] = useState<string | null>(null)
+  const n = txt == null ? value * 100 : parseFloat(txt)
+  const parsed = Number.isFinite(n)
+  const inRange = parsed && n / 100 >= min && n / 100 <= max
+  const range = Number.isFinite(min) && Number.isFinite(max) ? `${+(min * 100).toFixed(2)}% to ${+(max * 100).toFixed(2)}%` : null
   return (
     <label className="flex flex-col text-muted-foreground">{label}
       <Input type="text" inputMode="decimal" className="h-7 px-1.5 text-foreground" value={txt ?? String(+(value * 100).toFixed(2))}
-        aria-invalid={txt != null && !Number.isFinite(parseFloat(txt))}
-        onChange={(e) => { setTxt(e.target.value); const n = parseFloat(e.target.value); if (Number.isFinite(n)) onChange(n / 100) }}
-        onBlur={() => setTxt(null)} />
+        aria-invalid={txt != null && !inRange}
+        title={range ? `Allowed: ${range}` : undefined}
+        onChange={(e) => { setTxt(e.target.value); const v = parseFloat(e.target.value) / 100; if (Number.isFinite(v) && v >= min && v <= max) onChange(v) }}
+        onBlur={() => { if (parsed && !inRange) onChange(clamp(n / 100, [min, max])); setTxt(null) }} />
+      {txt != null && parsed && !inRange && range && <span role="status" className="text-[.72rem] text-warn">{range}</span>}
     </label>
   )
 }

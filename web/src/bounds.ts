@@ -35,3 +35,5 @@ export function riBounds(field: keyof RIAssumptions, a: RIAssumptions, minSpread
   if (field === 'cost_of_equity') lo = Math.max(lo, a.terminal_growth + minSpread)
   return [lo, Math.max(lo, hi)]
 }
+/** Per-year growth-path bounds when the API payload predates `limits.growth_path` (mirrors app/engine/schemas.py LIMITS). */
+export const GROWTH_PATH_LIMITS: [number, number] = [-0.5, 1.0]

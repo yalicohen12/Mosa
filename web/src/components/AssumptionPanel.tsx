@@ -1,5 +1,5 @@
 import type { Assumptions, CompanyReady, ValuationResult } from '../api/types'
-import { bounds, clamp } from '../bounds'
+import { bounds, clamp, GROWTH_PATH_LIMITS } from '../bounds'
 import { fmtPct } from '../format'
 import { useAssumptions } from '../store'
 import { PctCell, SliderField, type Unit } from './SliderField'
@@ -66,6 +66,7 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
   }
   const waccOn = a.wacc_override != null
   const [wlo, whi] = company.limits.wacc_override ?? [0.03, 0.25]
+  const gp = company.limits.growth_path ?? GROWTH_PATH_LIMITS // per-element bounds the server enforces (#96)
 
   return (
     <Card as="aside" aria-label="Assumptions" className="sticky top-[calc(var(--verdict-bar-h,0px)+8px)] max-h-[calc(100vh-16px-var(--verdict-bar-h,0px))] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
@@ -79,7 +80,7 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
         {a.growth_path && (
           <div className="grid grid-cols-5 gap-x-1.5 gap-y-1 text-[.8rem]" role="group" aria-label="Revenue growth by year (%)">
             {a.growth_path.map((g, i) => (
-              <PctCell key={i} label={`Y${i + 1}`} value={g} onChange={(v) => set('growth_path', a.growth_path!.map((x, j) => (j === i ? v : x)))} />
+              <PctCell key={i} label={`Y${i + 1}`} value={g} min={gp[0]} max={gp[1]} onChange={(v) => set('growth_path', a.growth_path!.map((x, j) => (j === i ? v : x)))} />
             ))}
           </div>
         )}

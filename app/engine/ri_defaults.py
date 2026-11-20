@@ -133,7 +133,8 @@ def derive_ri_assumptions(fin: Financials, macro: MacroInputs, price: float | No
 
     if ttm_roe is not None and not loss_maker and abs(ttm_roe - start) > 0.05:
         note("roe_start", f"TTM ROE {ttm_roe:.1%} differs from the 3-year median {start:.1%} by more than 5pt (one-offs or an acquisition?); check roe_start", "warn")
-    for prev, p in zip(fin.annual[-4:], fin.annual[-3:]):  # only transitions inside the 3-year ROE window
+    last4 = fin.annual[-4:]
+    for prev, p in zip(last4, last4[1:]):  # only transitions inside the 3-year ROE window
         for what, a_, b_ in (("equity", prev.equity_common, p.equity_common), ("share count", prev.diluted_shares, p.diluted_shares)):
             if a_ and b_ and a_ > 0 and abs(b_ / a_ - 1) > JUMP:
                 note("roe_start", f"{what} moved {b_ / a_ - 1:+.0%} in {p.label}: acquisition or restructuring suspected, so ROE history around it is unreliable", "warn")

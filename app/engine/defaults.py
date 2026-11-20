@@ -38,6 +38,10 @@ def is_cyclical(sic: int | None) -> bool:
     return sic is not None and any(lo <= sic <= hi for lo, hi in CYCLICAL_SIC)
 
 
+def is_utility(sic: int | None) -> bool:  # electric/gas/water utilities: rate-base growth keeps capex above D&A
+    return sic is not None and 4900 <= sic <= 4999
+
+
 def _clamp(x: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, x))
 
@@ -202,6 +206,14 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     prov["da_pct_rev_start"] = prov["da_pct_rev_end"] = f"3y mean D&A / revenue = {da:.1%}"
     prov["capex_pct_rev_start"] = prov["capex_pct_rev_end"] = f"3y mean capex / revenue = {cx:.1%}"
     prov["sbc_pct_rev"] = f"3y mean SBC / revenue = {sbc:.1%}"
+    cx_end = cx
+    if is_utility(f.sic):
+        # rate-base build-out: capex >> D&A today can't be perpetual (a perpetuity of it gives negative FCFF); fade to D&A x (1+g)
+        cx_end = da * (1 + _clamp(min(0.025, rf - 0.0025), *LIMITS["terminal_growth"]))
+        cx = max(cx, da)  # also floors tag-gap capex (AEP) at D&A
+        prov["capex_pct_rev_start"] = f"utility: max(3y mean capex, D&A) / revenue = {cx:.1%}"
+        prov["capex_pct_rev_end"] = f"utility: D&A x (1 + terminal growth) = {cx_end:.1%}"
+        note("capex", "regulated utility: capex fades from the current build-out to D&A x (1+g) over the horizon", "info")
 
     # --- NWC = (current assets ex cash - current liabilities ex current debt)
     nwcs = []
@@ -243,7 +255,7 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         horizon_years=10, revenue_growth_y1=lim("revenue_growth_y1", g1), revenue_growth_end=None,
         ebit_margin_start=lim("ebit_margin_start", start), ebit_margin_target=lim("ebit_margin_target", target), margin_converge_years=converge,
         tax_rate=tax, da_pct_rev_start=lim("da_pct_rev_start", da), da_pct_rev_end=lim("da_pct_rev_end", da),
-        capex_pct_rev_start=lim("capex_pct_rev_start", cx), capex_pct_rev_end=lim("capex_pct_rev_end", cx),
+        capex_pct_rev_start=lim("capex_pct_rev_start", cx), capex_pct_rev_end=lim("capex_pct_rev_end", cx_end),
         nwc_pct_delta_rev=nwc, sbc_pct_rev=lim("sbc_pct_rev", sbc), risk_free=lim("risk_free", rf), beta=beta,
         equity_risk_premium=lim("equity_risk_premium", macro.erp), cost_of_debt_pretax=lim("cost_of_debt_pretax", kd), debt_weight=dw,
         terminal_growth=tg, exit_ebitda_multiple=em)

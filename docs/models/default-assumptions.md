@@ -66,6 +66,9 @@ Known side effects: NVDA and AVGO are semiconductors, so they get the cyclical c
 | Energy | XOM | 13% | 13% | CAGR on commodity swings |
 | Loss-maker | RIVN | 15% | 10% | placeholder |
 
+## 6b. Regulated utilities (SIC 4900-4999): capex fades to D&A x (1+g)
+Utilities spend 1.5-2.5x D&A on rate-base build-out (DUK capex 44% of revenue vs D&A 24%), so FCFF is negative today. Holding that capex forever (the engine's terminal year only floors capex at D&A) gives a negative value (DUK -$32 vs $131). Rule: `capex_pct_rev_start = max(3y mean capex, D&A)` (also floors tag-gap capex, e.g. AEP), `capex_pct_rev_end = D&A x (1 + terminal growth)`; the engine interpolates linearly over the horizon. Other sectors are unchanged. Known limit: NEE stays near half of price because its working-capital default is clamped at +40% of revenue change, a separate issue.
+
 ## 7. Every judgement number in one place (change these if you disagree)
 
 | Number | Where | Meaning |
@@ -83,6 +86,7 @@ Known side effects: NVDA and AVGO are semiconductors, so they get the cyclical c
 | 10% over 10 yrs | `LOSS_MAKER_TARGET` | placeholder |
 | ±3 pts growth, ±2 pts margin | scenarios | |
 | 25/50/25 | blend weights | |
+| D&A x (1+g) | utility terminal capex (`is_utility`) | rate base grows with g |
 | 5 years, 6 FY | history windows | shorter than a full memory cycle |
 
 ## 8. Questions for review

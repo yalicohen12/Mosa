@@ -1,4 +1,4 @@
-import type { Assumptions, Company, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, SensitivityGrid, SensitivityRequest, TickerHit, ValuationResult } from './types'
+import type { Assumptions, Company, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult } from './types'
 
 const FIX = import.meta.env.VITE_USE_FIXTURES === '1'
 
@@ -116,4 +116,23 @@ export async function putPeers(ticker: string, tickers: string[] | null): Promis
   return req(`/api/companies/${encodeURIComponent(ticker)}/peers`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tickers }),
   })
+}
+
+const fixtureSnapshots: Snapshot[] = []
+
+export async function listSnapshots(ticker: string, signal?: AbortSignal): Promise<Snapshot[]> {
+  if (FIX) { await sleep(150); return fixtureSnapshots.filter((s) => s.ticker === ticker) }
+  return req(`/api/companies/${encodeURIComponent(ticker)}/snapshots?limit=20`, { signal })
+}
+
+/** The server recomputes the value from the assumptions; the client never sends a value. */
+export async function createSnapshot(ticker: string, assumptions: Assumptions | RIAssumptions, label?: string): Promise<Snapshot> {
+  if (FIX) {
+    await sleep(300)
+    const s: Snapshot = { id: String(fixtureSnapshots.length + 1), ticker, kind: 'manual', label: label || null, note: null, assumptions,
+      data_version: 'fixture', engine_version: 'dev', price: 180, price_as_of: '2026-11-20', value_per_share: 200, created_at: new Date().toISOString() }
+    fixtureSnapshots.unshift(s)
+    return s
+  }
+  return req(`/api/companies/${encodeURIComponent(ticker)}/snapshots`, post({ assumptions, ...(label && { label }) }))
 }

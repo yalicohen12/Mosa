@@ -158,8 +158,8 @@ def value(base: BaseInputs, a: Assumptions, *, reverse: bool = True, as_of: date
         capex=(max(a.capex_pct_rev_end, a.da_pct_rev_end) * revT if a.terminal_roic is None or ebitT <= 0
                else g("da_terminal") + ebitT * (1 - a.tax_rate) * a.terminal_growth / a.terminal_roic),  # net capex = reinvestment (NWC folded in)
         delta_nwc=a.nwc_pct_delta_rev * (revT - float(r["rev"][0, -1])) if a.terminal_roic is None or ebitT <= 0 else 0.0,
-        sbc_addback=a.sbc_pct_rev * revT if a.sbc_treatment == "addback" else 0.0, fcff=g("fcff_terminal"), discount_period=float(N),
-        discount_factor=float((1 + a.wacc) ** -N), pv_fcff=0.0)
+        sbc_addback=a.sbc_pct_rev * revT if a.sbc_treatment == "addback" else 0.0, fcff=g("fcff_terminal"),
+        discount_period=None, discount_factor=None, pv_fcff=None)  # the terminal PV is terminal.pv_tv
     vps, eq, ev = g("value_per_share"), g("equity"), g("ev")
     tvg = g("tv_gordon")
     warnings = list(base.warnings)

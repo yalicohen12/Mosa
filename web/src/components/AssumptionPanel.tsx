@@ -66,7 +66,7 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
   const [wlo, whi] = company.limits.wacc_override ?? [0.03, 0.25]
 
   return (
-    <Card as="aside" aria-label="Assumptions" className="sticky top-2 max-h-[calc(100vh-16px)] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
+    <Card as="aside" aria-label="Assumptions" className="sticky top-[calc(var(--verdict-bar-h,0px)+8px)] max-h-[calc(100vh-16px-var(--verdict-bar-h,0px))] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
       <PanelTitle>Assumptions</PanelTitle>
       <ScenarioPicker scenario={scenario} onPick={applyScenario} onReset={reset} />
       {errors._ && <div className="text-[.8rem] text-destructive" role="alert">{errors._}</div>}

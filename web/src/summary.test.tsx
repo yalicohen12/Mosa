@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { CompanyReady } from './api/types'
 import { AssumptionsLayout } from './components/AssumptionsLayout'
-import { SummaryTab, VerdictHero } from './components/Summary'
+import { ANCHOR, BAR_VAR, StickyVerdictBar, SummaryTab, VerdictHero } from './components/Summary'
 import fixture from './fixtures/company.json'
 import { buildVM, DEFAULT_TAB, fcffDrivers, resolveTab } from './summary'
 
@@ -77,5 +77,38 @@ describe('mobile assumptions sheet', () => {
     expect(dlg.textContent).toContain('$147.21') // live value visible while editing
     fireEvent.click(screen.getByRole('button', { name: 'Close assumptions' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('sticky verdict bar offset', () => {
+  it('publishes its height while shown so sticky panels sit below it, and clears it on unmount', () => {
+    let fire: (top: number) => void = () => {}
+    const prevIO = globalThis.IntersectionObserver
+    globalThis.IntersectionObserver = class {
+      constructor(cb: (e: { isIntersecting: boolean; boundingClientRect: { top: number } }[]) => void) {
+        fire = (top) => cb([{ isIntersecting: false, boundingClientRect: { top } }])
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof IntersectionObserver
+    const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 44 })
+    const anchor = document.createElement('div')
+    anchor.id = ANCHOR
+    document.body.appendChild(anchor)
+    try {
+      const r = wrap(<StickyVerdictBar vm={mk()} />)
+      const v = () => document.documentElement.style.getPropertyValue(BAR_VAR)
+      expect(v()).toBe('0px')
+      act(() => fire(-100))
+      expect(v()).toBe('44px')
+      r.unmount()
+      expect(v()).toBe('')
+    } finally {
+      anchor.remove()
+      if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h)
+      globalThis.IntersectionObserver = prevIO
+    }
   })
 })

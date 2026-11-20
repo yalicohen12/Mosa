@@ -9,6 +9,7 @@ Personal stock valuation tool (Alpha Spread-style) for US large/mid caps, with u
 | [models/](models/) | Valuation methodology: [FCFF DCF](models/dcf-fcff.md), [residual income](models/residual-income.md), [relative valuation](models/relative-valuation.md), [Monte Carlo](models/monte-carlo.md), [default assumptions](models/default-assumptions.md) |
 | [data/](data/) | [sources & gaps](data/sources.md), [XBRL tag mapping](data/tag-mapping.md) |
 | [plans/](plans/) | Forward plans: [master plan](plans/00-master-plan.md), product, market, business, architecture, design, motion, web platform, engine review, bug bash, features |
+| [validation/](validation/) | [universe harness](validation/README.md): failure-mode and sector-bias reports over a frozen ticker universe |
 | [roadmap/](roadmap/) | [phases and to-dos](roadmap/todo.md) (historical, superseded by GitHub issues) |
 
 Start with `goal/vision.md`, then `architecture/overview.md`, then `plans/00-master-plan.md`. Work is tracked in [GitHub issues](https://github.com/yalicohen12/Mosa/issues), not in Markdown.

@@ -3,6 +3,8 @@
 ## Multiples
 P/E, P/B, P/S, EV/Sales, EV/EBITDA, EV/EBIT, EV/FCFF (TTM and forward where the user supplies forecasts).
 
+EV/FCFF (`ev_fcf` in the API) uses unlevered free cash flow, so numerator and denominator are both whole-firm claims: FCFF = (CFO - capex) + interest expense x (1 - t), with t the effective tax rate clamped to [0, 35%] (21% when pretax income is not positive). The current, peer and own-history multiples share this definition (`PeriodData.fcff`).
+
 ## Comparisons
 1. **Own history:** multiple at each filing date, point-in-time (price on date ÷ fundamentals known at that date). Show median/percentile bands.
 2. **Peers:** curated peer list per ticker (default from sector/industry, user-editable). Show median and range.

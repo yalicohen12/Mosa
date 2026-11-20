@@ -78,3 +78,17 @@ def test_cyclical_uses_through_cycle_margin_not_peak():
     f.sic = 7372  # non-cyclical keeps the old rule: within 5pt of today's margin
     b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
     assert b.ebit_margin_target >= 0.60
+
+
+def test_cyclical_growth_capped_and_peak_margin_converges_faster():
+    from app.engine.defaults import CYCLICAL_GROWTH_CAP, CYCLICAL_PEAK_CONVERGE
+    f = company(0.40, 0.20)
+    for p in f.annual[-2:] + [f.ttm]:
+        p.income.ebit = p.income.revenue * 0.70
+    f.sic = 3674
+    a, prov, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.revenue_growth_y1 == CYCLICAL_GROWTH_CAP and "cyclical placeholder cap" in prov["revenue_growth_y1"]
+    assert a.margin_converge_years == CYCLICAL_PEAK_CONVERGE
+    f.sic = 7372
+    b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert b.revenue_growth_y1 > CYCLICAL_GROWTH_CAP and b.margin_converge_years == 5

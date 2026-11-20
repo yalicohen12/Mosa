@@ -26,6 +26,10 @@ LOSS_MAKER_TARGET = 0.10  # placeholder target EBIT margin for companies with no
 CYCLICAL_SIC = [(1000, 1499), (2800, 2829), (2860, 2899), (2900, 2999), (3300, 3399), (3550, 3559), (3572, 3572), (3670, 3679), (3710, 3719), (4400, 4499)]
 
 
+CYCLICAL_GROWTH_CAP = 0.15  # placeholders, not data: see docs/models/dcf-fcff.md
+CYCLICAL_PEAK_CONVERGE = 3  # years for a peak margin to fall to target (default 5)
+
+
 def is_cyclical(sic: int | None) -> bool:
     return sic is not None and any(lo <= sic <= hi for lo, hi in CYCLICAL_SIC)
 
@@ -96,9 +100,10 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     else:
         g1, prov["revenue_growth_y1"] = 0.05, "no history: 5% placeholder"
         note("revenue_growth_y1", "no usable revenue history; growth is a placeholder", "critical")
-    g1c = _clamp(g1, -0.10, 0.30)
+    ghi = CYCLICAL_GROWTH_CAP if cyc else 0.30  # PLACEHOLDER cap for cyclicals: trailing revenue is usually near a peak
+    g1c = _clamp(g1, -0.10, ghi)
     if g1c != g1:
-        prov["revenue_growth_y1"] += " (clamped to [-10%, 30%])"
+        prov["revenue_growth_y1"] += f" (clamped to [-10%, {ghi:.0%}]" + ("; cyclical placeholder cap)" if cyc else ")")
     g1 = g1c
 
     # --- margins (lease-adjusted)
@@ -131,6 +136,8 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         # three views of a cyclical: full mean reversion (bear), halfway (base), current margins largely persist (bull)
         thr = target
         target = (thr + start) / 2
+        if start > thr:
+            converge = CYCLICAL_PEAK_CONVERGE
         anchors = (min(start, thr), max(start, thr) - (0.05 if start > thr else 0.0))
         prov["ebit_margin_target"] = (f"MIDPOINT (assumption) of through-cycle median {thr:.1%} and current margin {start:.1%}; "
                                       f"bear = {anchors[0]:.0%}, bull = {anchors[1]:.0%}")
@@ -138,6 +145,7 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         note("ebit_margin_target", f"through-cycle median {target:.0%} is distorted by loss years; floored at {LOSS_MAKER_TARGET:.0%}. Set your own", "warn")
         prov["ebit_margin_target"] += f" (floored at {LOSS_MAKER_TARGET:.0%}: history contains loss years)"
         target = LOSS_MAKER_TARGET
+        converge = CYCLICAL_PEAK_CONVERGE if start > target else converge
     if target < LOSS_MAKER_TARGET:  # a history-based target can't make a loss-maker profitable: use a visible placeholder
         prov["ebit_margin_target"] = (f"PLACEHOLDER {LOSS_MAKER_TARGET:.0%}: company is loss-making, so history gives no path to profit. "
                                       "This is your assumption, not data; set your own")

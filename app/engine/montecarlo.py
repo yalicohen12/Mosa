@@ -153,16 +153,17 @@ def run(base: BaseInputs, a: Assumptions, cfg: MCConfig | None = None, n: int = 
                 elif v.name == "terminal_growth":
                     dd[v.name] = np.array([min(a.risk_free, a.wacc + a.terminal_wacc_delta - MC_SPREAD)])
             res.append(float(value_per_share_batch(base, _apply(a, p0, dd))[0]))
-        r = float(stats.spearmanr(d[v.name], vals).statistic) if np.std(d[v.name]) > 0 else 0.0
+        r = float(np.nan_to_num(stats.spearmanr(d[v.name], vals).statistic)) if np.std(d[v.name]) > 0 and np.std(vals) > 0 else 0.0
         rho.append(r)
         rows.append((v, li, hi_in, res[0], res[1], r))
-    tot = sum(r * r for r in rho) or 1.0
+    tot = sum(r * r for r in rho)
+    tot = tot if tot > 0 else 1.0
     tornado = sorted((MCTornadoRow(variable=v.name, low_input=float(li), high_input=float(hi_in), low_value=lv, high_value=hv, spearman=r,
                                    variance_share=r * r / tot) for v, li, hi_in, lv, hv, r in rows),
                      key=lambda t: -abs(t.high_value - t.low_value))
     warnings = []
-    mts = float(np.nanmedian(out["tv_share"]))
-    if mts > 0.75:
+    mts = float(np.nanmedian(out["tv_share"])) if np.isfinite(out["tv_share"]).any() else None
+    if mts is not None and mts > 0.75:
         warnings.append(f"Median terminal value share is {mts:.0%}: the distribution mostly reflects terminal assumptions")
     if rej > 0.05:
         warnings.append(f"{rej:.0%} of first-pass draws violated WACC - g >= 1 pt (or g <= risk-free) and were redrawn")

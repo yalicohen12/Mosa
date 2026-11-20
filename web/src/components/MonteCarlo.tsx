@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/u
 import { cn } from '@/lib/utils'
 import { AnimatedNumber } from '../motion'
 import { ChartFrame, chartHeight } from './ChartFrame'
+import { IntInput } from './IntInput'
 import { Loading } from './Loading'
 import { ResultsCol, Split, Sub } from './Bits'
 
@@ -217,9 +218,10 @@ export function MonteCarloTab({ ticker, model = 'fcff' }: { ticker: string; mode
           </Button>
           <Button disabled={mc.busy || !a} onClick={() => a && void mcResetAction(ticker, a, model)}>Reset distributions</Button>
         </div>
-        <div className="mb-2 flex gap-3 text-[.88rem]">
-          <label className="flex items-center gap-1.5">Draws <Input className="w-24 text-right tabular-nums" type="number" min={500} max={50000} step={500} value={mc.n} onChange={(e) => mc.patch({ n: Math.min(50000, Math.max(500, Math.round(+e.target.value) || 500)) })} /></label>
-          <label className="flex items-center gap-1.5">Seed <Input className="w-24 text-right tabular-nums" type="number" step={1} value={mc.seed} onChange={(e) => mc.patch({ seed: Math.round(+e.target.value) || 0 })} /></label>
+        <div className="mb-2 flex flex-wrap gap-3 text-[.88rem]">
+          <label className="flex items-center gap-1.5">Draws <IntInput className="w-24 text-right tabular-nums" label="Draws (500 to 50,000)" min={500} max={50000} value={mc.n} onCommit={(n) => mc.patch({ n })} /></label>
+          <label className="flex items-center gap-1.5">Seed <IntInput className="w-24 text-right tabular-nums" label="Seed (0 or more)" min={0} max={2 ** 32 - 1} value={mc.seed} onCommit={(seed) => mc.patch({ seed })} /></label>
+          <Sub className="self-center">draws 500–50,000 · seed ≥ 0</Sub>
         </div>
         {mc.config && <>
           {mc.config.variables.map((v) => <VarRow key={v.name} v={v} onChange={(nv) => setCfg(patchVar(mc.config!, v.name, nv))} />)}

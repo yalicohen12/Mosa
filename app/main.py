@@ -1,5 +1,7 @@
 """Run: .venv/bin/uvicorn app.main:app --reload  ->  http://localhost:8000 (API docs at /docs)"""
 import re
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -11,8 +13,15 @@ from app import config
 from app.api import errors
 from app.api.relative import router as relative_router
 from app.api.routes import router
+from app.core import db
 
-app = FastAPI(title="Mosa")
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    db.init()  # create or upgrade DATA_DIR/mosa.db; an edited, already-applied migration stops startup here
+    yield
+
+
+app = FastAPI(title="Mosa", lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
 errors.install(app)
 app.include_router(router)

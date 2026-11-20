@@ -59,13 +59,17 @@ Current UI (fixtures, before any of this work):
 ### ADR register (new decisions to record in `docs/architecture/decisions.md`)
 | ADR | Decision | Source | Issue |
 |---|---|---|---|
-| 012 | Single-user vs shared; who Mosa is for | 01 | [#14](https://github.com/yalicohen12/Mosa/issues/14) |
-| 013 | Persistence: separate `mosa.db`, SQL migration runner | 04 | [#44](https://github.com/yalicohen12/Mosa/issues/44) |
-| 014 | Controller → Service → Repository layering | 04 | [#40](https://github.com/yalicohen12/Mosa/issues/40) |
-| 015 | API contract: pydantic is the source of truth; generated TS + zod | 04 | [#41](https://github.com/yalicohen12/Mosa/issues/41) |
-| 016 | Single worker while state is in-process | 04 | [#136](https://github.com/yalicohen12/Mosa/issues/136) |
-| 017 | Upstream etiquette: EDGAR ≤ 8 rps, submissions-first | 04 | [#47](https://github.com/yalicohen12/Mosa/issues/47) |
-| 018 | Licence: AGPL-3.0 app, Apache-2.0 engine | 02, 03 | [#3](https://github.com/yalicohen12/Mosa/issues/3) |
+| 012 | Who Mosa is for: public self-hosted tool, one user per install, `user_id` column (decided) | 01 | [#14](https://github.com/yalicohen12/Mosa/issues/14) |
+| 013 | Tailwind CSS + shadcn/ui for the web UI (decided) | 05 | |
+| 014 | Licence: AGPL-3.0 app, Apache-2.0 engine (decided, pending both owners' sign-off in the PR) | 02, 03 | [#3](https://github.com/yalicohen12/Mosa/issues/3) |
+| 015 | AI layer: optional, off by default, provider-neutral, own-model path kept open (decided) | 10 | [#113](https://github.com/yalicohen12/Mosa/issues/113) |
+| 016 | Universe from SEC frames, keyed for more markets later (decided) | 01, 10 | [#103](https://github.com/yalicohen12/Mosa/issues/103) |
+| 017 | Data-source identity and user-owned data (decided) | 04 | |
+| 018 | Persistence: separate `mosa.db`, SQL migration runner | 04 | [#44](https://github.com/yalicohen12/Mosa/issues/44) |
+| 019 | Controller → Service → Repository layering | 04 | [#40](https://github.com/yalicohen12/Mosa/issues/40) |
+| 020 | API contract: pydantic is the source of truth; generated TS + zod | 04 | [#41](https://github.com/yalicohen12/Mosa/issues/41) |
+| 021 | Single worker while state is in-process | 04 | [#136](https://github.com/yalicohen12/Mosa/issues/136) |
+| 022 | Upstream etiquette: EDGAR ≤ 8 rps, submissions-first | 04 | [#47](https://github.com/yalicohen12/Mosa/issues/47) |
 
 ## 4. Unified roadmap
 
@@ -136,8 +140,10 @@ Correct, consistent numbers, and a slider loop that is actually live.
 - **Business (Phase 6 gates):** 03 §gates. Gate A is traction; Gate B is $500 MRR; Gate C is $3k MRR.
 
 ## 6. Decisions the owners need to make
-1. **Licence and ownership**: both contributors hold copyright. Agree on AGPL/Apache or another licence ([#3](https://github.com/yalicohen12/Mosa/issues/3)).
-2. **Who is Mosa for**: just you two, a public open-source tool, or eventually a hosted product ([#14](https://github.com/yalicohen12/Mosa/issues/14)).
-3. **Is Phase 5 financials (banks, fintech like SOFI) needed for your own portfolios?** If so, pull [#9](https://github.com/yalicohen12/Mosa/issues/9) forward.
-4. **LLM features**: worth the cost and complexity at all, and with which provider ([#113](https://github.com/yalicohen12/Mosa/issues/113))?
-5. **Screener universe**: S&P 500 + 400 from a static list, or the SEC frames universe ([#103](https://github.com/yalicohen12/Mosa/issues/103))?
+Decided 2026-11-21 and recorded in `docs/architecture/decisions.md`:
+1. **Licence**: AGPL-3.0 for the app, Apache-2.0 for `app/engine/` (ADR 014, [#3](https://github.com/yalicohen12/Mosa/issues/3)); needs both copyright holders' approval in its PR.
+2. **Who Mosa is for**: public open-source self-hosted tool, one user per install, built so a hosted product stays possible (ADR 012, [#14](https://github.com/yalicohen12/Mosa/issues/14)).
+3. **Phase 5 financials**: built ([#9](https://github.com/yalicohen12/Mosa/issues/9)).
+4. **AI features**: later, optional and provider-neutral, keeping a path to our own trained model (ADR 015, [#113](https://github.com/yalicohen12/Mosa/issues/113)).
+5. **Screener universe**: SEC frames, keyed by market so other countries can be added (ADR 016, [#103](https://github.com/yalicohen12/Mosa/issues/103)).
+6. **Data identity and user data**: SEC identity is install config; per-user keys and user-owned data go through one credentials layer, aggregate use only with opt-in (ADR 017).

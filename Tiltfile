@@ -8,9 +8,14 @@ for line in str(read_file('.env', default='')).splitlines():
 if not ua:
     fail('Set SEC_USER_AGENT (name + email), e.g. in .env: SEC_USER_AGENT="my-tool you@example.com"')
 
+# Loopback by default. LAN access (no authentication!): HOST=0.0.0.0 tilt up
+host = os.getenv('HOST', '127.0.0.1')
+if host not in ('127.0.0.1', 'localhost', '::1'):
+    warn('Binding to %s: Mosa has no authentication, so anyone on your network can use it.' % host)
+
 local_resource(
     'api',
-    serve_cmd='.venv/bin/uvicorn app.main:app --reload --host 0.0.0.0 --port 8000',
+    serve_cmd='.venv/bin/uvicorn app.main:app --reload --host %s --port 8000' % host,
     serve_env={'SEC_USER_AGENT': ua},
     readiness_probe=probe(http_get=http_get_action(port=8000, path='/api/health'), period_secs=2, failure_threshold=30),
     links=[link('http://localhost:8000/docs', 'API docs')],
@@ -19,7 +24,7 @@ local_resource(
 
 local_resource(
     'web',
-    serve_cmd='npm --prefix web run dev -- --host 0.0.0.0 --port 5173',
+    serve_cmd='npm --prefix web run dev -- --host %s --port 5173' % host,
     resource_deps=['api'],
     links=[link('http://localhost:5173', 'Mosa')],
     labels=['app'],

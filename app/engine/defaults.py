@@ -28,6 +28,7 @@ CYCLICAL_SIC = [(1000, 1499), (2800, 2829), (2860, 2899), (2900, 2999), (3300, 3
 
 
 CYCLICAL_GROWTH_CAP = 0.15  # placeholders, not data: see docs/models/dcf-fcff.md
+SECULAR_CAGR = 0.25  # placeholder: above this (and always profitable) a cyclical-SIC name is not treated as cyclical
 CYCLICAL_PEAK_CONVERGE = 3  # years for a peak margin to fall to target (default 5)
 
 
@@ -84,6 +85,10 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     prev = build_ttm(f.quarterly[-8:-4]) if len(f.quarterly) >= 8 else None
     yoy = _ratio(ttm.income.revenue, prev.income.revenue) - 1 if ttm and prev and prev.income.revenue else None
     cyc = is_cyclical(f.sic)
+    if cyc and cagr is not None and cagr > SECULAR_CAGR and all(p.income.revenue and p.income.ebit / p.income.revenue > 0 for p in fy):
+        # secular grower in a cyclical SIC (e.g. NVDA): profitable every year and compounding fast, so a through-cycle mean would understate it
+        cyc = False
+        note("revenue_growth_y1", f"SIC {f.sic} is cyclical but 5y CAGR {cagr:.0%} with profit every year: treated as a secular grower", "info")
     if cyc and cagr is not None:
         g1 = cagr
         prov["revenue_growth_y1"] = f"{label} {cagr:.1%} (cyclical industry: single-year growth ignored)"

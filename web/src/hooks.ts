@@ -16,7 +16,7 @@ export function useDebouncedValue<T>(value: T, ms: number): T {
 }
 
 export const useCompany = (ticker: string) =>
-  useQuery({ queryKey: ['company', ticker], queryFn: ({ signal }) => getCompany(ticker, signal), staleTime: 3600e3, retry: false })
+  useQuery({ queryKey: ['company', ticker], queryFn: ({ signal }) => getCompany(ticker, signal), staleTime: 3600e3, retry: false, refetchOnReconnect: false })
 
 export function useTickerSearch(q: string) {
   const d = useDebouncedValue(q.trim(), 200)

@@ -32,8 +32,8 @@ See ADR 007–010 in [decisions](../architecture/decisions.md): share fallback, 
 - [x] API endpoints: company, valuation, sensitivity
 - [x] UI: search, assumption panel with sliders, forecast table, price vs value chart, heatmap (web/; `./dev.sh`)
 - [x] T12 manual check on AAPL, MSFT, KO, NVDA, RIVN, SNAP: no NaN/crash, sane profitable-company defaults
-- [ ] **Loss-maker defaults:** RIVN and SNAP default to negative value (-$38, -$8) in every scenario because the margin target stays negative; decide a rule (e.g. placeholder target margin with a loud flag) so these are usable
-- [ ] Frontend gaps: `growth_path` has no UI; heatmap click-to-apply only for WACC x g axes; 422 path only tested against a mocked response; JS bundle 879 kB (code-split ECharts if it matters)
+- [x] **Loss-maker defaults:** RIVN and SNAP default to negative value (-$38, -$8) in every scenario because the margin target stays negative; decide a rule (e.g. placeholder target margin with a loud flag) so these are usable
+- [ ] Frontend gaps: ~~`growth_path` has no UI~~ (done: per-year inputs, MC shifts the path); heatmap click-to-apply only for WACC x g axes; 422 path only tested against a mocked response; JS bundle 879 kB (code-split ECharts if it matters)
 
 ## Phase 3 – Relative valuation
 - [x] Point-in-time historical multiples
@@ -49,7 +49,7 @@ See ADR 007–010 in [decisions](../architecture/decisions.md): share fallback, 
 
 ## Known data issues (verify before trusting)
 - [ ] **Partial D&A (`da_partial`):** companies whose only D&A tag is `Depreciation` (MSFT, AVGO, ORCL, AMD) get understated D&A, so EV/EBITDA is overstated; shown as a D&A badge in the Relative tab. Evidence: AVGO `Depreciation` 0.57B vs `AmortizationOfIntangibleAssets` 8.06B (clearly partial); AMD 0.52B vs 2.3B (partial); ORCL 7.62B + 1.67B (probably partial); MSFT 34.3B vs 4.7B (probably already the full 'depreciation, amortization and other' line, so adding would double count). A blind add is unsafe; needs a per-company check or a rule validated against the cash-flow statement.
-- [ ] XOM data stale (legacy CIK stopped filing); AAPL long-term securities not counted as cash.
+- [ ] XOM data stale (legacy CIK stopped filing); ~~AAPL long-term securities not counted as cash~~ (fixed: `long_term_securities` counted as cash-like, normalizer v7).
 
 ## Phase 5 – Financials (banks, insurers, fintechs like SOFI)
 Spec: [phase-5-residual-income](../specs/phase-5-residual-income.md) (draft, minimal v1: core tags only).

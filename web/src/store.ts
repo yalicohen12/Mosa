@@ -31,6 +31,11 @@ export const useAssumptions = create<State>((set, get) => ({
       if (!s.assumptions) return s
       const a = { ...s.assumptions, [field]: value }
       if (field === 'horizon_years' && a.margin_converge_years > (value as number)) a.margin_converge_years = value as number
+      if (field === 'horizon_years' && a.growth_path) { // keep the custom path the same length as the horizon
+        const n = value as number, gp = a.growth_path.slice(0, n)
+        while (gp.length < n) gp.push(gp[gp.length - 1])
+        a.growth_path = gp
+      }
       return { assumptions: a, scenario: 'custom' }
     }),
   applyScenario: (name) =>

@@ -74,3 +74,21 @@ def test_bad_config():
                                  MCCorrelation(a="terminal_growth", b="revenue_growth_y1", rho=-0.9)])
     with pytest.raises(np.linalg.LinAlgError):
         sample(A(), cfg, 100, np.random.default_rng(0))  # not positive definite
+
+
+def test_custom_growth_path_still_responds_to_growth_draw():
+    a = A(growth_path=[0.10] * 5)
+    cfg = default_config(a)
+    wide = run(BASE, a, n=4000, seed=3)
+    for v in cfg.variables:
+        if v.name == "revenue_growth_y1":
+            v.sd = 1e-6
+    flat = run(BASE, a, cfg=cfg, n=4000, seed=3)
+    assert wide.std > flat.std  # growth variable must move the value even with a custom path
+
+
+def test_custom_path_mc_is_centred_on_the_path_value():
+    a = A(growth_path=[0.03] * 5)  # far from revenue_growth_y1
+    det = value(BASE, a, reverse=False).value_per_share
+    r = run(BASE, a, n=6000, seed=5)
+    assert abs(r.percentiles["p50"] / det - 1) < 0.15

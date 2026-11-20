@@ -19,6 +19,7 @@ class MacroInputs:
     industry_ev_ebitda: float | None = None
 
 
+BREAKEVEN = 0.02  # target margins below this count as loss-making; low but steady margins (WMT 4%, COST 4%) keep their own
 LOSS_MAKER_TARGET = 0.10  # placeholder target EBIT margin for companies with no profitable history
 
 
@@ -146,7 +147,7 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         prov["ebit_margin_target"] += f" (floored at {LOSS_MAKER_TARGET:.0%}: history contains loss years)"
         target = LOSS_MAKER_TARGET
         converge = CYCLICAL_PEAK_CONVERGE if start > target else converge
-    if target < LOSS_MAKER_TARGET:  # a history-based target can't make a loss-maker profitable: use a visible placeholder
+    if target < BREAKEVEN:  # a history-based target can't make a loss-maker profitable: use a visible placeholder
         prov["ebit_margin_target"] = (f"PLACEHOLDER {LOSS_MAKER_TARGET:.0%}: company is loss-making, so history gives no path to profit. "
                                       "This is your assumption, not data; set your own")
         note("ebit_margin_target", f"loss-making: target margin is a placeholder {LOSS_MAKER_TARGET:.0%} reached over 10 years; set your own", "warn")

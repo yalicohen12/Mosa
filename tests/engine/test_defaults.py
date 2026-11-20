@@ -102,3 +102,12 @@ def test_split_after_latest_filing_scales_shares():
     old = base_from_fundamentals(f, 100.0, [(date(2000, 1, 1), 8.0)])
     assert split.diluted_shares == pytest.approx(plain * 8) and any("split" in w for w in split.warnings)
     assert old.diluted_shares == pytest.approx(plain)  # a split before the filing is already in the reported count
+
+
+def test_low_margin_profitable_company_keeps_its_margin():
+    f = company(0.05, 0.045)  # WMT-like: steady 4.5%
+    a, prov, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.ebit_margin_target == pytest.approx(0.045, abs=0.01) and "PLACEHOLDER" not in prov["ebit_margin_target"]
+    g = company(0.05, -0.05)
+    b, prov, _, _ = derive_assumptions(g, MACRO, base_from_fundamentals(g, 100.0))
+    assert b.ebit_margin_target == 0.10 and "PLACEHOLDER" in prov["ebit_margin_target"]

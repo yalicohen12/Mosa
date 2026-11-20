@@ -70,6 +70,12 @@ Known side effects: NVDA and AVGO are semiconductors, so they get the cyclical c
 ## 6b. Regulated utilities (SIC 4900-4999): capex fades to D&A x (1+g)
 Utilities spend 1.5-2.5x D&A on rate-base build-out (DUK capex 44% of revenue vs D&A 24%), so FCFF is negative today. Holding that capex forever (the engine's terminal year only floors capex at D&A) gives a negative value (DUK -$32 vs $131). Rule: `capex_pct_rev_start = max(3y mean capex, D&A)` (also floors tag-gap capex, e.g. AEP), `capex_pct_rev_end = D&A x (1 + terminal growth)`; the engine interpolates linearly over the horizon. Other sectors are unchanged. Known limit: NEE stays near half of price because its working-capital default is clamped at +40% of revenue change, a separate issue.
 
+## 6c. Damodaran industry inputs (beta fallback, exit multiple)
+Company -> Damodaran industry via `app/data/industry_map.py` (Yahoo industry, else SIC range, else none; see [sources](../data/sources.md)). With a match:
+- **Exit multiple** = industry EV/EBITDA (positive-earnings firms, median), clamped to **6-25x**; 12x when unmatched or the industry has no EV/EBITDA. It only drives the **exit-multiple terminal method** (and the scenario/Monte Carlo legs that use it). The default terminal method is Gordon, so **the headline base/blended value does not change**. Many industry medians sit above the cap (semis 34.8x, software/internet 30x, autos 47.8x -> 25x) and a few below (E&P 5.1x -> 6x).
+- **Beta** is only a fallback when the 5y regression fails: Damodaran unlevered beta x (1 + (1 - tax) x D/E), with the same market D/E (debt + leases over market cap, debt weight capped 60%) and tax rate used elsewhere. Simplification: no cash adjustment, current rather than target D/E.
+- A data-quality **info** note states the industry used and any clamp. Financials (residual income) keep their own inputs.
+
 ## 7. Every judgement number in one place (change these if you disagree)
 
 | Number | Where | Meaning |
@@ -88,6 +94,7 @@ Utilities spend 1.5-2.5x D&A on rate-base build-out (DUK capex 44% of revenue vs
 | ±3 pts growth, ±2 pts margin | scenarios | |
 | 25/50/25 | blend weights | |
 | D&A x (1+g) | utility terminal capex (`is_utility`) | rate base grows with g |
+| 6-25x | exit multiple clamp | applied to Damodaran industry EV/EBITDA |
 | 5 years, 6 FY | history windows | shorter than a full memory cycle |
 
 ## 8. Questions for review

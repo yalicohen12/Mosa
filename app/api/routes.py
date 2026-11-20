@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.data import beta as beta_mod
 from app.data import edgar, macro as macro_mod, prices, service
+from app.data.industry_map import industry_row
 from app.data.errors import DataError, EdgarUnavailable, InsufficientHistory, NoFinancials, PriceUnavailable, TickerNotFound
 from app.engine.dcf import value
 from app.engine.defaults import MacroInputs, derive_assumptions, scenarios
@@ -63,8 +64,10 @@ def _build(ticker: str) -> Ctx:
     dq = [{"field": x.field or x.code, "severity": x.severity, "msg": x.message or x.code} for x in f.quality.flags
           if x.severity in ("warn", "critical") and not x.code.startswith(("quarter_gap", "tag_fallback"))
           and not (x.code == "sector_unsupported" and f.sector_model == "residual_income")]
+    ind = None
     try:
         mc = macro_mod.get_macro()
+        ind = industry_row(mc.industry, px.industry, f.sic)
         rf, erp = mc.rf_10y, mc.erp
         dq += [{"field": x.code, "severity": x.severity, "msg": x.message or x.code} for x in mc.flags]
     except DataError:
@@ -75,6 +78,11 @@ def _build(ticker: str) -> Ctx:
     except (InsufficientHistory, DataError):
         b = None
     macro = MacroInputs(risk_free=rf, erp=erp, beta_adjusted=b)
+    if ind and not ri:  # financials: unlevered beta x D/E is meaningless and the RI model has its own inputs
+        macro.industry_beta, macro.industry_ev_ebitda = ind.unlevered_beta, ind.ev_ebitda
+        raw = ind.ev_ebitda
+        dq.append({"field": "industry", "severity": "info", "msg": f"Damodaran industry: {ind.name} (unlevered beta {ind.unlevered_beta}"
+                   + (f", EV/EBITDA {raw:.1f}x" + (f" clamped to {min(max(raw, 6), 25):g}x" if not 6 <= raw <= 25 else "") if raw else "") + ")"})
     if ri:
         weekly = [[x.date.isoformat(), round(x.close, 2)] for x in px.bars[::5][-262:]]
         rbase, payload = ri_api.build(f, px, macro, meta, dq, weekly)

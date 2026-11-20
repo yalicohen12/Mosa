@@ -9,6 +9,7 @@ from app.main import app
 
 TABLES = {"scenarios", "snapshots", "watchlists", "watchlist_items", "peer_overrides", "valuation_rows", "jobs"}
 USER_TABLES = {"scenarios", "snapshots", "watchlists", "peer_overrides"}
+SHIPPED = sorted(int(f.name[:4]) for f in db.MIGRATIONS_DIR.glob("[0-9][0-9][0-9][0-9]_*.sql"))  # every migration in the repo
 
 
 def _tables(con: sqlite3.Connection) -> set[str]:
@@ -18,7 +19,7 @@ def _tables(con: sqlite3.Connection) -> set[str]:
 def test_fresh_start_creates_latest_schema(tmp_path):
     p = tmp_path / "mosa.db"
     applied = db.init(p)
-    assert applied == [1]
+    assert applied == SHIPPED and SHIPPED[0] == 1
     con = db.connect(p)
     assert TABLES | {"schema_migrations"} <= _tables(con)
     for t in USER_TABLES:  # ADR 012: user-owned rows default to the single local user
@@ -32,7 +33,7 @@ def test_idempotent(tmp_path):
     p = tmp_path / "mosa.db"
     db.init(p)
     assert db.init(p) == []
-    assert db.connect(p).execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 1
+    assert db.connect(p).execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == len(SHIPPED)
 
 
 def _dir(tmp_path, files: dict[str, str]):
@@ -84,4 +85,4 @@ def test_startup_creates_db_in_data_dir():
     with TestClient(app) as c:
         assert c.get("/api/health").status_code == 200
     assert (config.DATA_DIR / "mosa.db").exists()
-    assert db.connection().execute("SELECT max(version) FROM schema_migrations").fetchone()[0] == 1
+    assert db.connection().execute("SELECT max(version) FROM schema_migrations").fetchone()[0] == SHIPPED[-1]

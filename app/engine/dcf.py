@@ -26,6 +26,7 @@ class ParamArrays:
     wacc: object
     g: object
     exit_mult: object
+    roic_t: object = np.nan  # terminal ROIC; nan = legacy terminal reinvestment (capex>=D&A, NWC)
     wacc_t_delta: object = 0.0  # terminal-stage WACC minus forecast WACC (<= 0: beta mean-reverts at maturity)
     N: int = 10
     converge: int = 5
@@ -42,12 +43,13 @@ def params_from(a: Assumptions) -> ParamArrays:
         margin_start=a.ebit_margin_start, margin_target=a.ebit_margin_target, tax=a.tax_rate,
         da_start=a.da_pct_rev_start, da_end=a.da_pct_rev_end, capex_start=a.capex_pct_rev_start, capex_end=a.capex_pct_rev_end,
         nwc=a.nwc_pct_delta_rev, sbc=a.sbc_pct_rev, wacc=a.wacc, g=a.terminal_growth, exit_mult=a.exit_ebitda_multiple, wacc_t_delta=a.terminal_wacc_delta,
+        roic_t=np.nan if a.terminal_roic is None else a.terminal_roic,
         N=a.horizon_years, converge=a.margin_converge_years, growth_hold=a.growth_hold_years, mid_year=a.mid_year, sbc_addback=a.sbc_treatment == "addback",
         method=a.terminal_method, growth_path=None if a.growth_path is None else np.asarray(a.growth_path, float))
 
 
 _FIELDS = ("growth_y1", "growth_end", "margin_start", "margin_target", "tax", "da_start", "da_end", "capex_start", "capex_end",
-           "nwc", "sbc", "wacc", "g", "exit_mult", "wacc_t_delta")
+           "nwc", "sbc", "wacc", "g", "exit_mult", "wacc_t_delta", "roic_t")
 
 
 def _col(x):
@@ -90,8 +92,12 @@ def _dcf_core(base: BaseInputs, p: ParamArrays, detail: bool) -> dict[str, np.nd
     revN = rev[:, -1:]
     revT = revN * (1 + c["g"])
     ebitT = revT * m[:, -1:]
-    fcffT = (ebitT - np.maximum(ebitT, 0.0) * c["tax"] + c["da_end"] * revT - np.maximum(c["capex_end"], c["da_end"]) * revT
-             - c["nwc"] * (revT - revN) + (c["sbc"] * revT if p.sbc_addback else 0.0))
+    nopatT = ebitT - np.maximum(ebitT, 0.0) * c["tax"]
+    fcff_legacy = (nopatT + c["da_end"] * revT - np.maximum(c["capex_end"], c["da_end"]) * revT
+                   - c["nwc"] * (revT - revN) + (c["sbc"] * revT if p.sbc_addback else 0.0))
+    # ROIC-linked terminal (Damodaran): reinvestment rate = g / ROIC, so growth is never free
+    fcffT = np.where(np.isnan(c["roic_t"]) | (nopatT <= 0), fcff_legacy,
+                     nopatT * (1 - c["g"] / np.where(np.isnan(c["roic_t"]), 1.0, c["roic_t"])) + (c["sbc"] * revT if p.sbc_addback else 0.0))
     wt = w + c["wacc_t_delta"]  # terminal-stage discount rate; the explicit period and the PV of TV still use w
     spread = wt - c["g"]
     half = (1 + w) ** 0.5 if p.mid_year else 1.0
@@ -141,7 +147,9 @@ def value(base: BaseInputs, a: Assumptions, *, reverse: bool = True, as_of: date
     term_row = ForecastRow(
         year_index=N + 1, fiscal_year=base.fiscal_year_end + N + 1, revenue=revT, growth=a.terminal_growth, ebit_margin=float(r["margin"][0, -1]),
         ebit=ebitT, taxes=max(ebitT, 0) * a.tax_rate, nopat=ebitT - max(ebitT, 0) * a.tax_rate, da=g("da_terminal"),
-        capex=max(a.capex_pct_rev_end, a.da_pct_rev_end) * revT, delta_nwc=a.nwc_pct_delta_rev * (revT - float(r["rev"][0, -1])),
+        capex=(max(a.capex_pct_rev_end, a.da_pct_rev_end) * revT if a.terminal_roic is None or ebitT <= 0
+               else g("da_terminal") + ebitT * (1 - a.tax_rate) * a.terminal_growth / a.terminal_roic),  # net capex = reinvestment (NWC folded in)
+        delta_nwc=a.nwc_pct_delta_rev * (revT - float(r["rev"][0, -1])) if a.terminal_roic is None or ebitT <= 0 else 0.0,
         sbc_addback=a.sbc_pct_rev * revT if a.sbc_treatment == "addback" else 0.0, fcff=g("fcff_terminal"), discount_period=float(N),
         discount_factor=float((1 + a.wacc) ** -N), pv_fcff=0.0)
     vps, eq, ev = g("value_per_share"), g("equity"), g("ev")

@@ -52,6 +52,7 @@ class Assumptions(BaseModel):
     exit_ebitda_multiple: float = _f("exit_ebitda_multiple")
     mid_year: bool = True
     growth_hold_years: int = Field(default=0, ge=0, le=5)  # years growth stays at year-1 level before fading
+    terminal_roic: float | None = Field(default=None, gt=0.0, le=1.0)  # None: legacy (capex >= D&A, NWC); else terminal reinvestment = g / ROIC x NOPAT
     terminal_wacc_delta: float = Field(default=0.0, ge=-0.05, le=0.0)  # terminal-stage WACC minus WACC (beta mean reversion)
 
     @property

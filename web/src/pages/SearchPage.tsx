@@ -1,30 +1,24 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { Badge } from '@/components/ui/badge'
+import { SearchCombobox } from '../components/SearchCombobox'
 import { Footer } from '../components/Shell'
-import { useDocTitle, useTickerSearch } from '../hooks'
-import { pickTicker } from '../search'
+import { useDocTitle } from '../hooks'
 import { recent } from '../recent'
 
 export default function SearchPage() {
   useDocTitle('Mosa · margin of safety')
-  const [q, setQ] = useState('')
-  const nav = useNavigate()
-  const { data, isFetching, error, settled } = useTickerSearch(q)
   const rec = recent()
   return (
     <>
-      <main className="search-page">
-        <h1>Mosa <small>margin of safety</small></h1>
-        <p className="muted">Search a US-listed ticker or company name.</p>
-        <form onSubmit={(e) => { e.preventDefault(); const t = pickTicker(q, data, settled); if (t) nav(`/c/${t}`) }}>
-          <input autoFocus type="search" aria-label="Search ticker or company" placeholder="AAPL, Apple…" value={q} onChange={(e) => setQ(e.target.value)} />
-        </form>
-        {error && <div className="banner critical" role="alert">Search failed: {error.message}</div>}
-        {q.trim() && <ul className="hits" aria-busy={isFetching}>
-          {data?.map((h) => <li key={h.ticker}><Link to={`/c/${h.ticker}`}><strong>{h.ticker}</strong> <span className="muted">{h.name}</span></Link></li>)}
-          {data?.length === 0 && !isFetching && <li className="muted">No matches</li>}
-        </ul>}
-        {!q.trim() && rec.length > 0 && <div className="recent"><span className="muted">Recent</span>{rec.map((t) => <Link key={t} className="chip" to={`/c/${t}`}>{t}</Link>)}</div>}
+      <main className="mx-auto max-w-[560px] p-4 pt-[12vh]">
+        <h1 className="text-2xl font-semibold">Mosa <small className="text-[.85em] font-normal text-muted-foreground">margin of safety</small></h1>
+        <p className="mb-3 mt-1 text-[.85em] text-muted-foreground">Search a US-listed ticker or company name.</p>
+        <SearchCombobox autoFocus idle={rec.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="text-[.85em] text-muted-foreground">Recent</span>
+            {rec.map((t) => <Badge key={t} asChild variant="outline" className="px-3 py-1 text-[.85rem] no-underline"><Link to={`/c/${t}`}>{t}</Link></Badge>)}
+          </div>
+        )} />
       </main>
       <Footer />
     </>

@@ -1,17 +1,18 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 
 export function Footer() {
   return (
-    <footer className="site-footer">
-      <p>
+    <footer className="mx-auto mt-6 max-w-[1500px] border-t border-border p-4 text-[.8rem] text-muted-foreground">
+      <p className="my-1.5 max-w-[80ch]">
         <strong>Not investment advice.</strong> Mosa is a modelling tool: values are estimates from the assumptions shown, not recommendations
         or price targets. Do your own research; you are responsible for your decisions.
       </p>
-      <p>
-        Data: company filings via <a href="https://www.sec.gov/edgar" rel="noreferrer">SEC EDGAR</a>, prices and peer data via Yahoo Finance (delayed, may be wrong),
-        rates via <a href="https://fred.stlouisfed.org" rel="noreferrer">FRED</a>, industry benchmarks and risk premium from{' '}
-        <a href="https://pages.stern.nyu.edu/~adamodar/" rel="noreferrer">Damodaran</a> (NYU Stern). Figures are not audited or guaranteed.
+      <p className="my-1.5 max-w-[80ch]">
+        Data: company filings via <a className="text-primary" href="https://www.sec.gov/edgar" rel="noreferrer">SEC EDGAR</a>, prices and peer data via Yahoo Finance (delayed, may be wrong),
+        rates via <a className="text-primary" href="https://fred.stlouisfed.org" rel="noreferrer">FRED</a>, industry benchmarks and risk premium from{' '}
+        <a className="text-primary" href="https://pages.stern.nyu.edu/~adamodar/" rel="noreferrer">Damodaran</a> (NYU Stern). Figures are not audited or guaranteed.
       </p>
     </footer>
   )
@@ -19,9 +20,9 @@ export function Footer() {
 
 export function NotFound() {
   return (
-    <main className="search-page">
-      <h1>Page not found</h1>
-      <p className="muted">That address does not exist. <Link to="/">Search for a company</Link>.</p>
+    <main className="mx-auto max-w-[560px] p-4 pt-[12vh]">
+      <h1 className="text-2xl font-semibold">Page not found</h1>
+      <p className="mt-2 text-muted-foreground">That address does not exist. <Link className="text-primary" to="/">Search for a company</Link>.</p>
     </main>
   )
 }
@@ -34,10 +35,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   render() {
     if (!this.state.error) return this.props.children
     return (
-      <main className="search-page" role="alert">
-        <h1>Something went wrong</h1>
-        <p className="muted">{this.state.error.message}</p>
-        <p><button onClick={() => { this.setState({ error: null }) }}>Try again</button> <a href="/">Back to search</a></p>
+      <main className="mx-auto max-w-[560px] p-4 pt-[12vh]" role="alert">
+        <h1 className="text-2xl font-semibold">Something went wrong</h1>
+        <p className="mt-2 text-muted-foreground">{this.state.error.message}</p>
+        <p className="mt-3 flex items-center gap-3"><Button onClick={() => { this.setState({ error: null }) }}>Try again</Button> <a className="text-primary" href="/">Back to search</a></p>
       </main>
     )
   }

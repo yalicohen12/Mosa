@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldBar } from './api/types'
-import { fieldRows, pctileText } from './relative'
+import { axisName, fieldRows, multsFor, pctileText, weightName } from './relative'
 
 const b = (label: string, kind: FieldBar['kind']): FieldBar => ({ label, kind, low: 1, mid: 2, high: 3 })
 
@@ -13,6 +13,16 @@ describe('fieldRows', () => {
     expect(r[2]).toMatchObject({ label: 'P/B (peers)', bar: null })
     expect(r[8]).toMatchObject({ label: 'P/E (own history)', kind: 'history', bar: null })
     expect(r.at(-1)!.kind).toBe('blend')
+  })
+})
+describe('wording by model', () => {
+  it('financials say residual income / RI, not DCF, and the axis label stays short', () => {
+    const bars = [b('DCF (bear-bull)', 'dcf')]
+    const ri = fieldRows(bars, multsFor(true), true)[0], fcff = fieldRows(bars)[0]
+    expect(ri.label).toBe('Residual income (bear–bull)')
+    expect(axisName(ri, true)).toBe('Residual income')
+    expect(fcff.label).toBe('DCF (bear–bull)')
+    expect([weightName(true), weightName(false)]).toEqual(['RI', 'DCF'])
   })
 })
 describe('pctileText', () => {

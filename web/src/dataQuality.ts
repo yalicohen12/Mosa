@@ -37,6 +37,18 @@ export function toNotes(dq: DataQuality[], engineWarnings: string[] = []): Note[
 export const worst = (notes: Note[]): Severity | null => notes[0]?.severity ?? null
 
 export type BadgeLevel = 'ok' | 'info' | 'warn' | 'critical'
+const NOUN = { info: 'note', warn: 'warning', critical: 'critical issue' } as const
+const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+
+/** Header badge text. Info-only notes read "N notes" (neutral), warnings and critical items say so (the badge colour matches). */
+export function badgeText(notes: Note[], rel?: Reliability | null): string {
+  const lvl = badgeLevel(notes, rel)
+  if (lvl === 'ok') return 'Data OK'
+  if (rel?.level === 'unusable') return 'Unreliable data'
+  if (rel?.level === 'low') return 'Low confidence'
+  return plural(notes.filter((x) => x.severity === lvl).length, NOUN[lvl])
+}
+export const noteCount = (n: number) => plural(n, 'note')
 /** Header badge level; a low/unusable backend reliability verdict overrides the notes. */
 export function badgeLevel(notes: Note[], rel?: Reliability | null): BadgeLevel {
   if (rel?.level === 'unusable') return 'critical'

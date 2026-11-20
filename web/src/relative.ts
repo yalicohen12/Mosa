@@ -9,14 +9,21 @@ export const FIN_MULT: MultipleKey[] = ['pe', 'pb', 'ptbv']
 export const multsFor = (ri: boolean): [MultipleKey, string][] => MULT.filter(([k]) => (ri ? FIN_MULT.includes(k) : k !== 'ptbv'))
 export const CHART_MULT: MultipleKey[] = ['pe', 'ev_ebitda', 'ps', 'pb', 'ev_fcf']
 
+/** Per-model wording: financials are valued by residual income (RI), everyone else by DCF. */
+export const valueName = (ri: boolean) => (ri ? 'Residual income' : 'DCF')
+export const weightName = (ri: boolean) => (ri ? 'RI' : 'DCF')
+
 export interface FieldRow { label: string; kind: BarKind; bar: FieldBar | null } // bar null = n/m
 
+/** Short chart-axis name: the model name for the value bar, so it is never truncated; other rows keep their label. */
+export const axisName = (r: FieldRow, ri: boolean) => (r.kind === 'dcf' ? valueName(ri) : r.label)
+
 /** Football-field rows in display order. Multiples with no usable range (absent from the API bars) become n/m rows. */
-export function fieldRows(bars: FieldBar[], mults: [MultipleKey, string][] = multsFor(false)): FieldRow[] {
+export function fieldRows(bars: FieldBar[], mults: [MultipleKey, string][] = multsFor(false), ri = false): FieldRow[] {
   const by = new Map(bars.map((b) => [b.label, b]))
   const rows: FieldRow[] = []
   const one = (kind: BarKind) => bars.filter((b) => b.kind === kind).map((b) => ({ label: b.label, kind, bar: b }))
-  rows.push(...one('dcf'))
+  rows.push(...one('dcf').map((r) => ({ ...r, label: `${valueName(ri)} (bear–bull)` }))) // the API label says DCF even for financials
   for (const [kind, suffix] of [['peer', 'peers'], ['history', 'own history']] as const)
     for (const [, l] of mults) {
       const label = `${l} (${suffix})`

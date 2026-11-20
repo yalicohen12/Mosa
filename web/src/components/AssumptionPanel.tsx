@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react'
 import type { Assumptions, CompanyReady, ValuationResult } from '../api/types'
 import { bounds } from '../bounds'
 import { fmtPct } from '../format'
-import { useAssumptions, type ScenarioName } from '../store'
+import { useAssumptions } from '../store'
 import { PctCell, SliderField, type Unit } from './SliderField'
+import { Card } from '@/components/ui/card'
+import { PanelTitle, Segmented, Section, Sub, ToggleField } from './Bits'
+import { ScenarioPicker } from './ScenarioStatus'
 
 type NumKey = { [K in keyof Assumptions]: NonNullable<Assumptions[K]> extends number ? K : never }[keyof Assumptions]
 interface Spec { key: NumKey; label: string; step: number; unit: Unit }
@@ -35,22 +37,6 @@ const WACC: Spec[] = [
   P('debt_weight', 'Debt weight'),
 ]
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <details open className="section"><summary>{title}</summary>{children}</details>
-}
-
-function Toggle<T extends string>({ name, value, options, onChange }: { name: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <div className="toggle" role="radiogroup" aria-label={name}>
-      {options.map(([v, l]) => (
-        <label key={v} className={value === v ? 'on' : ''}>
-          <input type="radio" name={name} checked={value === v} onChange={() => onChange(v)} />{l}
-        </label>
-      ))}
-    </div>
-  )
-}
-
 // starting point for the custom path: the same linear fade the engine uses
 const fadePath = (a: Assumptions) => {
   const end = a.revenue_growth_end ?? a.terminal_growth, n = a.horizon_years
@@ -78,24 +64,17 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
   }
   const waccOn = a.wacc_override != null
   const [wlo, whi] = company.limits.wacc_override ?? [0.03, 0.25]
-  const scen: [ScenarioName, string][] = [['bear', 'Bear'], ['base', 'Base'], ['bull', 'Bull']]
 
   return (
-    <aside className="panel" aria-label="Assumptions">
-      <h2>Assumptions</h2>
-      <div className="scenario-picker" role="group" aria-label="Scenario">
-        {scen.map(([k, l]) => (
-          <button key={k} type="button" aria-pressed={scenario === k} onClick={() => applyScenario(k as 'bear')}>{l}</button>
-        ))}
-        <button type="button" aria-pressed={scenario === 'custom'} disabled={scenario !== 'custom'}>Custom</button>
-        <button type="button" className="link" onClick={reset}>Reset</button>
-      </div>
-      {errors._ && <div className="err" role="alert">{errors._}</div>}
+    <Card as="aside" aria-label="Assumptions" className="sticky top-2 max-h-[calc(100vh-16px)] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
+      <PanelTitle>Assumptions</PanelTitle>
+      <ScenarioPicker scenario={scenario} onPick={applyScenario} onReset={reset} />
+      {errors._ && <div className="text-[.8rem] text-destructive" role="alert">{errors._}</div>}
 
       <Section title="Growth">{GROWTH.map(field)}
-        <label className="check"><input type="checkbox" checked={!!a.growth_path} onChange={(e) => set('growth_path', e.target.checked ? fadePath(a) : null)} /> Custom growth per year</label>
+        <ToggleField id="growth-path" checked={!!a.growth_path} onChange={(on) => set('growth_path', on ? fadePath(a) : null)}>Custom growth per year</ToggleField>
         {a.growth_path && (
-          <div className="growth-path" role="group" aria-label="Revenue growth by year (%)">
+          <div className="grid grid-cols-5 gap-x-1.5 gap-y-1 text-[.8rem]" role="group" aria-label="Revenue growth by year (%)">
             {a.growth_path.map((g, i) => (
               <PctCell key={i} label={`Y${i + 1}`} value={g} onChange={(v) => set('growth_path', a.growth_path!.map((x, j) => (j === i ? v : x)))} />
             ))}
@@ -104,25 +83,25 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
       </Section>
       <Section title="Margins & reinvestment">
         {MARGINS.map(field)}
-        <div className="row"><span id="sbc-l">SBC treatment</span>
-          <Toggle name="sbc_treatment" value={a.sbc_treatment} options={[['expense', 'Expense'], ['addback', 'Add back']]} onChange={(v) => set('sbc_treatment', v)} />
+        <div className="flex items-center justify-between py-1.5 text-[.88rem]"><span>SBC treatment</span>
+          <Segmented label="SBC treatment" value={a.sbc_treatment} options={[['expense', 'Expense'], ['addback', 'Add back']]} onChange={(v) => set('sbc_treatment', v)} />
         </div>
       </Section>
       <Section title="Discount rate">
-        <div className="wacc-sum">WACC <strong>{fmtPct(waccOn ? a.wacc_override : result?.wacc, 2)}</strong> <span className="muted">{waccOn ? 'override' : 'computed'}</span></div>
-        <label className="check"><input type="checkbox" checked={waccOn} onChange={(e) => set('wacc_override', e.target.checked ? +(result?.wacc ?? 0.09).toFixed(4) : null)} /> Override WACC</label>
+        <div className="py-1 text-[.9rem]">WACC <strong>{fmtPct(waccOn ? a.wacc_override : result?.wacc, 2)}</strong> <Sub>{waccOn ? 'override' : 'computed'}</Sub></div>
+        <ToggleField id="wacc-override" kind="switch" checked={waccOn} onChange={(on) => set('wacc_override', on ? +(result?.wacc ?? 0.09).toFixed(4) : null)}>Override WACC</ToggleField>
         {waccOn
           ? <SliderField id="wacc_override" label="WACC" unit="pct" step={0.001} min={wlo} max={whi} value={a.wacc_override!} def={def.wacc_override} error={errors.wacc_override}
               onChange={(v) => set('wacc_override', v)} onReset={() => resetField('wacc_override')} />
           : WACC.map(field)}
       </Section>
       <Section title="Terminal value">
-        <div className="row"><span>Method</span>
-          <Toggle name="terminal_method" value={a.terminal_method} options={[['gordon', 'Gordon growth'], ['exit_multiple', 'Exit multiple']]} onChange={(v) => set('terminal_method', v)} />
+        <div className="flex items-center justify-between py-1.5 text-[.88rem]"><span>Method</span>
+          <Segmented label="Terminal value method" value={a.terminal_method} options={[['gordon', 'Gordon growth'], ['exit_multiple', 'Exit multiple']]} onChange={(v) => set('terminal_method', v)} />
         </div>
         {a.terminal_method === 'gordon' ? field(P('terminal_growth', 'Terminal growth', 0.0005)) : field({ key: 'exit_ebitda_multiple', label: 'Exit EV/EBITDA', step: 0.5, unit: 'x' })}
-        <label className="check"><input type="checkbox" checked={a.mid_year} onChange={(e) => set('mid_year', e.target.checked)} /> Mid-year discounting</label>
+        <ToggleField id="mid-year" kind="switch" checked={a.mid_year} onChange={(v) => set('mid_year', v)}>Mid-year discounting</ToggleField>
       </Section>
-    </aside>
+    </Card>
   )
 }

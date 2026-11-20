@@ -3,6 +3,7 @@ import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import './index.css'
+import { Loading } from './components/Loading'
 import { ErrorBoundary, NotFound } from './components/Shell'
 
 // One chunk per route: the Search page ships without the valuation UI or charts.
@@ -16,7 +17,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={qc}>
       <BrowserRouter>
         <ErrorBoundary>
-          <Suspense fallback={<div className="state" role="status"><span className="spinner" aria-hidden="true" />Loading…</div>}>
+          <Suspense fallback={<Loading>Loading…</Loading>}>
             <Routes>
               <Route path="/" element={<SearchPage />} />
               <Route path="/c/:ticker/:tab?" element={<CompanyPage />} />

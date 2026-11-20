@@ -25,4 +25,4 @@ export const UP_THRESHOLD = 0.15
 export const DOWN_THRESHOLD = -0.15
 /** Valuation colour: blue when cheap, orange when expensive, neutral in between (never red/green). */
 export const upsideClass = (u: number | null | undefined) =>
-  u == null ? '' : u >= UP_THRESHOLD ? 'undervalued' : u <= DOWN_THRESHOLD ? 'overvalued' : ''
+  u == null ? '' : u >= UP_THRESHOLD ? 'text-undervalued' : u <= DOWN_THRESHOLD ? 'text-overvalued' : ''

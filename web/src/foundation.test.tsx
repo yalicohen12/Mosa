@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CompanyReady } from './api/types'
 import { Tabs } from './components/Tabs'
-import { badgeLevel, dqLabel, toNotes } from './dataQuality'
+import { badgeLevel, badgeText, dqLabel, noteCount, toNotes } from './dataQuality'
 import fixture from './fixtures/company.json'
 import { fmtBig, fmtUsd, upsideClass } from './format'
 import { pickTicker } from './search'
@@ -77,7 +77,7 @@ describe('helpers', () => {
     expect(fmtBig(-1200)).toBe('−$1.2B')
   })
   it('colours valuation blue/orange and leaves the fair band neutral', () => {
-    expect([upsideClass(0.3), upsideClass(0), upsideClass(-0.3)]).toEqual(['undervalued', '', 'overvalued'])
+    expect([upsideClass(0.3), upsideClass(0), upsideClass(-0.3)]).toEqual(['text-undervalued', '', 'text-overvalued'])
   })
   it('Enter uses what was typed unless the hits answer it', () => {
     const hits = [{ ticker: 'AAPL', name: 'Apple' }]
@@ -96,6 +96,15 @@ describe('helpers', () => {
     expect(badgeLevel([], { level: 'low', reasons: [] })).toBe('warn')
     expect(badgeLevel([])).toBe('ok')
   })
+  it('header badge and notes summary agree: info-only is "N notes" (neutral), warnings say so', () => {
+    const info = toNotes([{ field: 'leases', severity: 'info', msg: 'a' }, { field: 'da', severity: 'info', msg: 'b' }])
+    expect(badgeLevel(info)).toBe('info')
+    expect(badgeText(info)).toBe('2 notes')
+    expect(noteCount(info.length)).toBe('2 notes') // same words in the panel summary, no "(no problems found)"
+    expect(badgeText(toNotes([{ field: 'nwc', severity: 'warn', msg: 'a' }, { field: 'da', severity: 'info', msg: 'b' }]))).toBe('1 warning')
+    expect(badgeText([], { level: 'low', reasons: [] })).toBe('Low confidence')
+    expect(badgeText([])).toBe('Data OK')
+  })
 })
 
 describe('routed tabs', () => {
@@ -107,22 +116,27 @@ describe('routed tabs', () => {
     </MemoryRouter>
   )
   afterEach(cleanup)
-  it('has the ARIA roles, roving tabindex and keeps the query string in tab links', () => {
+  it('has the ARIA roles, marks the routed tab selected and keeps the query string in tab links', () => {
     render(<App />)
-    expect(screen.getByRole('tablist')).toBeTruthy()
+    expect(screen.getByRole('tablist', { name: 'Valuation views' })).toBeTruthy()
     const t = screen.getAllByRole('tab')
-    expect(t.map((x) => x.getAttribute('tabindex'))).toEqual(['-1', '0', '-1'])
-    expect(t[1].getAttribute('aria-selected')).toBe('true')
+    expect(t.map((x) => x.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false'])
+    expect(t[1].getAttribute('aria-controls')).toBe(screen.getByRole('tabpanel').id)
     expect(t[2].getAttribute('href')).toBe('/c/AAPL/mc?s=bull')
   })
-  it('arrow keys move the route to the next / previous tab, wrapping', () => {
+  it('arrow keys move focus and the route to the next / previous tab, wrapping', async () => {
     render(<App />)
     const sel = () => screen.getAllByRole('tab').findIndex((x) => x.getAttribute('aria-selected') === 'true')
-    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' })
-    expect(sel()).toBe(2)
-    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' })
-    expect(sel()).toBe(0)
-    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowLeft' })
-    expect(sel()).toBe(2)
+    const press = async (key: string, to: number) => {
+      fireEvent.keyDown(screen.getAllByRole('tab')[sel()], { key })
+      await waitFor(() => expect(sel()).toBe(to))
+      expect(document.activeElement).toBe(screen.getAllByRole('tab')[to])
+    }
+    screen.getAllByRole('tab')[1].focus()
+    await press('ArrowRight', 2)
+    await press('ArrowRight', 0)
+    await press('ArrowLeft', 2)
+    await press('Home', 0)
+    await press('End', 2)
   })
 })

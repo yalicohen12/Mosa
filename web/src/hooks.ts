@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useCoalesced } from './live'
 import { buildSearch, type Origin, type Rec } from './urlstate'
 import { ApiError, getCompany, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
 import type { Assumptions, AxisSpec, RIAssumptions, SensParam } from './api/types'
@@ -63,23 +64,25 @@ function useLive<T>(q: { data: T | undefined; isFetching: boolean; error: Error 
 }
 
 export function useValuation(ticker: string, a: Assumptions | null) {
-  const d = useDebouncedValue(a, 150)
+  const [d, settle, pending] = useCoalesced(a, ticker)
   const q = useQuery({
     queryKey: ['valuation', ticker, JSON.stringify(d)],
     queryFn: ({ signal }) => getValuation(ticker, d!, signal),
     enabled: !!d, placeholderData: keepPreviousData, retry: false,
   })
-  return useLive(q, a !== d)
+  settle(q.isFetching)
+  return useLive(q, pending)
 }
 
 export function useRIValuation(ticker: string, a: RIAssumptions | null) {
-  const d = useDebouncedValue(a, 150)
+  const [d, settle, pending] = useCoalesced(a, ticker)
   const q = useQuery({
     queryKey: ['valuation-ri', ticker, JSON.stringify(d)],
     queryFn: ({ signal }) => getRIValuation(ticker, d!, signal),
     enabled: !!d, placeholderData: keepPreviousData, retry: false,
   })
-  return useLive(q, a !== d)
+  settle(q.isFetching)
+  return useLive(q, pending)
 }
 
 export const RI_AXES: { x: AxisSpec; y: AxisSpec } = {
@@ -88,13 +91,14 @@ export const RI_AXES: { x: AxisSpec; y: AxisSpec } = {
 }
 
 export function useRISensitivity(ticker: string, a: RIAssumptions | null) {
-  const d = useDebouncedValue(a, 300)
+  const [d, settle, pending] = useCoalesced(a, ticker)
   const q = useQuery({
     queryKey: ['sensitivity-ri', ticker, JSON.stringify(d)],
     queryFn: ({ signal }) => getSensitivity(ticker, { model: 'ri', assumptions: d!, ...RI_AXES }, signal),
     enabled: !!d, placeholderData: keepPreviousData, retry: false,
   })
-  return useLive(q, a !== d)
+  settle(q.isFetching)
+  return useLive(q, pending)
 }
 
 export const DEFAULT_AXES: { x: AxisSpec; y: AxisSpec } = {
@@ -103,21 +107,23 @@ export const DEFAULT_AXES: { x: AxisSpec; y: AxisSpec } = {
 }
 
 export function useSensitivity(ticker: string, a: Assumptions | null) {
-  const d = useDebouncedValue(a, 300)
+  const [d, settle, pending] = useCoalesced(a, ticker)
   const q = useQuery({
     queryKey: ['sensitivity', ticker, JSON.stringify(d)],
     queryFn: ({ signal }) => getSensitivity(ticker, { assumptions: d!, ...DEFAULT_AXES }, signal),
     enabled: !!d, placeholderData: keepPreviousData, retry: false,
   })
-  return useLive(q, a !== d)
+  settle(q.isFetching)
+  return useLive(q, pending)
 }
 
 export function useRelative(ticker: string, dcfWeight: number) {
-  const w = useDebouncedValue(dcfWeight, 300)
+  const [w, settle, pending] = useCoalesced(dcfWeight, ticker)
   const q = useQuery({
     queryKey: ['relative', ticker, w],
     queryFn: ({ signal }) => getRelative(ticker, w, signal),
     placeholderData: keepPreviousData, staleTime: 300e3, retry: false, // first call per ticker computes peers (~10 s)
   })
-  return { ...q, stale: w !== dcfWeight || (q.isFetching && !q.isPending) }
+  settle(q.isFetching)
+  return { ...q, stale: pending || (q.isFetching && !q.isPending) }
 }

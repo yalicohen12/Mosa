@@ -1,4 +1,5 @@
 """Run: .venv/bin/uvicorn app.main:app --reload  ->  http://localhost:8000 (API docs at /docs)"""
+import re
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -18,17 +19,31 @@ def health():
     return {"ok": True}
 
 
+# static file types: a miss on one of these is a real 404 (tickers such as BRK.B contain dots, so "has a dot" is not enough)
+_STATIC_EXT = re.compile(r"\.(m?js|css|map|png|jpe?g|gif|svg|ico|webp|avif|woff2?|ttf|otf|json|txt|xml|webmanifest|wasm|html?)$", re.I)
+
+
+def is_client_route(path: str) -> bool:
+    """True for paths the SPA router owns. /api and /assets misses, and missing static files, are not."""
+    path = path.lstrip("/")
+    if path in ("api", "assets") or path.startswith(("api/", "assets/")):
+        return False
+    return not _STATIC_EXT.search(path)
+
+
+class SPAFiles(StaticFiles):
+    """Client-side routes (/c/AAPL/dcf) have no file on disk: serve index.html so refresh and shared links work.
+    Other misses stay 404: after a redeploy, a stale tab's removed lazy chunk must get a 404, not index.html as JS."""
+    async def get_response(self, path, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as e:
+            if e.status_code == 404 and is_client_route(path):
+                return await super().get_response("index.html", scope)
+            raise
+
+
 # Production: serve the built frontend. In dev, Vite serves it and proxies /api here.
 _dist = Path(__file__).resolve().parent.parent / "web" / "dist"
 if _dist.is_dir():
-    class SPAFiles(StaticFiles):
-        """Client-side routes (/c/AAPL/dcf) have no file on disk: serve index.html so refresh and shared links work. /api misses stay 404."""
-        async def get_response(self, path, scope):
-            try:
-                return await super().get_response(path, scope)
-            except StarletteHTTPException as e:
-                if e.status_code == 404 and not path.startswith("api/"):
-                    return await super().get_response("index.html", scope)
-                raise
-
     app.mount("/", SPAFiles(directory=_dist, html=True), name="web")

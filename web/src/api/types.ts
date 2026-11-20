@@ -283,5 +283,5 @@ export interface RIValuation {
   tv_share: number
   rows: RIRow[]
   margin_of_safety: number | null
-  reverse: { roe_end_implied: number | null } | null
+  reverse: { roe_end?: { solved: boolean; implied: number | null; current: number }; cost_of_equity?: { solved: boolean; implied: number | null; current: number } } | null
 }

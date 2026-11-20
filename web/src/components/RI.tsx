@@ -143,7 +143,7 @@ export function RIHistoryChart({ company }: { company: CompanyRI }) {
   const ref = useEChart(option)
   return (
     <ChartFrame
-      chartRef={ref} height={chartHeight(compact)} status={s.labels.length ? 'ready' : 'empty'} message="No book-value history."
+      chartRef={ref} option={option} height={chartHeight(compact)} status={s.labels.length ? 'ready' : 'empty'} message="No book-value history."
       title="Book value, ROE and payout" sub="fiscal years; solid = $/share (left), dashed = % (right)"
       aria={`Book value per share, ROE, ROTCE and payout history for ${company.ticker}`}
     />

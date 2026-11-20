@@ -1,8 +1,8 @@
 // Pure ECharts option builders (no DOM, no React): tested in options.test.ts.
 // Conventions: price = neutral ink; value marks coloured by valuation semantics (blue cheap / orange dear, kit.valueColor);
 // "your value" = primary; stable series ids so merge-mode updates can tween; labels de-collided, never clipped.
-import type { MCResult, SensitivityGrid } from '../api/types'
-import { fmtPct, fmtSignedPct, fmtUsd } from '../format'
+import type { MCResult, MultStats, SensitivityGrid } from '../api/types'
+import { fmtPct, fmtSignedPct, fmtUsd, fmtX } from '../format'
 import type { ChartTheme } from '../theme'
 import { axisText, categoryAxis, fmtAxisUsd, FONT, niceBounds, refLine, spreadLabels, tooltip, valueAxis, valueColor } from './kit'
 
@@ -205,5 +205,43 @@ export function tornadoOption({ t, rows: raw, current, compact }: { t: ChartThem
         markLine: { symbol: 'none', silent: true, data: [refLine('xAxis', current, `DCF ${fmtUsd(current, 0)}`, t.accent, 'solid', { position: 'start' })] },
       },
     ],
+  }
+}
+
+// ---- one multiple: target vs peers ---------------------------------------------------------------------------------
+
+export interface MultipleInput {
+  t: ChartTheme
+  label: string
+  /** highest first (relative.multBars) */
+  bars: { ticker: string; v: number; target: boolean }[]
+  stats: MultStats | null
+  /** large = detail / expanded view (value labels, median label, bigger bars); false = small-multiples tile */
+  large: boolean
+  compact: boolean
+}
+
+/** Target bar colour: blue when its multiple is 15 %+ below the peer median (cheap), orange 15 %+ above, else primary. */
+export const targetColor = (v: number, median: number | undefined, t: ChartTheme) =>
+  median == null ? t.accent : v <= median * 0.85 ? t.under : v >= median / 0.85 ? t.over : t.accent
+
+export function multipleOption(i: MultipleInput) {
+  const { t, label, bars, stats, large, compact } = i
+  const fs = large ? 12 : 10
+  return {
+    grid: { left: large && !compact ? 64 : 52, right: large ? 52 : 40, top: large ? 22 : 6, bottom: 22 },
+    tooltip: tooltip(t, {
+      trigger: 'item',
+      formatter: (p: { dataIndex: number }) => `<strong>${bars[p.dataIndex].ticker}</strong>${bars[p.dataIndex].target ? ' (target)' : ''}<br/>${label} <b>${fmtX(bars[p.dataIndex].v)}</b>${stats ? `<br/>Peer median ${fmtX(stats.median)}` : ''}`,
+    }),
+    xAxis: valueAxis(t, (v) => `${v}x`, { min: 0, axisLabel: { ...axisText(t, fs), hideOverlap: true, formatter: (v: number) => `${v}x` } }),
+    yAxis: categoryAxis(t, bars.map((b) => b.ticker), { inverse: true, axisLabel: { ...axisText(t, fs), interval: 0, color: (_v: string, k: number) => (bars[k]?.target ? t.text : t.muted), fontWeight: 'normal' } }),
+    series: [{
+      id: 'mult', type: 'bar', barCategoryGap: large ? '30%' : '25%',
+      data: bars.map((b) => ({ value: b.v, itemStyle: { color: b.target ? targetColor(b.v, stats?.median, t) : t.muted, opacity: b.target ? 1 : 0.5, borderColor: b.target ? t.text : 'transparent', borderWidth: b.target ? 1.5 : 0 } })),
+      label: { show: large || bars.length <= 8, position: 'right', formatter: (p: { value: number }) => fmtX(p.value), color: t.muted, opacity: 1, fontSize: fs, fontFamily: FONT },
+      markArea: stats ? { silent: true, itemStyle: { color: t.accent, opacity: 0.1 }, data: [[{ xAxis: stats.p25 }, { xAxis: stats.p75 }]] } : undefined,
+      markLine: stats ? { symbol: 'none', silent: true, data: [{ xAxis: stats.median, lineStyle: { color: t.text, type: 'dashed', width: 1.5 }, label: { show: large, formatter: `median ${fmtX(stats.median)}`, position: 'start', color: t.text, fontSize: fs, fontFamily: FONT } }] } : undefined,
+    }],
   }
 }

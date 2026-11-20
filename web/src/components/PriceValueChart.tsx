@@ -17,7 +17,7 @@ export function PriceValueChart({ company, live, label = 'DCF' }: { company: Any
   const ref = useEChart(option)
   return (
     <ChartFrame
-      chartRef={ref} title="Price vs value" sub="5y weekly" height={height} status={company.price_history.length ? 'ready' : 'empty'}
+      chartRef={ref} option={option} title="Price vs value" sub="5y weekly" height={height} status={company.price_history.length ? 'ready' : 'empty'}
       message="No price history for this ticker."
       aria={`Price history against bear ${fmtUsd(sv.bear, 0)}, base ${fmtUsd(sv.base, 0)} and bull ${fmtUsd(sv.bull, 0)} values for ${company.ticker}; current price ${fmtUsd(company.price)}${live != null ? `, your ${label} value ${fmtUsd(live, 0)}` : ''}`}
     />

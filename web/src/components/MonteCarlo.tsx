@@ -148,7 +148,7 @@ function Histogram({ r }: { r: MCResult }) {
   const beyond = r.price != null && r.price > r.histogram.edges[r.histogram.edges.length - 1]
   return (
     <ChartFrame
-      chartRef={ref} height={chartHeight(compact)} status={r.histogram.counts.some((c) => c > 0) ? 'ready' : 'empty'} message="No draws to show."
+      chartRef={ref} option={option} height={chartHeight(compact)} status={r.histogram.counts.some((c) => c > 0) ? 'ready' : 'empty'} message="No draws to show."
       title="Histogram" sub={`${r.n.toLocaleString()} draws · blue = value above the price, orange = below · dashed median${beyond ? ` · price ${fmtUsd(r.price, 0)} lies beyond the right edge (P99)` : ''}`}
       aria={`Histogram of ${r.n} simulated values per share: median ${fmtUsd(r.percentiles.p50, 0)}, ${fmtPct(r.prob_above_price, 0)} of draws above the price${r.price != null ? ` of ${fmtUsd(r.price, 0)}` : ''}, DCF value ${fmtUsd(r.current_value, 0)}`}
     />
@@ -166,7 +166,7 @@ function Tornado({ r }: { r: MCResult }) {
   const ref = useEChart(option)
   return (
     <ChartFrame
-      chartRef={ref} height={chartHeight(compact)} status={rows.length ? 'ready' : 'empty'} message="No input swings to show."
+      chartRef={ref} option={option} height={chartHeight(compact)} status={rows.length ? 'ready' : 'empty'} message="No input swings to show."
       title="Tornado" sub="value swing per input at ±1 sd (or low/high), others at centre · % = share of variance"
       aria={`Tornado chart of value sensitivity per input; largest swing: ${rows[0]?.label ?? 'none'}`}
     />

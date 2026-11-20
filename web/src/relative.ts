@@ -1,4 +1,4 @@
-import type { BarKind, FieldBar, MultipleKey } from './api/types'
+import type { BarKind, FieldBar, MultipleKey, PeerRow } from './api/types'
 
 export const MULT: [MultipleKey, string][] = [
   ['pe', 'P/E'], ['pb', 'P/B'], ['ptbv', 'P/TBV'], ['ps', 'P/S'], ['ev_sales', 'EV/Sales'], ['ev_ebitda', 'EV/EBITDA'], ['ev_ebit', 'EV/EBIT'], ['ev_fcf', 'EV/FCF'],
@@ -36,3 +36,14 @@ export function fieldRows(bars: FieldBar[], mults: [MultipleKey, string][] = mul
 /** "top 3% of its own history" style text from a 0..1 percentile. */
 export const pctileText = (p: number | null | undefined) =>
   p == null ? '–' : p >= 0.995 ? 'at its 10y high' : p <= 0.005 ? 'at its 10y low' : `${Math.round(p * 100)}th pct`
+
+export interface MultBar { ticker: string; v: number; target: boolean }
+/** Target + peers for one multiple, highest first; n/m (null, non-finite or non-positive) values are left out. */
+export function multBars(ticker: string, target: number | null | undefined, peers: PeerRow[], k: MultipleKey): MultBar[] {
+  const ok = (v: number | null | undefined): v is number => v != null && Number.isFinite(v) && v > 0
+  const bars = peers.filter((p) => ok(p.multiples[k])).map((p) => ({ ticker: p.ticker, v: p.multiples[k] as number, target: false }))
+  if (ok(target)) bars.push({ ticker, v: target, target: true })
+  return bars.sort((a, b) => b.v - a.v)
+}
+/** Inline-chart height for a bar list: compact rows in the overview grid, roomy rows when large. */
+export const multHeight = (n: number, large: boolean) => Math.max(large ? 220 : 110, n * (large ? 28 : 15) + (large ? 44 : 34))

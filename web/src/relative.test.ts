@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldBar } from './api/types'
-import { axisName, fieldRows, multsFor, pctileText, weightName } from './relative'
+import { axisName, fieldRows, multBars, multHeight, multsFor, pctileText, weightName } from './relative'
+
+describe('multBars', () => {
+  const row = (ticker: string, pe: number | null) => ({ ticker, name: ticker, price: 1, market_cap: 1, multiples: { pe } as never })
+  it('sorts high to low, drops n/m peers and a non-positive target', () => {
+    const bars = multBars('X', 20, [row('A', 10), row('B', null), row('C', 30), row('D', -4)], 'pe')
+    expect(bars.map((b) => b.ticker)).toEqual(['C', 'X', 'A'])
+    expect(bars.filter((b) => b.target)).toHaveLength(1)
+    expect(multBars('X', null, [row('A', 10)], 'pe').some((b) => b.target)).toBe(false)
+  })
+  it('height grows with rows and large is taller', () => {
+    expect(multHeight(16, true)).toBeGreaterThan(multHeight(16, false))
+    expect(multHeight(0, false)).toBeGreaterThanOrEqual(110)
+  })
+})
 
 const b = (label: string, kind: FieldBar['kind']): FieldBar => ({ label, kind, low: 1, mid: 2, high: 3 })
 

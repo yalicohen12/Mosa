@@ -2,7 +2,32 @@ import { describe, expect, it } from 'vitest'
 import type { SensitivityGrid } from '../api/types'
 import type { ChartTheme } from '../theme'
 import { chartMotion, fmtAxisPct, fmtAxisUsd, niceBounds, spreadLabels, valueColor } from './kit'
-import { heatCss, heatmapOption, histogramOption, lerpGrid, priceValueOption, tornadoOption } from './options'
+import { heatCss, heatmapOption, histogramOption, lerpGrid, multipleOption, priceValueOption, targetColor, tornadoOption } from './options'
+
+describe('multipleOption', () => {
+  const bars = [{ ticker: 'AMD', v: 40, target: false }, { ticker: 'AAPL', v: 20, target: true }, { ticker: 'MSFT', v: 18, target: false }]
+  const stats = { n: 2, median: 29, p25: 20, p75: 40, min: 18, max: 40 }
+  it('one bar per company, target outlined and coloured by the median gap, median line + IQR band', () => {
+    const o = multipleOption({ t, label: 'P/E', bars, stats, large: true, compact: false }) as Any
+    const d = o.series[0].data
+    expect(d).toHaveLength(3)
+    expect(o.yAxis.data).toEqual(['AMD', 'AAPL', 'MSFT'])
+    expect(d[1].itemStyle.color).toBe(t.under) // 20 <= 29 * 0.85
+    expect(d[1].itemStyle.borderWidth).toBeGreaterThan(0)
+    expect(d[0].itemStyle.color).toBe(t.muted)
+    expect(o.series[0].markLine.data[0].xAxis).toBe(29)
+    expect(o.series[0].markArea.data[0]).toEqual([{ xAxis: 20 }, { xAxis: 40 }])
+  })
+  it('colours: dear = orange, in line = primary, no stats = primary; tiles hide the median label', () => {
+    expect(targetColor(40, 29, t)).toBe(t.over)
+    expect(targetColor(28, 29, t)).toBe(t.accent)
+    expect(targetColor(5, undefined, t)).toBe(t.accent)
+    const o = multipleOption({ t, label: 'P/E', bars, stats: null, large: false, compact: true }) as Any
+    expect(o.series[0].markLine).toBeUndefined()
+    const tile = multipleOption({ t, label: 'P/E', bars, stats, large: false, compact: true }) as Any
+    expect(tile.series[0].markLine.data[0].label.show).toBe(false)
+  })
+})
 
 const t: ChartTheme = { text: '#111', muted: '#666', border: '#ddd', surface: '#fff', accent: '#0a6', under: '#16b', over: '#c52', warn: '#a60', 'chart-line': '#345', 'heat-under': '#abe', 'heat-over': '#eb9' }
 // the option builders return plain objects; the tests read them loosely

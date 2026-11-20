@@ -55,4 +55,5 @@ npm --prefix web run lint                                          # oxlint
 ## Docs
 - [docs/README.md](docs/README.md): vision, architecture, models
 - [docs/plans/](docs/plans/): product, system, design and market plans
+- [docs/data/licensing.md](docs/data/licensing.md): data-source terms and what they allow (self-hosted vs hosted)
 - Work is tracked in [GitHub issues](https://github.com/yalicohen12/Mosa/issues)

@@ -11,9 +11,11 @@ export function Footer() {
         <Link className="text-primary" to="/methodology">Methodology</Link>
       </p>
       <p className="my-1.5 max-w-[80ch]">
-        Data: company filings via <a className="text-primary" href="https://www.sec.gov/edgar" rel="noreferrer">SEC EDGAR</a>, prices and peer data via Yahoo Finance (delayed, may be wrong),
-        rates via <a className="text-primary" href="https://fred.stlouisfed.org" rel="noreferrer">FRED</a>, industry benchmarks and risk premium from{' '}
-        <a className="text-primary" href="https://pages.stern.nyu.edu/~adamodar/" rel="noreferrer">Damodaran</a> (NYU Stern). Figures are not audited or guaranteed.
+        Fundamentals: <a className="text-primary" href="https://www.sec.gov/edgar" rel="noreferrer">SEC EDGAR</a>
+        {' · '}Rates: Board of Governors of the Federal Reserve System (H.15) via <a className="text-primary" href="https://fred.stlouisfed.org/series/DGS10" rel="noreferrer">FRED</a>
+        {' · '}Prices and sectors: Yahoo Finance, delayed, for personal use only
+        {' · '}Industry data: <a className="text-primary" href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datacurrent.html" rel="noreferrer">Aswath Damodaran</a>, NYU Stern.
+        {' '}Figures are not audited or guaranteed.
       </p>
     </footer>
   )

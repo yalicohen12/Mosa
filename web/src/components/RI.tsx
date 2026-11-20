@@ -57,12 +57,12 @@ export function RIPanel({ company, errors }: { company: CompanyRI; errors: Recor
   )
 }
 
-export function RIHeader({ company, result, notes }: { company: CompanyRI; result?: RIValuation; notes: Note[] }) {
+export function RIHeader({ company, result, notes, invalid }: { company: CompanyRI; result?: RIValuation; notes: Note[]; invalid?: boolean }) {
   const store = useRI()
   const up = result && company.price ? result.value_per_share / company.price - 1 : null
   return (
     <CompanyHeaderView
-      company={company} notes={notes} store={store} valueLabel="RI value"
+      company={company} notes={notes} store={store} valueLabel="RI value" invalid={invalid}
       value={result?.value_per_share} upside={up} mos={result?.margin_of_safety}
       tvBadge={result && result.tv_share > TV_WARN ? `Terminal value is ${fmtPct(result.tv_share, 0)} of the value` : null}
     />

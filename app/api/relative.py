@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.api import routes
+from app.api.errors import ApiError
 from app.data import multiples, peers, prices, service
 from app.data.errors import DataError
 from app.engine import relative
@@ -81,7 +82,7 @@ def relative_view(ticker: str, dcf_weight: float = Query(0.5, ge=0, le=1)):
         except DataError as e:
             raise routes._http(e) from e
         except ValueError as e:
-            raise HTTPException(422, str(e)) from e
+            raise ApiError(422, "invalid_data", str(e)) from e
     d = hit[1]
     sv = ctx.payload["scenario_values"]
     dcf = {"low": sv["bear"], "mid": sv["base"], "high": sv["bull"]}

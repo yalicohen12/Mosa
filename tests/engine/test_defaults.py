@@ -247,3 +247,19 @@ def test_nwc_default_ignores_long_term_securities():
     a0, *_ = derive_assumptions(plain, MACRO, base_from_fundamentals(plain, 50.0))
     a1, *_ = derive_assumptions(lts, MACRO, base_from_fundamentals(lts, 50.0))
     assert a1.nwc_pct_delta_rev == pytest.approx(a0.nwc_pct_delta_rev)
+
+
+def test_low_wacc_lowers_terminal_growth_instead_of_raising():
+    # high risk-free, minimum beta and ERP: WACC lands within 0.5 pt of the default g; the fix-up must run before validation (#194)
+    f = company(0.04, 0.22)
+    a, prov, dq, _ = derive_assumptions(f, MacroInputs(risk_free=0.06, erp=0.02, beta_adjusted=0.2), base_from_fundamentals(f, 20.0))
+    assert a.wacc + a.terminal_wacc_delta - a.terminal_growth >= 0.005 - 1e-9
+    assert any(d["field"] == "terminal_growth" for d in dq)
+
+
+def test_sign_flip_in_revenue_history_does_not_crash():
+    f = company(0.04, 0.22)
+    f.annual[0].income = f.annual[0].income.model_copy(update={"revenue": -1e9})  # a restated/negative first year
+    a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    assert isinstance(a.revenue_growth_y1, float)
+    assert any("CAGR undefined" in d["msg"] for d in dq)

@@ -109,7 +109,7 @@ def _build_inner(ticker: str, f) -> Ctx:
     if f.sector_model != "fcff" and f.sector_model != "residual_income":
         return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": unsupported_reason(f.sic), **meta})
     ri = f.sector_model == "residual_income"
-    base = None if ri else base_from_fundamentals(f, px.last_price, px.splits)
+    base = None if ri else base_from_fundamentals(f, px.last_price, px.splits, px.market_cap)
     dq = [{"field": x.field or x.code, "severity": x.severity, "msg": x.message or x.code} for x in f.quality.flags
           if x.severity in ("warn", "critical") and not x.code.startswith(("quarter_gap", "tag_fallback"))
           and not (x.code == "sector_unsupported" and f.sector_model == "residual_income")]

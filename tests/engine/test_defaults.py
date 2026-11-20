@@ -150,7 +150,8 @@ def test_utility_capex_fades_to_da_times_growth_others_unchanged():
         p.cashflow.capex = p.income.revenue * 0.12
     base = base_from_fundamentals(f, price=50.0)
     plain, *_ = derive_assumptions(f, MACRO, base)
-    assert plain.capex_pct_rev_end == plain.capex_pct_rev_start == pytest.approx(0.12)
+    assert plain.capex_pct_rev_start == pytest.approx(0.12)
+    assert plain.da_pct_rev_end <= plain.capex_pct_rev_end < plain.capex_pct_rev_start  # growth capex fades with growth (non-utility rule)
     f.sic = 4911
     u, prov, _, _ = derive_assumptions(f, MACRO, base)
     assert u.capex_pct_rev_start == pytest.approx(0.12)
@@ -215,3 +216,11 @@ def test_tax_provenance_says_clamped_only_when_clamped():
         p.income.income_tax = 60.0  # 60%: clamped to 35%
     _, prov, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
     assert "clamped" in prov["tax_rate"]
+
+
+def test_share_count_crosschecked_against_market_cap():
+    f = company(0.04, 0.22)  # shares from the fixture; a 4x market-cap implied count wins (multi-class filers like V)
+    ok = base_from_fundamentals(f, 50.0)
+    big = base_from_fundamentals(f, 50.0, market_cap=ok.diluted_shares * 1e6 * 50 * 4)
+    assert big.diluted_shares == pytest.approx(ok.diluted_shares * 4) and any("disagrees" in w for w in big.warnings)
+    assert base_from_fundamentals(f, 50.0, market_cap=ok.diluted_shares * 1e6 * 50 * 1.2).diluted_shares == ok.diluted_shares

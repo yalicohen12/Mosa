@@ -126,3 +126,8 @@ Effect on the universe: tech median base/price 0.49 -> 0.55; no other sector mov
 ## Unsupported by design
 
 `status: "unsupported"` (HTTP 200, with `reason`) is returned for: REITs (SIC 6798), insurers (SIC 63xx, residual income is out of scope), foreign private issuers with no us-gaap facts (IFRS filers), and filers with no usable US-GAAP revenue / share count / common equity. Unknown or delisted tickers stay a 404 (`ticker_not_found`). Asset managers (SIC 628x) are valued with the FCFF model; broker/dealers (6211, incl. BLK) stay on residual income, and a non-positive tangible equity falls back to total book with a critical flag.
+
+## 6e. Capex fade for growth capex, and share-count cross-check (2026-11-20)
+
+- **Capex:** when 3y mean capex exceeds D&A by more than 15% and growth is above terminal, the terminal capex ratio is `D&A + (capex - D&A) x (terminal g / year-1 g)`. Net investment scales with growth, so it cannot stay at the AI/build-out level for 10 years plus the terminal year (ORCL held 40% of revenue in perpetuity: $7 vs a $103 price; now $147). Utilities keep their own D&A x (1+g) rule. Universe effect: |log(base/price)| > ln 3 outliers 38 -> 34, median 0.90 -> 0.94, tech 0.55 -> 0.60, profitable-but-negative 5 -> 3 (report: docs/validation/universe-2026-11-20-capex.md).
+- **Shares:** if the SEC share count differs from Yahoo market cap / price by more than 1.5x either way, the implied count is used and a warning added (Visa's XBRL has one share class only: $1,651 -> $396 vs a $407 price).

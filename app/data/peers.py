@@ -102,7 +102,7 @@ def company_row(ticker: str, model: str = "fcff") -> dict:
                "multiples": relative.fin_multiples(relative.fin_metrics(f.financials, b), px.last_price), "flags": []}
         _row_cache[ticker] = (time.time(), row, model)
         return row
-    base = base_from_fundamentals(f, px.last_price, px.splits)
+    base = base_from_fundamentals(f, px.last_price, px.splits, px.market_cap)
     row = {"ticker": ticker, "name": f.name, "price": px.last_price, "market_cap": px.last_price * base.diluted_shares,  # $M
            "multiples": relative.current_multiples(ttm_metrics(f), base, px.last_price),
            "flags": [x.code for x in f.quality.flags if x.code == "da_partial" or x.code.startswith("ttm_da")]}  # EV/EBITDA caveats

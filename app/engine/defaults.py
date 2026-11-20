@@ -223,6 +223,12 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         prov["capex_pct_rev_start"] = f"utility: max(3y mean capex, D&A) / revenue = {cx:.1%}"
         prov["capex_pct_rev_end"] = f"utility: D&A x (1 + terminal growth) = {cx_end:.1%}"
         note("capex", "regulated utility: capex fades from the current build-out to D&A x (1+g) over the horizon", "info")
+    elif cx > da * 1.15 and g1 > 0.025:
+        # growth capex scales with growth: net investment (capex - D&A) shrinks in proportion as growth fades to the terminal rate
+        gT = _clamp(min(0.025, rf - 0.0025), *LIMITS["terminal_growth"])
+        cx_end = da + (cx - da) * _clamp(gT / g1, 0.0, 1.0)
+        prov["capex_pct_rev_end"] = f"D&A + net capex x (terminal g / year-1 g) = {cx_end:.1%} (3y mean capex {cx:.1%})"
+        note("capex", f"capex {cx:.1%} of revenue is above D&A {da:.1%}; net investment fades with growth to {cx_end:.1%} by the terminal year", "info")
 
     # --- NWC = (current assets ex cash - current liabilities ex current debt)
     nwcs = []

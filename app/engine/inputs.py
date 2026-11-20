@@ -20,7 +20,7 @@ class BaseInputs:  # $M / M shares
     warnings: tuple[str, ...] = ()
 
 
-def base_from_fundamentals(f: Fundamentals, price: float | None, splits=()) -> BaseInputs:
+def base_from_fundamentals(f: Fundamentals, price: float | None, splits=(), market_cap: float | None = None) -> BaseInputs:
     """`splits`: [(date, ratio)] from prices. Yahoo prices are split-adjusted, so shares reported before a split must be scaled to match."""
     ttm = f.ttm or (f.annual[-1] if f.annual else None)
     if ttm is None or ttm.income.revenue is None:
@@ -45,6 +45,10 @@ def base_from_fundamentals(f: Fundamentals, price: float | None, splits=()) -> B
     if ratio != 1.0:
         sh *= ratio
         warn.append(f"share count scaled x{ratio:g} for a stock split after the latest filing")
+    if market_cap and price and price > 0 and not 1 / 1.5 < sh / (market_cap / price) < 1.5:
+        # SEC counts can cover one share class only (Visa: class A, multi-class XBRL dimensions); Yahoo's market cap covers all
+        warn.append(f"SEC share count {sh / 1e6:,.0f}M disagrees with market cap / price ({market_cap / price / 1e6:,.0f}M); using the latter")
+        sh = market_cap / price
     for field, v in (("debt", b.total_debt), ("cash", b.cash_and_investments)):
         if v is None:
             warn.append(f"{field} missing; treated as 0")

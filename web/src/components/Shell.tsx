@@ -1,13 +1,14 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { DISCLAIMER } from '../legal/disclaimer'
 
 export function Footer() {
   return (
     <footer className="mx-auto mt-6 max-w-[1500px] border-t border-border p-4 text-[.8rem] text-muted-foreground">
       <p className="my-1.5 max-w-[80ch]">
-        <strong>Not investment advice.</strong> Mosa is a modelling tool: values are estimates from the assumptions shown, not recommendations
-        or price targets. Do your own research; you are responsible for your decisions.
+        <strong>Not investment advice.</strong> {DISCLAIMER} Values are estimates, not price targets; you are responsible for your decisions.{' '}
+        <Link className="text-primary" to="/methodology">Methodology</Link>
       </p>
       <p className="my-1.5 max-w-[80ch]">
         Data: company filings via <a className="text-primary" href="https://www.sec.gov/edgar" rel="noreferrer">SEC EDGAR</a>, prices and peer data via Yahoo Finance (delayed, may be wrong),
@@ -20,10 +21,13 @@ export function Footer() {
 
 export function NotFound() {
   return (
-    <main className="mx-auto max-w-[560px] p-4 pt-[12vh]">
-      <h1 className="text-2xl font-semibold">Page not found</h1>
-      <p className="mt-2 text-muted-foreground">That address does not exist. <Link className="text-primary" to="/">Search for a company</Link>.</p>
-    </main>
+    <>
+      <main className="mx-auto max-w-[560px] p-4 pt-[12vh]">
+        <h1 className="text-2xl font-semibold">Page not found</h1>
+        <p className="mt-2 text-muted-foreground">That address does not exist. <Link className="text-primary" to="/">Search for a company</Link>.</p>
+      </main>
+      <Footer />
+    </>
   )
 }
 

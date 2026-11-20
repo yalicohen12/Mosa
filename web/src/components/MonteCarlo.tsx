@@ -1,3 +1,4 @@
+import { InlineDisclaimer } from './Disclaimer'
 import { useEffect, useMemo, useState } from 'react'
 import type { Model, MCConfig, MCResult, MCVarName, MCVariable, ReverseSolve } from '../api/types'
 import { fmtPct, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
@@ -237,6 +238,7 @@ export function MonteCarloTab({ ticker, model = 'fcff' }: { ticker: string; mode
         </Alert>}
         {!r && !mc.error && <Loading skeleton="tab">Running simulation…</Loading>}
         {r && <>
+          <InlineDisclaimer />
           <Headline r={r} />
           <Histogram r={r} />
           <div className="grid grid-cols-1 items-start gap-3.5 min-[1100px]:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">

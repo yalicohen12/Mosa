@@ -1,3 +1,4 @@
+import { InlineDisclaimer } from './Disclaimer'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, putPeers } from '../api/client'
@@ -85,6 +86,7 @@ function BlendCard({ r, w, setW, ri, stale }: { r: RelativeReady; w: number; set
         <dt>{valueName(ri)}</dt>
         <dd>{r.dcf ? `${fmtUsd(r.dcf.low, 0)} / ${fmtUsd(r.dcf.mid, 0)} / ${fmtUsd(r.dcf.high, 0)}` : 'unavailable'}; relative {r.relative_value ? `${fmtUsd(r.relative_value.low, 0)} / ${fmtUsd(r.relative_value.mid, 0)} / ${fmtUsd(r.relative_value.high, 0)}` : 'unavailable'}.</dd>
       </dl>
+      <InlineDisclaimer className="mt-2" />
     </Card>
   )
 }

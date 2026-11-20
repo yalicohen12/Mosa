@@ -1,0 +1,30 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { acknowledgeNotice, DISCLAIMER, DISCLAIMER_SHORT, noticeAcknowledged } from '../legal/disclaimer'
+
+/** One-line reminder placed next to headline outputs (Monte Carlo, blended value). */
+export function InlineDisclaimer({ className }: { className?: string }) {
+  return (
+    <p className={cn('m-0 text-xs text-muted-foreground', className)}>
+      {DISCLAIMER_SHORT} <Link className="text-primary" to="/methodology">How this is calculated</Link>
+    </p>
+  )
+}
+
+/** First-visit notice. Not a modal: it never blocks the page, and it stays dismissed (per browser) once acknowledged. */
+export function FirstVisitNotice() {
+  const [open, setOpen] = useState(() => !noticeAcknowledged())
+  if (!open) return null
+  return (
+    <section aria-label="Disclaimer" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur-sm">
+      <div className="mx-auto flex max-w-[1100px] flex-col gap-2 text-sm sm:flex-row sm:items-center sm:gap-4">
+        <p className="m-0 flex-1">
+          <strong>Before you start.</strong> {DISCLAIMER} <Link className="text-primary" to="/methodology">Methodology</Link>
+        </p>
+        <Button onClick={() => { acknowledgeNotice(); setOpen(false) }}>I understand</Button>
+      </div>
+    </section>
+  )
+}

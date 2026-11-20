@@ -21,7 +21,11 @@ DUR = {
     "gross_reported": ["GrossProfit"],
     "ebit": ["OperatingIncomeLoss"],
     "da": ["DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet",
-           "DepreciationAndAmortization", "Depreciation"],
+           "DepreciationAndAmortization"],
+    # D&A components, used only when no combined D&A tag exists (MSFT, AVGO, ORCL, AMD report them as separate lines).
+    # OtherDepreciationAndAmortization already includes depreciation (AMD), so the larger of the two is taken, never the sum.
+    "da_dep": ["OtherDepreciationAndAmortization", "Depreciation"],
+    "da_intang": ["AmortizationOfIntangibleAssets"],
     "sbc": ["ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"],
     "interest_expense": ["InterestExpenseNonoperating", "InterestExpense", "InterestExpenseDebt", "InterestAndDebtExpense"],
     "pretax_income": ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
@@ -91,9 +95,10 @@ DUR.update(RI_DUR)
 DUR.update(ADJ)
 INST.update(RI_INST)
 RI_FIELDS = {*RI_DUR, *RI_INST}
-MAX_PICK = {"cogs"}  # some filers tag a small sub-item under the first tag (CAT: 49M vs CostOfRevenue 44.8B) -> take the largest
+MAX_PICK = {"cogs", "da_dep"}  # some filers tag a small sub-item under the first tag (CAT: 49M vs CostOfRevenue 44.8B) -> take the largest
 CORE = ["revenue", "net_income", "cfo", "ebit", "pretax_income"]  # fields that define fiscal periods
-FLOW = ["revenue", "cogs", "ebit", "da", "sbc", "interest_expense", "pretax_income", "income_tax",
+DA_PARTS = ("da_dep", "da_intang")
+FLOW = ["revenue", "cogs", "ebit", "da", *DA_PARTS, "sbc", "interest_expense", "pretax_income", "income_tax",
         "net_income", "diluted_shares", "cfo", "capex", "gross_reported", *ADJ]
 
 
@@ -329,8 +334,11 @@ def _mk(vals: dict, bs: BalanceSheet) -> tuple[IncomeStmt, CashFlow]:
     ebit = vals.get("ebit")
     if ebit is None:
         ebit = _derived_ebit(vals)[0]
+    da = vals.get("da")
+    if da is None and vals.get("da_dep") is not None:  # no combined D&A tag: depreciation + intangible amortization
+        da = vals["da_dep"] + (vals.get("da_intang") or 0.0)
     inc = IncomeStmt(revenue=rev, cogs=cogs, gross_profit=(rev - cogs) if rev is not None and cogs is not None else None,
-                     ebit=ebit, da=vals.get("da"), sbc=vals.get("sbc"), interest_expense=vals.get("interest_expense"),
+                     ebit=ebit, da=da, sbc=vals.get("sbc"), interest_expense=vals.get("interest_expense"),
                      pretax_income=vals.get("pretax_income"), income_tax=vals.get("income_tax"),
                      net_income=vals.get("net_income"), diluted_shares=vals.get("diluted_shares"))
     cfo, capex = vals.get("cfo"), vals.get("capex")
@@ -520,7 +528,7 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
         e, s = latest_fy.period.end, latest_fy.period.start
         ctx.balance(e, record=True)
         for f in DUR:
-            if f in RI_FIELDS or f in ADJ:
+            if f in RI_FIELDS or f in ADJ or f in DA_PARTS:
                 continue
             r = ctx.dur(f, e, "FY", s)
             if r:
@@ -532,8 +540,16 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
             removed = _derived_ebit({f: (ctx.dur(f, e, "FY", s) or Row(0, e, e, "", None)).val for f in (*ADJ, "pretax_income", "interest_expense")})[1]
             msg = "pretax + interest" + "".join(f"; removed {k[4:]}={v:g}" for k, v in removed.items())
             flags.append(Flag(code="ebit_derived", severity="warn", field="ebit", message=msg, period=e))
-        if ctx.tags_used.get("da") == "Depreciation":
-            flags.append(Flag(code="da_partial", severity="warn", field="da", message="only Depreciation tag found", period=e))
+        if "da" not in ctx.tags_used and inc.da is not None:
+            dep, intang = ctx.dur("da_dep", e, "FY", s), ctx.dur("da_intang", e, "FY", s)
+            if dep:
+                ctx.tags_used["da"] = dep.tag + (f" + {intang.tag}" if intang else "")
+            if intang:
+                flags.append(Flag(code="da_components", severity="info", field="da",
+                                  message=f"D&A = {ctx.tags_used['da']} (no combined D&A tag)", period=e))
+            else:
+                flags.append(Flag(code="da_partial", severity="warn", field="da",
+                                  message=f"only {ctx.tags_used.get('da', 'depreciation')} found; intangible amortization missing", period=e))
         if inc.sbc is None:
             flags.append(Flag(code="sbc_missing", severity="warn", field="sbc", period=e))
         if inc.interest_expense is None:

@@ -1,4 +1,4 @@
-# Valuations – Documentation Index
+# Mosa – Documentation Index
 
 Personal stock valuation tool (Alpha Spread-style) for US large/mid caps, with user-adjustable assumptions and Monte Carlo analysis.
 
@@ -8,6 +8,7 @@ Personal stock valuation tool (Alpha Spread-style) for US large/mid caps, with u
 | [architecture/](architecture/) | How it fits together: [overview](architecture/overview.md), [data layer](architecture/data-layer.md), [engine](architecture/engine.md), [API](architecture/api.md), [frontend](architecture/frontend.md), [decisions](architecture/decisions.md) |
 | [models/](models/) | Valuation methodology: [FCFF DCF](models/dcf-fcff.md), [residual income](models/residual-income.md), [relative valuation](models/relative-valuation.md), [Monte Carlo](models/monte-carlo.md) |
 | [data/](data/) | [sources & gaps](data/sources.md), [XBRL tag mapping](data/tag-mapping.md) |
-| [roadmap/](roadmap/) | [phases and to-dos](roadmap/todo.md) |
+| [plans/](plans/) | Forward plans: [master plan](plans/00-master-plan.md), product, market, business, architecture, design, motion, web platform, engine review, bug bash, features |
+| [roadmap/](roadmap/) | [phases and to-dos](roadmap/todo.md) (historical, superseded by GitHub issues) |
 
-Start with `goal/vision.md`, then `architecture/overview.md`. Work tracking lives only in `roadmap/todo.md`.
+Start with `goal/vision.md`, then `architecture/overview.md`, then `plans/00-master-plan.md`. Work is tracked in [GitHub issues](https://github.com/yalicohen12/Mosa/issues), not in Markdown.

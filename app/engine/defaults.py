@@ -37,8 +37,7 @@ CYCLICAL_PEAK_CONVERGE = 3  # years for a peak margin to fall to target (default
 
 # PLACEHOLDERS (judgement, not calibrated; see docs/models/default-assumptions.md section 6d)
 TERMINAL_BETA = 1.0  # a firm in stable growth looks like the market: betas above this revert to it in the terminal stage only
-GROWTH_HOLD_ROIC_MULT = 1.5  # ROIC above this x WACC = durable excess returns (non-cyclical only)
-GROWTH_HOLD_YEARS = 3  # such a firm keeps its year-1 growth this many extra years before the linear fade starts
+TERMINAL_ROIC_SPREAD = 0.03  # terminal ROIC <= WACC + 3 pts: durable but not unlimited excess returns
 
 
 def is_cyclical(sic: int | None) -> bool:
@@ -218,14 +217,14 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     cx_end = cx
     if is_utility(f.sic):
         # rate-base build-out: capex >> D&A today can't be perpetual (a perpetuity of it gives negative FCFF); fade to D&A x (1+g)
-        cx_end = da * (1 + _clamp(min(0.025, rf - 0.0025), *LIMITS["terminal_growth"]))
+        cx_end = da * (1 + _clamp(rf - 0.0025, *LIMITS["terminal_growth"]))
         cx = max(cx, da)  # also floors tag-gap capex (AEP) at D&A
         prov["capex_pct_rev_start"] = f"utility: max(3y mean capex, D&A) / revenue = {cx:.1%}"
         prov["capex_pct_rev_end"] = f"utility: D&A x (1 + terminal growth) = {cx_end:.1%}"
         note("capex", "regulated utility: capex fades from the current build-out to D&A x (1+g) over the horizon", "info")
     elif cx > da * 1.15 and g1 > 0.025:
         # growth capex scales with growth: net investment (capex - D&A) shrinks in proportion as growth fades to the terminal rate
-        gT = _clamp(min(0.025, rf - 0.0025), *LIMITS["terminal_growth"])
+        gT = _clamp(rf - 0.0025, *LIMITS["terminal_growth"])
         cx_end = da + (cx - da) * _clamp(gT / g1, 0.0, 1.0)
         prov["capex_pct_rev_end"] = f"D&A + net capex x (terminal g / year-1 g) = {cx_end:.1%} (3y mean capex {cx:.1%})"
         note("capex", f"capex {cx:.1%} of revenue is above D&A {da:.1%}; net investment fades with growth to {cx_end:.1%} by the terminal year", "info")
@@ -265,20 +264,19 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     prov["risk_free"] = "FRED 10y Treasury"
     prov["equity_risk_premium"] = "Damodaran implied ERP" if macro.erp != 0.045 else "default 4.5% (no Damodaran file)"
 
-    tg = _clamp(min(0.025, rf - 0.0025), *LIMITS["terminal_growth"])
-    prov["terminal_growth"] = "min(2.5%, risk-free - 0.25%)"
+    tg = _clamp(rf - 0.0025, *LIMITS["terminal_growth"])
+    prov["terminal_growth"] = "risk-free - 0.25% (Damodaran: stable growth <= risk-free); ROIC-linked reinvestment pays for it"
     em = _clamp(macro.industry_ev_ebitda if macro.industry_ev_ebitda else 12.0, 6.0, 25.0)
     prov["exit_ebitda_multiple"] = "Damodaran industry EV/EBITDA" if macro.industry_ev_ebitda else "default 12x (no industry data)"
 
-    # competitive-advantage period: durable excess returns (ROIC well above WACC) keep growth at its year-1 level longer
-    hold = 0
+    # terminal ROIC (Damodaran): growth in perpetuity must be paid for; excess returns fade toward WACC (competition)
     bs = fy[-1].balance if fy else None
     ic = None if bs is None else sum(x or 0.0 for x in (bs.equity, bs.total_debt, bs.operating_leases, bs.finance_leases, bs.nci)) - (bs.cash_and_investments or 0.0)
     roic = start * (1 - tax) * base.revenue_ttm * 1e6 / ic if ic and ic > 0 else None  # base.revenue_ttm is $M, balance sheet is $
     wacc_est = (1 - dw) * (rf + beta * macro.erp) + dw * kd * (1 - tax)
-    if not cyc and roic is not None and roic > GROWTH_HOLD_ROIC_MULT * wacc_est and g1 > 0.05:
-        hold = GROWTH_HOLD_YEARS
-        prov["growth_hold_years"] = f"PLACEHOLDER: ROIC {roic:.0%} > {GROWTH_HOLD_ROIC_MULT} x WACC {wacc_est:.1%}: growth held {hold} extra years before fading"
+    roic_t = _clamp(roic if roic is not None else wacc_est + TERMINAL_ROIC_SPREAD, wacc_est, wacc_est + TERMINAL_ROIC_SPREAD)
+    prov["terminal_roic"] = (f"PLACEHOLDER: current ROIC {'n/a' if roic is None else f'{roic:.0%}'} faded to WACC {wacc_est:.1%} + at most "
+                             f"{TERMINAL_ROIC_SPREAD:.0%}; terminal reinvestment = g / ROIC x NOPAT")
 
     def lim(name, x):
         lo, hi = LIMITS[name]
@@ -291,7 +289,7 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         capex_pct_rev_start=lim("capex_pct_rev_start", cx), capex_pct_rev_end=lim("capex_pct_rev_end", cx_end),
         nwc_pct_delta_rev=nwc, sbc_pct_rev=lim("sbc_pct_rev", sbc), risk_free=lim("risk_free", rf), beta=beta,
         equity_risk_premium=lim("equity_risk_premium", macro.erp), cost_of_debt_pretax=lim("cost_of_debt_pretax", kd), debt_weight=dw,
-        terminal_growth=tg, exit_ebitda_multiple=em, terminal_wacc_delta=twd, growth_hold_years=hold)
+        terminal_growth=tg, exit_ebitda_multiple=em, terminal_wacc_delta=twd, terminal_roic=roic_t)
     if a.wacc + a.terminal_wacc_delta - a.terminal_growth < MIN_SPREAD:  # keep the default valid
         a = a.model_copy(update={"terminal_growth": a.wacc + a.terminal_wacc_delta - MIN_SPREAD})
         note("terminal_growth", "terminal growth lowered to stay 0.5 pt below WACC")

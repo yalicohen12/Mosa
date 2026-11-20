@@ -151,7 +151,7 @@ def test_utility_capex_fades_to_da_times_growth_others_unchanged():
     base = base_from_fundamentals(f, price=50.0)
     plain, *_ = derive_assumptions(f, MACRO, base)
     assert plain.capex_pct_rev_start == pytest.approx(0.12)
-    assert plain.da_pct_rev_end <= plain.capex_pct_rev_end < plain.capex_pct_rev_start  # growth capex fades with growth (non-utility rule)
+    assert plain.da_pct_rev_end <= plain.capex_pct_rev_end <= plain.capex_pct_rev_start  # fades only when growth > terminal g
     f.sic = 4911
     u, prov, _, _ = derive_assumptions(f, MACRO, base)
     assert u.capex_pct_rev_start == pytest.approx(0.12)
@@ -196,15 +196,19 @@ def test_terminal_beta_reverts_only_above_market():
     assert lo.terminal_wacc_delta == 0  # low betas are a business-model property: no reversion
 
 
-def test_growth_hold_needs_high_roic_and_raises_value():
-    high, prov = _derive(0.12, 0.30, 1.0)  # ROIC ~37% vs WACC ~9%
-    low, _ = _derive(0.12, 0.05, 1.0)  # ROIC ~6%
-    assert high.growth_hold_years > 0 and "PLACEHOLDER" in prov["growth_hold_years"]
-    assert low.growth_hold_years == 0
-    base = base_from_fundamentals(company(0.12, 0.30), 50.0)
-    held = value(base, high, reverse=False).value_per_share
-    assert held > value(base, high.model_copy(update={"growth_hold_years": 0}), reverse=False).value_per_share
-
+def test_terminal_roic_charges_for_growth():
+    f = company(0.04, 0.22)
+    base = base_from_fundamentals(f, price=50.0)
+    a, prov, *_ = derive_assumptions(f, MACRO, base)
+    assert a.terminal_roic and prov["terminal_roic"]
+    legacy = a.model_copy(update={"terminal_roic": None})
+    tight = a.model_copy(update={"terminal_roic": 0.10})
+    loose = a.model_copy(update={"terminal_roic": 0.60})
+    v = lambda x: value(base, x, reverse=False)
+    assert v(tight).value_per_share < v(loose).value_per_share  # lower ROIC = more reinvestment per unit of growth
+    r = v(loose).forecast_terminal
+    assert r.fcff == pytest.approx(r.nopat * (1 - a.terminal_growth / 0.60), rel=1e-6)
+    assert v(legacy).value_per_share > 0
 
 def test_tax_provenance_says_clamped_only_when_clamped():
     f = company(0.06, 0.2)

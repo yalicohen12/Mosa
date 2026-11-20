@@ -19,7 +19,7 @@ Stack: **Vite + React + TypeScript + Apache ECharts** (via `echarts-for-react` o
 Line (price/value), football field (floating bars), heatmap (sensitivity), histogram (MC), tornado (horizontal bars), fan chart for forecast bands.
 
 ## Conventions
-Dark/light via CSS variables, mobile-friendly layout. UI is Tailwind CSS v4 + shadcn/ui (Radix primitives), see [ADR 012](decisions.md) (supersedes the earlier "plain CSS, no component library" note).
+Dark/light via CSS variables, mobile-friendly layout. UI is Tailwind CSS v4 + shadcn/ui (Radix primitives), see [ADR 013](decisions.md) (supersedes the earlier "plain CSS, no component library" note).
 
 ## Implementation notes (2026-11-20)
 Built in `web/src`: `store.ts` (zustand), `hooks.ts` (debounce + queries), `bounds.ts` (slider limits from API), `theme.ts` (chart colours from CSS variables), `components/` (AssumptionPanel, SliderField, Results, both charts), `pages/Pages.tsx`. Fixtures in `src/fixtures/` run with `VITE_USE_FIXTURES=1`. Checks: `npx tsc --noEmit`, `npx vitest run` (6 tests), `npm run build`. Run the app with `./dev.sh` (API :8000, Vite :5173 with `/api` proxy); production: `npm --prefix web run build` then uvicorn serves `web/dist`.

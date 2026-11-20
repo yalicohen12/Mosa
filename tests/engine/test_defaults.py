@@ -119,3 +119,14 @@ def test_cyclical_sic_secular_grower_is_not_capped():
     a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
     assert a.revenue_growth_y1 > 0.15 and "cyclical" not in prov["revenue_growth_y1"]
     assert any("secular grower" in d["msg"] for d in dq)
+
+
+def test_commodity_producer_growth_capped_lower_than_other_cyclicals():
+    from app.engine.defaults import COMMODITY_GROWTH_CAP
+    f = company(0.20, 0.10)
+    f.sic = 1311  # oil & gas
+    a, prov, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.revenue_growth_y1 == COMMODITY_GROWTH_CAP
+    f.sic = 3674  # semis keep the looser cap
+    b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert b.revenue_growth_y1 > COMMODITY_GROWTH_CAP

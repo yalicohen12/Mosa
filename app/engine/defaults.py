@@ -28,6 +28,8 @@ CYCLICAL_SIC = [(1000, 1499), (2800, 2829), (2860, 2899), (2900, 2999), (3300, 3
 
 
 CYCLICAL_GROWTH_CAP = 0.15  # placeholders, not data: see docs/models/dcf-fcff.md
+COMMODITY_SIC = [(1000, 1499), (2900, 2999)]  # oil/gas, mining, refining: revenue follows price, not volume
+COMMODITY_GROWTH_CAP = 0.04  # placeholder ~ nominal GDP: the 5y CAGR starts at the 2020 trough
 SECULAR_CAGR = 0.25  # placeholder: above this (and always profitable) a cyclical-SIC name is not treated as cyclical
 CYCLICAL_PEAK_CONVERGE = 3  # years for a peak margin to fall to target (default 5)
 
@@ -106,7 +108,8 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     else:
         g1, prov["revenue_growth_y1"] = 0.05, "no history: 5% placeholder"
         note("revenue_growth_y1", "no usable revenue history; growth is a placeholder", "critical")
-    ghi = CYCLICAL_GROWTH_CAP if cyc else 0.30  # PLACEHOLDER cap for cyclicals: trailing revenue is usually near a peak
+    commodity = cyc and f.sic is not None and any(lo <= f.sic <= hi for lo, hi in COMMODITY_SIC)
+    ghi = COMMODITY_GROWTH_CAP if commodity else CYCLICAL_GROWTH_CAP if cyc else 0.30  # PLACEHOLDER cap for cyclicals: trailing revenue is usually near a peak
     g1c = _clamp(g1, -0.10, ghi)
     if g1c != g1:
         prov["revenue_growth_y1"] += f" (clamped to [-10%, {ghi:.0%}]" + ("; cyclical placeholder cap)" if cyc else ")")

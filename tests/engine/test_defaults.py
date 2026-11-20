@@ -169,3 +169,14 @@ def test_commodity_margin_target_ignores_boom_years():
     f.sic = 3674  # other cyclicals keep the all-years median
     b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
     assert b.ebit_margin_target > a.ebit_margin_target
+
+
+def test_industry_beta_is_relevered_and_regression_wins():
+    f = company(0.05, 0.2)
+    base = base_from_fundamentals(f, 100.0)
+    m = MacroInputs(risk_free=0.045, erp=0.05, industry_beta=0.8)
+    a, prov, _, _ = derive_assumptions(f, m, base)
+    de = (base.debt + base.leases) / (base.diluted_shares * 100.0)
+    assert a.beta == pytest.approx(0.8 * (1 + (1 - a.tax_rate) * de), rel=0.02) and "relevered" in prov["beta"]
+    b, _, _, _ = derive_assumptions(f, MacroInputs(risk_free=0.045, erp=0.05, beta_adjusted=1.1, industry_beta=0.8), base)
+    assert b.beta == 1.1

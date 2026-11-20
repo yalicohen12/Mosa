@@ -15,7 +15,7 @@ class MacroInputs:
     risk_free: float
     erp: float
     beta_adjusted: float | None = None
-    industry_beta: float | None = None
+    industry_beta: float | None = None  # Damodaran UNLEVERED beta; relevered to the company's D/E in derive_assumptions
     industry_ev_ebitda: float | None = None
 
 
@@ -232,14 +232,17 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         note("nwc", "working-capital tags missing; using 5% of revenue change")
 
     # --- discount rate
-    beta = macro.beta_adjusted if macro.beta_adjusted is not None else macro.industry_beta
+    mcap = (base.price or 0) * base.diluted_shares
+    dw = _clamp((base.debt + base.leases) / (base.debt + base.leases + mcap), 0, 0.60) if mcap else 0.0
+    beta = macro.beta_adjusted
+    if beta is None and macro.industry_beta is not None:  # Hamada: unlevered x (1 + (1-t) D/E), market D/E incl. leases, same D/E as debt_weight
+        beta = macro.industry_beta * (1 + (1 - tax) * dw / (1 - dw))
     if beta is None:
         beta = 1.0
         note("beta", "no regression or industry beta; using 1.0")
     beta = _clamp(beta, *LIMITS["beta"])
-    prov["beta"] = "Blume-adjusted 5y weekly regression vs SPY" if macro.beta_adjusted is not None else "industry beta / 1.0 fallback"
-    mcap = (base.price or 0) * base.diluted_shares
-    dw = _clamp((base.debt + base.leases) / (base.debt + base.leases + mcap), 0, 0.60) if mcap else 0.0
+    prov["beta"] = ("Blume-adjusted 5y weekly regression vs SPY" if macro.beta_adjusted is not None else
+                    "Damodaran industry unlevered beta relevered at market D/E" if macro.industry_beta is not None else "1.0 fallback")
     prov["debt_weight"] = "(debt + leases) / (debt + leases + market cap), capped at 60%"
     prov["risk_free"] = "FRED 10y Treasury"
     prov["equity_risk_premium"] = "Damodaran implied ERP" if macro.erp != 0.045 else "default 4.5% (no Damodaran file)"

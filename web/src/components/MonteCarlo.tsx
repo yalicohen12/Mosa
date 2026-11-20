@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Model, MCConfig, MCResult, MCVarName, MCVariable, ReverseSolve } from '../api/types'
 import { fmtPct, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
-import { addPair, hasPair, isEdited, isStale, mcKey, mcRun, mcReset, MC_VARS, patchVar, removePair, setRho, switchDist } from '../mc'
+import { addPair, hasPair, isEdited, isStale, mcKey, mcRun, mcResetAction, MC_VARS, patchVar, removePair, setRho, switchDist } from '../mc'
 import { useAssumptions, useMC, useRI } from '../store'
 import { histogramOption, tornadoOption } from '../charts/options'
 import { useChartTheme, useCompact, useEChart } from '../theme'
@@ -215,7 +215,7 @@ export function MonteCarloTab({ ticker, model = 'fcff' }: { ticker: string; mode
           <Button variant="default" onClick={() => void mcRun(ticker, model)} disabled={mc.busy || !a}>
             {mc.busy && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}Run simulation
           </Button>
-          <Button disabled={mc.busy || !a} onClick={() => a && void mcReset(ticker, a, model)}>Reset distributions</Button>
+          <Button disabled={mc.busy || !a} onClick={() => a && void mcResetAction(ticker, a, model)}>Reset distributions</Button>
         </div>
         <div className="mb-2 flex gap-3 text-[.88rem]">
           <label className="flex items-center gap-1.5">Draws <Input className="w-24 text-right tabular-nums" type="number" min={500} max={50000} step={500} value={mc.n} onChange={(e) => mc.patch({ n: Math.min(50000, Math.max(500, Math.round(+e.target.value) || 500)) })} /></label>

@@ -46,13 +46,40 @@ export function addPair(c: MCConfig, a: MCVarName, b: MCVarName, rho = 0.3): MCC
 
 const msg = (e: unknown) => (e instanceof ApiError ? (typeof e.detail === 'string' ? e.detail : Object.values(e.fieldErrors()).join('; ')) : (e as Error).message)
 
+// One MC operation (run or reset) at a time: a new one aborts the previous request, and a completion only touches the
+// store while it is still the latest operation for the ticker on screen. Without this, a run that finished after a
+// ticker switch cleared the new ticker's busy flag or showed the old ticker's error.
+let seq = 0
+let inflight: AbortController | null = null
+interface Op { signal: AbortSignal; live: () => boolean }
+function begin(ticker: string): Op {
+  inflight?.abort()
+  const ctl = new AbortController()
+  inflight = ctl
+  const id = ++seq
+  return { signal: ctl.signal, live: () => id === seq && useMC.getState().ticker === ticker }
+}
+
 /** Re-centre the distributions on the current assumptions (also discards edits). */
-export async function mcReset(ticker: string, a: Assumptions | RIAssumptions, model: Model = 'fcff') {
-  const st = useMC.getState()
-  const cfg = await getMCDefaults(ticker, a, model)
-  if (useMC.getState().ticker !== ticker) return null
-  st.patch({ config: cfg, defaults: cfg, defaultsKey: JSON.stringify(a) })
+export async function mcReset(ticker: string, a: Assumptions | RIAssumptions, model: Model = 'fcff', op?: Op) {
+  const cfg = await getMCDefaults(ticker, a, model, op?.signal)
+  if (op ? !op.live() : useMC.getState().ticker !== ticker) return null
+  useMC.getState().patch({ config: cfg, defaults: cfg, defaultsKey: JSON.stringify(a) })
   return cfg
+}
+
+/** The Reset button: same busy / error handling as a run, so Run can't race it and a 422 shows in the banner. */
+export async function mcResetAction(ticker: string, a: Assumptions | RIAssumptions, model: Model = 'fcff') {
+  const op = begin(ticker)
+  const { patch } = useMC.getState()
+  patch({ busy: true, error: null })
+  try {
+    await mcReset(ticker, a, model, op)
+  } catch (e) {
+    if (op.live()) patch({ error: msg(e) })
+  } finally {
+    if (op.live()) patch({ busy: false })
+  }
 }
 
 /** Run with the current assumptions. Untouched distributions are re-centred first; edited ones are kept as typed. */
@@ -60,18 +87,19 @@ export async function mcRun(ticker: string, model: Model = 'fcff') {
   const { patch } = useMC.getState()
   const a = model === 'ri' ? useRI.getState().assumptions : useAssumptions.getState().assumptions
   if (!a) return
+  const op = begin(ticker)
   patch({ busy: true, error: null })
   try {
     const { defaults, defaultsKey } = useMC.getState()
     let { config } = useMC.getState()
-    if (!config || !isEdited(config, defaults) && defaultsKey !== JSON.stringify(a)) config = await mcReset(ticker, a, model)
+    if (!config || !isEdited(config, defaults) && defaultsKey !== JSON.stringify(a)) config = await mcReset(ticker, a, model, op)
     if (!config) return
     const { n, seed } = useMC.getState()
-    const res = await runMC(ticker, { ...(model === 'ri' && { model }), assumptions: a, config, n, seed })
-    if (useMC.getState().ticker === ticker) patch({ result: res, ranKey: mcKey(a, config, n, seed) })
+    const res = await runMC(ticker, { ...(model === 'ri' && { model }), assumptions: a, config, n, seed }, op.signal)
+    if (op.live()) patch({ result: res, ranKey: mcKey(a, config, n, seed) })
   } catch (e) {
-    patch({ error: msg(e) })
+    if (op.live()) patch({ error: msg(e) })
   } finally {
-    patch({ busy: false })
+    if (op.live()) patch({ busy: false })
   }
 }

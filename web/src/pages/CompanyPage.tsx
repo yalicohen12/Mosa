@@ -15,6 +15,7 @@ import { ResultsCol } from '../components/Bits'
 import { AssumptionsLayout } from '../components/AssumptionsLayout'
 import { ScenarioChips, ScenarioStatus } from '../components/ScenarioStatus'
 import { SavedScenariosCard } from '../components/SavedScenarios'
+import { WatchButton } from '../components/Watchlist'
 import { SnapshotsCard } from '../components/Snapshots'
 import { StickyVerdictBar, SummaryTab, VerdictHero } from '../components/Summary'
 import { Loading } from '../components/Loading'
@@ -113,7 +114,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
       {summary
         ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />
         : <><CompanyHeader company={company} result={val.data} notes={notes} invalid={isInputError(val.error)} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
-      <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
+      <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<><WatchButton ticker={company.ticker} /><CopyLink /></>}>
         {summary && <SummaryTab vm={vm} notes={notes} model="fcff" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useAssumptions.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} />} />}
         {tab === 'overview' && (
           <div className="flex flex-col gap-3.5">
@@ -169,7 +170,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
       {summary
         ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />
         : <><RIHeader company={company} result={val.data} notes={notes} invalid={isInputError(val.error)} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
-      <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
+      <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<><WatchButton ticker={company.ticker} /><CopyLink /></>}>
         {summary && <SummaryTab vm={vm} notes={notes} model="ri" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useRI.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label="RI" />} />}
         {tab === 'overview' && <div className="flex flex-col gap-3.5"><PriceValueChart company={company} live={val.data?.value_per_share} label="RI" /><RIHistoryChart company={company} /></div>}
         <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>

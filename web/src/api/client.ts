@@ -1,4 +1,4 @@
-import type { Assumptions, Company, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult } from './types'
+import type { Assumptions, Company, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
 
 const FIX = import.meta.env.VITE_USE_FIXTURES === '1'
 
@@ -157,6 +157,46 @@ export async function createSnapshot(ticker: string, assumptions: Assumptions | 
     return s
   }
   return req(`/api/companies/${encodeURIComponent(ticker)}/snapshots`, post({ assumptions, ...(label && { label }) }))
+}
+
+// ---- watchlist (one list per install) ----
+const fixtureWatch: WatchRow[] = []
+
+export async function getWatchlist(signal?: AbortSignal): Promise<Watchlist> {
+  if (FIX) { await sleep(150); return { rows: [...fixtureWatch], theses: 0, kept_current: 0 } }
+  return req('/api/watchlist', { signal })
+}
+
+/** Idempotent: adding a watched ticker returns its row unchanged. */
+export async function watch(ticker: string): Promise<WatchRow> {
+  if (FIX) {
+    await sleep(150)
+    const have = fixtureWatch.find((r) => r.ticker === ticker)
+    if (have) return have
+    const r: WatchRow = { ticker, name: null, price: 180, value: 200, margin_of_safety: 0.1, latest_filing: '2026-10-31', seen_filing: '2026-10-31',
+      new_filing: false, added_at: new Date().toISOString(), last_snapshot_at: null, last_snapshot_value: null, error: null }
+    fixtureWatch.push(r)
+    return r
+  }
+  return req(`/api/watchlist/${encodeURIComponent(ticker)}`, { method: 'PUT' })
+}
+
+/** Removing a ticker that is not watched is not an error. */
+export async function unwatch(ticker: string): Promise<void> {
+  if (FIX) { await sleep(100); const i = fixtureWatch.findIndex((r) => r.ticker === ticker); if (i >= 0) fixtureWatch.splice(i, 1); return }
+  const r = await fetch(`/api/watchlist/${encodeURIComponent(ticker)}`, { method: 'DELETE' })
+  if (!r.ok && r.status !== 404) throw new ApiError(r.status, r.statusText)
+}
+
+export async function markSeen(ticker: string): Promise<WatchRow> {
+  if (FIX) {
+    await sleep(100)
+    const r = fixtureWatch.find((x) => x.ticker === ticker)
+    if (!r) throw new ApiError(404, 'not on the watchlist')
+    Object.assign(r, { seen_filing: r.latest_filing, new_filing: false })
+    return r
+  }
+  return req(`/api/watchlist/${encodeURIComponent(ticker)}/seen`, { method: 'POST' })
 }
 
 // ---- named scenarios (saved assumption sets) ----

@@ -292,6 +292,29 @@ export interface RIValuation {
   reverse: { roe_end?: { solved: boolean; implied: number | null; current: number }; cost_of_equity?: { solved: boolean; implied: number | null; current: number } } | null
 }
 
+/** One watched company. value = today's scenario-weighted default value; new_filing = filed since you last looked. */
+export interface WatchRow {
+  ticker: string
+  name: string | null
+  price: number | null
+  value: number | null
+  margin_of_safety: number | null
+  latest_filing: string | null
+  seen_filing: string | null
+  new_filing: boolean
+  added_at: string
+  last_snapshot_at: string | null
+  last_snapshot_value: number | null
+  error: string | null
+}
+
+/** theses = watched companies with a snapshot; kept_current = of those, re-checked since their latest filing (or it is < 30 days old). */
+export interface Watchlist {
+  rows: WatchRow[]
+  theses: number
+  kept_current: number
+}
+
 /** A named, editable assumption set saved for one company ("my bull case"). */
 export interface SavedScenario {
   id: string

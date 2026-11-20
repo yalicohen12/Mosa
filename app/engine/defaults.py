@@ -22,6 +22,14 @@ class MacroInputs:
 LOSS_MAKER_TARGET = 0.10  # placeholder target EBIT margin for companies with no profitable history
 
 
+# SIC ranges of strongly cyclical industries: oil/gas and mining, chemicals (ex pharma), refining, metals, semis and equipment, autos, shipping
+CYCLICAL_SIC = [(1000, 1499), (2800, 2829), (2860, 2899), (2900, 2999), (3300, 3399), (3550, 3559), (3572, 3572), (3670, 3679), (3710, 3719), (4400, 4499)]
+
+
+def is_cyclical(sic: int | None) -> bool:
+    return sic is not None and any(lo <= sic <= hi for lo, hi in CYCLICAL_SIC)
+
+
 def _clamp(x: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, x))
 
@@ -70,7 +78,11 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         cagr, label = (fy[-1].income.revenue / fy[-4].income.revenue) ** (1 / 3) - 1, "3y CAGR"
     prev = build_ttm(f.quarterly[-8:-4]) if len(f.quarterly) >= 8 else None
     yoy = _ratio(ttm.income.revenue, prev.income.revenue) - 1 if ttm and prev and prev.income.revenue else None
-    if cagr is not None and yoy is not None and yoy > 3 * max(cagr, 0.05):
+    cyc = is_cyclical(f.sic)
+    if cyc and cagr is not None:
+        g1 = cagr
+        prov["revenue_growth_y1"] = f"{label} {cagr:.1%} (cyclical industry: single-year growth ignored)"
+    elif cagr is not None and yoy is not None and yoy > 3 * max(cagr, 0.05):
         # yoy far above trend = rebound from a trough, not a growth rate to compound
         g1 = cagr
         prov["revenue_growth_y1"] = f"{label} {cagr:.1%} (TTM yoy {yoy:.1%} ignored: >3x trend, likely a rebound)"
@@ -99,13 +111,25 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     if start is None:
         start = statistics.median(hist) if hist else 0.10
         note("ebit_margin_start", "no TTM EBIT; using historical median or 10%")
-    target = _clamp(statistics.median(hist) if hist else start, start - 0.05, start + 0.05)
+    through = [m for m in (margin(p) for p in fy) if m is not None]
+    if cyc and len(through) >= 4:  # through-cycle: median of all fiscal years, NOT tied to today's (peak or trough) margin
+        target = statistics.median(through)
+    else:
+        target = _clamp(statistics.median(hist) if hist else start, start - 0.05, start + 0.05)
     raw_target, target = target, _clamp(target, -0.10, 0.60)
     prov["ebit_margin_start"] = f"TTM EBIT margin {start:.1%}" + (" (+ lease interest add-back)" if base.leases else "")
-    prov["ebit_margin_target"] = f"median of {len(hist)} margins, kept within +/-5 pt of start"
+    prov["ebit_margin_target"] = (f"through-cycle: median of {len(through)} fiscal-year margins (cyclical industry)" if cyc and len(through) >= 4
+                                  else f"median of {len(hist)} margins, kept within +/-5 pt of start")
+    if cyc and len(through) >= 4 and abs(start - target) > 0.10:
+        note("ebit_margin_target", f"cyclical industry: current margin {start:.0%} is far from the through-cycle {target:.0%}; "
+                                   "the default assumes a return to the average (reached over 5 years)", "info")
     if target != raw_target:
         prov["ebit_margin_target"] += f" (clamped from {raw_target:.1%} to [-10%, 60%])"
     converge = 5
+    if cyc and target < LOSS_MAKER_TARGET <= start:  # profitable now but a loss-heavy history (e.g. spin-off years): floor, don't call it a loss-maker
+        note("ebit_margin_target", f"through-cycle median {target:.0%} is distorted by loss years; floored at {LOSS_MAKER_TARGET:.0%}. Set your own", "warn")
+        prov["ebit_margin_target"] += f" (floored at {LOSS_MAKER_TARGET:.0%}: history contains loss years)"
+        target = LOSS_MAKER_TARGET
     if target < LOSS_MAKER_TARGET:  # a history-based target can't make a loss-maker profitable: use a visible placeholder
         prov["ebit_margin_target"] = (f"PLACEHOLDER {LOSS_MAKER_TARGET:.0%}: company is loss-making, so history gives no path to profit. "
                                       "This is your assumption, not data; set your own")

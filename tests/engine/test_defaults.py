@@ -61,3 +61,18 @@ def test_margin_clamp_is_reported_in_provenance():
     f = company(0.10, 0.75)
     a, prov, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
     assert a.ebit_margin_target == 0.60 and "clamped" in prov["ebit_margin_target"]
+
+
+def test_cyclical_uses_through_cycle_margin_not_peak():
+    from app.engine.defaults import is_cyclical
+    assert is_cyclical(3674) and is_cyclical(3572) and is_cyclical(1311) and not is_cyclical(3571) and not is_cyclical(2834) and not is_cyclical(None)
+    f = company(0.10, 0.20)
+    for p in f.annual[-2:]:  # peak: last two fiscal years at 70%
+        p.income.ebit = p.income.revenue * 0.70
+    f.ttm.income.ebit = f.ttm.income.revenue * 0.70
+    f.sic = 3674
+    a, prov, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.ebit_margin_target < 0.40 and "through-cycle" in prov["ebit_margin_target"]
+    f.sic = 7372  # non-cyclical keeps the old rule: within 5pt of today's margin
+    b, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert b.ebit_margin_target >= 0.60

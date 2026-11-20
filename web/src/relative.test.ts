@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldBar } from './api/types'
-import { axisName, fieldRows, multBars, multHeight, multsFor, pctileText, weightName } from './relative'
+import { axisName, fieldRows, multBars, multHeight, multsFor, pctileText, peerDraftSeed, weightName } from './relative'
+
+describe('peer editor draft', () => {
+  const peers = (source: 'default' | 'custom') => ({
+    source, stats: {} as never,
+    rows: [{ ticker: 'MSFT', name: 'MSFT', price: 1, market_cap: 1, multiples: {} as never }],
+    skipped: [{ ticker: 'NEWCO', reason: 'no TTM/annual revenue' }],
+  })
+  it('keeps skipped tickers of a saved custom set, so the next Apply does not drop them', () => {
+    expect(peerDraftSeed(peers('custom'))).toEqual(['MSFT', 'NEWCO'])
+  })
+  it('does not add skipped default candidates', () => expect(peerDraftSeed(peers('default'))).toEqual(['MSFT']))
+})
 
 describe('multBars', () => {
   const row = (ticker: string, pe: number | null) => ({ ticker, name: ticker, price: 1, market_cap: 1, multiples: { pe } as never })

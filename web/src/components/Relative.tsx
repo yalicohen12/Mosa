@@ -6,7 +6,7 @@ import { AnimatedNumber, SPRING } from '../motion'
 import { fmtBig, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
 import { isWeightFallback, useDcfWeight } from '../dcfWeight'
 import { useRelative } from '../hooks'
-import { axisName, CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multBars, multHeight, multsFor, pctileText, valueName, weightName } from '../relative'
+import { axisName, CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multBars, multHeight, multsFor, pctileText, peerDraftSeed, valueName, weightName } from '../relative'
 import { multipleOption, targetColor } from '../charts/options'
 import { axisText, categoryAxis, fmtAxisUsd, tooltip, valueAxis } from '../charts/kit'
 import { useChartTheme, useCompact, useEChart } from '../theme'
@@ -49,7 +49,7 @@ export function RelativeTab({ company }: { company: AnyReady }) {
           <MultiplesVsPeers r={d} ticker={company.ticker} ri={ri} />
           <MultiplesTable r={d} company={company} ri={ri} />
           <HistoryCharts r={d} ri={ri} />
-          <PeersPanel r={d} ticker={company.ticker} fetching={q.isFetching} ri={ri} />
+          <PeersPanel r={d} ticker={company.ticker} ri={ri} />
           <p className="m-0 text-[.85em] text-muted-foreground">
             Caveats: peer sets are rough (industry lists padded by sector, picked by size) so edit them; own-history multiples use restated
             financials; EV excludes operating leases (ADR 011, consistent with US-GAAP EBITDA/EBIT after lease cost), unlike the DCF bridge.
@@ -222,10 +222,12 @@ function HistoryCharts({ r, ri }: { r: RelativeReady; ri: boolean }) {
   )
 }
 
-function PeersPanel({ r, ticker, fetching, ri }: { r: RelativeReady; ticker: string; fetching: boolean; ri: boolean }) {
+function PeersPanel({ r, ticker, ri }: { r: RelativeReady; ticker: string; ri: boolean }) {
   const MULTS = multsFor(ri)
   const qc = useQueryClient()
-  const current = useMemo(() => r.peers.rows.map((p) => p.ticker), [r.peers.rows])
+  // A saved override keeps tickers the server skipped (no data yet), so the next Apply doesn't silently drop them.
+  const current = useMemo(() => peerDraftSeed(r.peers), [r.peers])
+  const skipped = useMemo(() => new Map(r.peers.skipped.map((s) => [s.ticker, s.reason])), [r.peers.skipped])
   const [draft, setDraft] = useState<string[]>(current)
   const [input, setInput] = useState('')
   const [err, setErr] = useState<string | null>(null)
@@ -233,9 +235,11 @@ function PeersPanel({ r, ticker, fetching, ri }: { r: RelativeReady; ticker: str
   useEffect(() => setDraft(current), [key]) // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMutation({
     mutationFn: (t: string[] | null) => putPeers(ticker, t),
+    // returning the promise keeps the mutation pending until the new peer set has loaded; after that, refetches
+    // caused by the weight slider no longer lock the editor (isSuccess stayed true forever)
     onSuccess: () => qc.invalidateQueries({ queryKey: ['relative', ticker] }),
   })
-  const busy = m.isPending || (fetching && m.isSuccess)
+  const busy = m.isPending
   const dirty = draft.join(',') !== key
   const add = () => {
     const parts = input.toUpperCase().split(/[\s,;]+/).filter(Boolean)
@@ -267,7 +271,7 @@ function PeersPanel({ r, ticker, fetching, ri }: { r: RelativeReady; ticker: str
       <div className="mt-3 border-t border-border pt-2.5">
         <h3 className="mb-2.5 text-[.95rem]">Edit peer set</h3>
         <div className="flex flex-wrap items-center gap-1.5">
-          {draft.map((t) => <Badge key={t} variant="outline" className="py-0.5 pl-3 pr-1 text-[.85rem]">{t} <Button variant="ghost" size="icon" className="size-5 min-h-0 min-w-0" aria-label={`Remove ${t}`} disabled={busy} onClick={() => setDraft(draft.filter((d) => d !== t))}><X className="size-3" aria-hidden="true" /></Button></Badge>)}
+          {draft.map((t) => <Badge key={t} variant="outline" className="py-0.5 pl-3 pr-1 text-[.85rem]" title={skipped.get(t)}><span className={cn(skipped.has(t) && 'text-muted-foreground line-through')}>{t}</span> <Button variant="ghost" size="icon" className="size-5 min-h-0 min-w-0" aria-label={`Remove ${t}`} disabled={busy} onClick={() => setDraft(draft.filter((d) => d !== t))}><X className="size-3" aria-hidden="true" /></Button></Badge>)}
           {draft.length === 0 && <Sub>No peers: apply to reset to the default set.</Sub>}
         </div>
         <form className="mt-2 flex flex-wrap items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); add() }}>

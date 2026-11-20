@@ -50,6 +50,8 @@ def _mean(xs):
     xs = [x for x in xs if x is not None]
     return sum(xs) / len(xs) if xs else None
 
+SHARE_STEP, REV_DROP = 0.15, 0.25  # q/q thresholds for the separation warning
+
 
 def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) -> tuple[Assumptions, dict[str, str], list[dict], tuple[float, float] | None]:
     """-> (base Assumptions, provenance per field, data-quality notes [{field,severity,msg}], (bear, bull) target margins for cyclicals else None)."""
@@ -60,6 +62,15 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     last3 = fy[-3:]
     ttm = f.ttm or (fy[-1] if fy else None)
     rf = macro.risk_free
+
+    # corporate action / separation guard: big q/q steps in shares or revenue make TTM revenue and share count inconsistent
+    qs = [q.income for q in f.quarterly[-6:]]
+    for x, y in zip(qs, qs[1:]):
+        if (x.diluted_shares and y.diluted_shares and abs(y.diluted_shares / x.diluted_shares - 1) > SHARE_STEP) or \
+           (x.revenue and y.revenue and y.revenue / x.revenue - 1 < -REV_DROP):
+            note("diluted_shares", "diluted shares or quarterly revenue jumped between recent quarters: spin-off, separation or other corporate action suspected; "
+                 "TTM revenue, share count and net debt may be on different bases, so the valuation is unreliable", "critical")
+            break
 
     # --- discount-rate inputs first: cost of debt feeds the lease interest add-back used for margins
     debts = [p.balance.total_debt for p in fy[-3:] if p.balance.total_debt is not None]

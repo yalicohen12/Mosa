@@ -130,3 +130,16 @@ def test_commodity_producer_growth_capped_lower_than_other_cyclicals():
     f.sic = 3674  # semis keep the looser cap
     b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
     assert b.revenue_growth_y1 > COMMODITY_GROWTH_CAP
+
+
+def _with_quarters(f, shares, revs):
+    f.quarterly = [q.model_copy(update={"income": q.income.model_copy(update={"diluted_shares": s, "revenue": r})}) for q, s, r in zip(f.quarterly[-len(shares):], shares, revs)]
+    return f
+
+
+@pytest.mark.parametrize("shares,revs,flagged", [([1e9] * 4, [10, 10, 10, 10], False), ([1e9, 1e9, 5e8, 5e8], [10] * 4, True),
+                                                 ([1e9] * 4, [10, 10, 5, 5], True), ([1e9] * 4, [10, 9, 8, 7], False)])
+def test_separation_warning(shares, revs, flagged):
+    f = _with_quarters(company(0.04, 0.2), shares, revs)
+    _, _, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert any("corporate action" in d["msg"] for d in dq) is flagged

@@ -1,0 +1,118 @@
+"""Pure base-rate math over universe facts: per-company metrics by year, then a distribution for (metric, size bucket, SIC2).
+
+Size buckets use revenue in the metric's start year (the outside view asks "companies that started where this one is").
+Survivorship and acquisitions inflate growth rates; callers should show `n` and say so.
+"""
+from collections.abc import Iterable
+from dataclasses import dataclass
+
+import numpy as np
+
+REVENUE_TAGS = ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet"]  # first present wins
+EBIT, CAPEX = "OperatingIncomeLoss", "PaymentsToAcquirePropertyPlantAndEquipment"
+TAGS = [*REVENUE_TAGS, EBIT, CAPEX]
+
+# (label, lower bound, upper bound) in USD of start-year revenue
+SIZE_BUCKETS: list[tuple[str, float, float]] = [
+    ("<1B", 0.0, 1e9), ("1B-10B", 1e9, 1e10), ("10B-100B", 1e10, 1e11), ("100B+", 1e11, float("inf")),
+]
+# metric -> years between start and end (0 = a level, measured in a single year)
+METRICS: dict[str, int] = {
+    "rev_cagr_3y": 3, "rev_cagr_5y": 5, "ebit_margin": 0, "ebit_margin_change_5y": 5, "capex_pct_rev": 0,
+}
+PCTS = (5, 10, 25, 50, 75, 90, 95)
+
+
+@dataclass(frozen=True)
+class Distribution:
+    metric: str
+    size_bucket: str | None
+    sic2: int | None
+    n: int
+    percentiles: dict[str, float] | None  # None when n < min_n
+    first_year: int | None  # start years covered
+    last_year: int | None
+
+
+def year_of(period: str) -> int:
+    """CY2023 / CY2023Q4I -> 2023."""
+    return int(period[2:6])
+
+
+def size_bucket(revenue: float) -> str | None:
+    for label, lo, hi in SIZE_BUCKETS:
+        if lo <= revenue < hi:
+            return label
+    return None
+
+
+def panel(rows: Iterable[tuple[str, str, str, float]]) -> dict[str, dict[int, dict[str, float]]]:
+    """entity -> year -> {revenue, ebit, capex}; revenue takes the first tag present in REVENUE_TAGS order."""
+    raw: dict[str, dict[int, dict[str, float]]] = {}
+    for eid, tag, period, value in rows:
+        raw.setdefault(eid, {}).setdefault(year_of(period), {})[tag] = value
+    out: dict[str, dict[int, dict[str, float]]] = {}
+    for eid, years in raw.items():
+        for y, tags in years.items():
+            rev = next((tags[t] for t in REVENUE_TAGS if t in tags), None)
+            row: dict[str, float] = {}
+            if rev is not None:
+                row["revenue"] = rev
+            if EBIT in tags:
+                row["ebit"] = tags[EBIT]
+            if CAPEX in tags:
+                row["capex"] = tags[CAPEX]
+            out.setdefault(eid, {})[y] = row
+    return out
+
+
+def _margin(r: dict[str, float]) -> float | None:
+    rev, ebit = r.get("revenue"), r.get("ebit")
+    return ebit / rev if rev and rev > 0 and ebit is not None else None
+
+
+def observations(metric: str, data: dict[str, dict[int, dict[str, float]]]) -> list[tuple[str, int, float, float]]:
+    """(entity_id, start_year, start_revenue, value) for every company-year where the metric is defined."""
+    if metric not in METRICS:
+        raise ValueError(f"unknown metric {metric!r}; one of {sorted(METRICS)}")
+    span = METRICS[metric]
+    out: list[tuple[str, int, float, float]] = []
+    for eid, years in data.items():
+        for y0, r0 in years.items():
+            rev0 = r0.get("revenue")
+            if rev0 is None or rev0 <= 0:
+                continue
+            r1 = years.get(y0 + span) if span else r0
+            if r1 is None:
+                continue
+            v: float | None = None
+            if metric.startswith("rev_cagr"):
+                rev1 = r1.get("revenue")
+                v = (rev1 / rev0) ** (1 / span) - 1 if rev1 is not None and rev1 > 0 else None
+            elif metric == "ebit_margin":
+                v = _margin(r0)
+            elif metric == "ebit_margin_change_5y":
+                m0, m1 = _margin(r0), _margin(r1)
+                v = m1 - m0 if m0 is not None and m1 is not None else None
+            elif metric == "capex_pct_rev":
+                v = r0["capex"] / rev0 if "capex" in r0 else None
+            if v is not None and np.isfinite(v):
+                out.append((eid, y0, rev0, v))
+    return out
+
+
+def distribution(metric: str, data: dict[str, dict[int, dict[str, float]]], sic: dict[str, int], *,
+                 bucket: str | None = None, sic2: int | None = None, min_n: int = 10) -> Distribution:
+    """Empirical distribution of `metric` across company-years, filtered by start-year size bucket and 2-digit SIC."""
+    if bucket is not None and bucket not in {b[0] for b in SIZE_BUCKETS}:
+        raise ValueError(f"unknown size bucket {bucket!r}")
+    obs = [(y, v) for eid, y, rev0, v in observations(metric, data)
+           if (bucket is None or size_bucket(rev0) == bucket) and (sic2 is None or sic.get(eid, -1) // 100 == sic2)]
+    n = len(obs)
+    pct = None
+    if n >= min_n:
+        vals = np.array([v for _, v in obs])
+        pct = {f"p{q}": float(np.percentile(vals, q)) for q in PCTS}
+    years = [y for y, _ in obs]
+    return Distribution(metric=metric, size_bucket=bucket, sic2=sic2, n=n, percentiles=pct,
+                        first_year=min(years) if years else None, last_year=max(years) if years else None)

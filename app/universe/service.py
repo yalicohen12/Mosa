@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from app.data.errors import DataError
+from app.universe import baserates
 from app.universe.repository import UniverseRepository
 from app.universe.sources.base import UniverseSource
 
@@ -49,6 +50,16 @@ def refresh(source: UniverseSource, repo: UniverseRepository, years: list[int], 
         rep.rows += repo.save_job(source.market, source.source, job, facts, entities, now())
         rep.fetched += 1
     return rep
+
+
+def distribution(repo: UniverseRepository, metric: str, *, bucket: str | None = None, sic2: int | None = None,
+                 market: str = "US", min_n: int = 10) -> baserates.Distribution:
+    """Base-rate distribution for (metric, start-year size bucket, 2-digit SIC) from the stored universe."""
+    if metric not in baserates.METRICS:  # fail before reading the table
+        raise ValueError(f"unknown metric {metric!r}; one of {sorted(baserates.METRICS)}")
+    data = baserates.panel(repo.facts(market, baserates.TAGS))
+    sic = repo.sic_codes(market) if sic2 is not None else {}
+    return baserates.distribution(metric, data, sic, bucket=bucket, sic2=sic2, min_n=min_n)
 
 
 def enrich_sic(repo: UniverseRepository, market: str, lookup: SicLookup, limit: int) -> int:

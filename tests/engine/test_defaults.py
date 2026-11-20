@@ -82,7 +82,7 @@ def test_cyclical_uses_through_cycle_margin_not_peak():
 
 def test_cyclical_growth_capped_and_peak_margin_converges_faster():
     from app.engine.defaults import CYCLICAL_GROWTH_CAP, CYCLICAL_PEAK_CONVERGE
-    f = company(0.40, 0.20)
+    f = company(0.24, 0.20)
     for p in f.annual[-2:] + [f.ttm]:
         p.income.ebit = p.income.revenue * 0.70
     f.sic = 3674
@@ -111,3 +111,11 @@ def test_low_margin_profitable_company_keeps_its_margin():
     g = company(0.05, -0.05)
     b, prov, _, _ = derive_assumptions(g, MACRO, base_from_fundamentals(g, 100.0))
     assert b.ebit_margin_target == 0.10 and "PLACEHOLDER" in prov["ebit_margin_target"]
+
+
+def test_cyclical_sic_secular_grower_is_not_capped():
+    f = company(0.40, 0.30)  # NVDA-like: semis SIC, 40% CAGR, profitable every year
+    f.sic = 3674
+    a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.revenue_growth_y1 > 0.15 and "cyclical" not in prov["revenue_growth_y1"]
+    assert any("secular grower" in d["msg"] for d in dq)

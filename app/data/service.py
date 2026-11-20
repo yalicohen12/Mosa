@@ -1,0 +1,56 @@
+"""get_fundamentals orchestrator: resolve -> cache check -> fetch -> normalize -> store."""
+import logging
+from datetime import timedelta
+
+from app import config
+from app.data import cache, edgar, normalize
+from app.data.errors import DataError
+from app.data.models import Flag, Fundamentals
+
+log = logging.getLogger(__name__)
+TTL = timedelta(hours=24)
+
+
+def _stored(ticker: str) -> Fundamentals | None:
+    with cache.db() as con:
+        r = con.execute("SELECT payload, normalizer_version FROM fundamentals WHERE ticker=?", (ticker,)).fetchone()
+    if r and r[1] == config.NORMALIZER_VERSION:
+        return Fundamentals.model_validate_json(r[0])
+    return None
+
+
+def _store(f: Fundamentals) -> None:
+    with cache.db() as con:
+        con.execute("INSERT OR REPLACE INTO fundamentals VALUES (?,?,?,?,?)",
+                    (f.ticker, f.model_dump_json(), f.latest_filing.isoformat(), config.NORMALIZER_VERSION, f.as_of.isoformat()))
+
+
+def get_fundamentals(ticker: str, *, refresh: bool = False) -> Fundamentals:
+    ticker = ticker.upper()
+    cik, name = edgar.resolve_ticker(ticker)
+    key = f"companyfacts:{cik:010d}"
+    stored = _stored(ticker)
+    if stored and not refresh and cache.is_fresh(key, TTL):
+        return stored  # within 24h: zero network calls
+    try:
+        facts = edgar.fetch_companyfacts(cik, refresh=refresh or not cache.is_fresh(key, TTL))
+    except DataError:
+        if stored:
+            stored.quality.flags.append(Flag(code="stale_data:edgar", severity="warn", message="refresh failed, serving cache"))
+            return stored
+        raise
+    stale = not cache.is_fresh(key, TTL)  # fetch fell back to an old raw file
+    f = normalize.normalize(facts, ticker=ticker, cik=cik, name=name, sic=_sic(cik))
+    if stale:
+        f.quality.flags.append(Flag(code="stale_data:edgar", severity="warn", message="refresh failed, serving cache"))
+    else:
+        _store(f)  # ponytail: no separate "same filed -> only bump fetched_at" shortcut; renormalizing is cheap
+    return f
+
+
+def _sic(cik: int) -> int | None:
+    try:
+        s = edgar.fetch_submissions(cik).get("sic")
+        return int(s) if s else None
+    except DataError:
+        return None

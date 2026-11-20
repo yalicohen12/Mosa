@@ -1,0 +1,170 @@
+"""Canonical data models. USD whole dollars, shares in units, rates as decimals, missing = None (never 0)."""
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel
+
+
+class Flag(BaseModel):
+    code: str
+    severity: Literal["info", "warn", "critical"] = "info"
+    field: str | None = None
+    message: str = ""
+    period: date | None = None
+
+
+class Period(BaseModel):
+    start: date | None = None
+    end: date
+    kind: Literal["FY", "Q"]
+    fiscal_year: int
+    fiscal_quarter: int | None = None
+    filed: date                 # latest filing date of any fact feeding this period
+    first_filed: date | None = None  # earliest filing date (point-in-time multiples)
+    shares_filed: date | None = None  # filing the diluted share count comes from (split basis)
+    derived: bool = False
+
+
+class IncomeStmt(BaseModel):
+    revenue: float | None = None
+    cogs: float | None = None
+    gross_profit: float | None = None
+    ebit: float | None = None
+    da: float | None = None
+    sbc: float | None = None
+    interest_expense: float | None = None
+    pretax_income: float | None = None
+    income_tax: float | None = None
+    net_income: float | None = None
+    diluted_shares: float | None = None
+
+
+class BalanceSheet(BaseModel):
+    cash: float | None = None
+    short_term_investments: float | None = None
+    long_term_securities: float | None = None
+    debt_current: float | None = None
+    debt_noncurrent: float | None = None
+    finance_leases: float | None = None
+    operating_leases: float | None = None
+    total_assets: float | None = None
+    total_liabilities: float | None = None
+    equity: float | None = None
+    nci: float | None = None
+    current_assets: float | None = None
+    current_liabilities: float | None = None
+
+    @property
+    def total_debt(self) -> float | None:  # finance leases excluded (see spec 3.5)
+        if self.debt_current is None and self.debt_noncurrent is None:
+            return None
+        return (self.debt_current or 0.0) + (self.debt_noncurrent or 0.0)
+
+    @property
+    def cash_and_investments(self) -> float | None:
+        if self.cash is None and self.short_term_investments is None:
+            return None
+        return (self.cash or 0.0) + (self.short_term_investments or 0.0) + (self.long_term_securities or 0.0)
+
+
+class CashFlow(BaseModel):
+    cfo: float | None = None
+    capex: float | None = None   # POSITIVE = outflow
+    fcf: float | None = None
+
+
+class PeriodData(BaseModel):
+    period: Period
+    income: IncomeStmt = IncomeStmt()
+    balance: BalanceSheet = BalanceSheet()
+    cashflow: CashFlow = CashFlow()
+
+
+class Quality(BaseModel):
+    flags: list[Flag] = []
+    tags_used: dict[str, str] = {}
+
+
+class Fundamentals(BaseModel):
+    ticker: str
+    cik: int
+    name: str = ""
+    fiscal_year_end_month: int | None = None
+    currency: Literal["USD"] = "USD"
+    sector: str | None = None
+    industry: str | None = None
+    sic: int | None = None
+    sector_model: Literal["fcff", "residual_income", "unsupported"] = "fcff"
+    annual: list[PeriodData] = []
+    quarterly: list[PeriodData] = []
+    ttm: PeriodData | None = None
+    shares_outstanding: float | None = None
+    shares_outstanding_date: date | None = None
+    latest_filing: date
+    quality: Quality = Quality()
+    as_of: datetime
+
+
+class Bar(BaseModel):
+    date: date
+    open: float
+    high: float
+    low: float
+    close: float
+    adj_close: float
+    volume: float
+
+
+class PriceHistory(BaseModel):
+    ticker: str
+    bars: list[Bar]
+    splits: list[tuple[date, float]] = []
+    dividends: list[tuple[date, float]] = []
+    last_price: float
+    last_date: date
+    sector: str | None = None
+    industry: str | None = None
+    market_cap: float | None = None
+    flags: list[Flag] = []   # e.g. stale_data:yfinance
+
+
+class IndustryRow(BaseModel):
+    name: str
+    unlevered_beta: float | None = None
+    operating_margin: float | None = None
+    ev_ebitda: float | None = None
+    pe: float | None = None
+
+
+class Macro(BaseModel):
+    rf_10y: float
+    rf_date: date
+    erp: float
+    erp_year: int | None = None
+    industry: dict[str, IndustryRow] = {}
+    flags: list[Flag] = []
+
+
+class BetaResult(BaseModel):
+    raw: float
+    adjusted: float
+    r2: float
+    n_obs: int
+    window: tuple[date, date]
+    method: str
+
+
+class MultiplePoint(BaseModel):
+    date: date
+    price: float
+    market_cap: float | None = None
+    ev: float | None = None
+    pe: float | None = None
+    pb: float | None = None
+    ps: float | None = None
+    ev_sales: float | None = None
+    ev_ebitda: float | None = None
+    ev_ebit: float | None = None
+    ev_fcff: float | None = None

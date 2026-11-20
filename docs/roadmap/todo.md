@@ -1,5 +1,7 @@
 # Roadmap and To-dos
 
+> **Historical — superseded by GitHub issues (2026-11-20).** Every open item below now lives as an issue in [yalicohen12/Mosa issues](https://github.com/yalicohen12/Mosa/issues), and the forward plan is in [`../plans/`](../plans/00-master-plan.md). Do not add new items here; open an issue instead.
+
 Legend: [ ] todo, [x] done.
 
 ## Decisions

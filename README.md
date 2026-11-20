@@ -4,13 +4,52 @@ Know what a stock is worth, and how wrong you can be before you lose money.
 
 Self-hosted margin-of-safety stock valuation for US large and mid caps: scenario DCF, relative valuation and Monte Carlo, on free data (SEC EDGAR, Yahoo Finance, FRED). FastAPI + React.
 
+## Prerequisites
+- Python 3.12+ (tested on 3.14)
+- Node.js 20+ with npm
+
+## Setup (once)
+```bash
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt
+npm --prefix web ci
+```
+
 ## Run
 With [Tilt](https://tilt.dev) (recommended): copy `.env.example` to `.env`, set `SEC_USER_AGENT`, then
-```
+```bash
 tilt up        # Tilt UI :10350, API :8000, Mosa UI :5173; `tilt down` to stop
 ```
 The Tilt UI also has manual `tests-backend` and `tests-web` buttons. Without Tilt:
+```bash
+SEC_USER_AGENT="your name you@example.com" ./dev.sh   # API :8000, UI :5173
 ```
-SEC_USER_AGENT="your name you@example.com" ./dev.sh
+SEC EDGAR requires an identifying User-Agent (a name and an email address). `dev.sh` starts uvicorn with reload on `:8000` and Vite on `:5173`; Vite proxies `/api` to the API. Both bind `0.0.0.0`, so the app is reachable from your LAN and has no authentication.
+
+UI only, against bundled fixtures (no backend or network needed):
+```bash
+VITE_USE_FIXTURES=1 npm --prefix web run dev
 ```
-Docs: [docs/README.md](docs/README.md)
+
+Production-style: `npm --prefix web run build`, then run `.venv/bin/uvicorn app.main:app`; FastAPI serves `web/dist` on `:8000`.
+
+## Configuration
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `SEC_USER_AGENT` | yes | none | Identifies you to SEC EDGAR |
+| `DATA_DIR` | no | `./data` | SQLite cache, raw JSON, `peers.json`, Damodaran CSVs |
+| `FRED_API_KEY` | no | none | Unused: the FRED CSV endpoint needs no key |
+| `VITE_USE_FIXTURES` | no | unset | Frontend uses `web/src/fixtures/` instead of the API |
+
+## Tests
+```bash
+.venv/bin/pytest                                                   # offline tests
+RUN_NETWORK=1 SEC_USER_AGENT="..." .venv/bin/pytest -m network     # live data tests
+npm --prefix web test                                              # vitest
+npm --prefix web run lint                                          # oxlint
+```
+
+## Docs
+- [docs/README.md](docs/README.md): vision, architecture, models
+- [docs/plans/](docs/plans/): product, system, design and market plans
+- Work is tracked in [GitHub issues](https://github.com/yalicohen12/Mosa/issues)

@@ -1,0 +1,55 @@
+# XBRL Tag Mapping
+
+`normalize.py` maps canonical fields to ordered us-gaap tags. **Selection is per period, not per company**: for each (field, period) take the first tag in the list that has a value for that period, so history stitches across tag changes (NVDA, AAPL, AMZN all switched tags over time). The tag used is recorded per field in `Fundamentals.quality.tags_used`.
+
+Verified 2026-11-20 against live `companyfacts` for AAPL MSFT NVDA AMZN KO XOM JNJ WMT HD CAT NFLX UBER TSLA JPM SOFI (latest FY = FY2025/FY2026 10-K).
+
+## Mapping (verified fallback order)
+| Field | Tags in order | Verified notes |
+|---|---|---|
+| revenue | `RevenueFromContractWithCustomerExcludingAssessedTax`, `Revenues`, `SalesRevenueNet`, `RevenueFromContractWithCustomerIncludingAssessedTax` | AAPL/MSFT/AMZN/JNJ/HD/SOFI use the first; NVDA/KO/XOM/CAT/NFLX/UBER use `Revenues`; WMT/TSLA have both (same value). AAPL/MSFT `Revenues` and `SalesRevenueNet` are stale (<=2018). |
+| cogs | `CostOfGoodsAndServicesSold`, `CostOfRevenue`, `CostOfGoodsSold` | `CostOfRevenue`: NVDA, WMT, HD, NFLX, TSLA, SOFI. Uber: `CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization` (add as 4th). **Missing:** XOM (no COGS), JPM. Gross profit: only AAPL/MSFT/NVDA/KO/JNJ/HD/CAT/TSLA report `GrossProfit`; always compute revenue − cogs, don't read it. |
+| ebit | `OperatingIncomeLoss`; fallback `pretax + interest_expense` | **Missing `OperatingIncomeLoss`:** XOM, JNJ (fallback works: XOM 41.27B+0.60B; JNJ 32.58B+0.97B incl. other income, flag `ebit_derived`), JPM, SOFI (financials: n/a). |
+| d&a (cash-flow) | `DepreciationDepletionAndAmortization`, `DepreciationAmortizationAndAccretionNet`, `DepreciationAndAmortization`, `Depreciation` | WMT only has `DepreciationAmortizationAndAccretionNet` (also JPM). **MSFT only `Depreciation`** (34.3B FY26): no CF D&A+other tag in companyfacts -> flag `da_partial`. |
+| sbc | `ShareBasedCompensation`, `AllocatedShareBasedCompensationExpense` | WMT, CAT only have `Allocated...`. **Missing:** XOM -> null + flag `sbc_missing`. |
+| interest expense | `InterestExpenseNonoperating`, `InterestExpense`, `InterestExpenseDebt`, `InterestAndDebtExpense` | AAPL stopped tagging after FY2023; CAT none current. Missing -> null (Kd then defaults from rating/Damodaran). |
+| pretax income | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest`, `...BeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` | AMZN uses the second. |
+| tax | `IncomeTaxExpenseBenefit` | All present. |
+| net income | `NetIncomeLoss` (attributable to parent) | Present everywhere. `ProfitLoss` = incl. NCI; CAT/XOM/WMT/KO/UBER/TSLA also report it. |
+| diluted shares | `WeightedAverageNumberOfDilutedSharesOutstanding`, `WeightedAverageNumberOfSharesOutstandingBasic` | **XOM missing diluted** -> basic fallback + flag. NVDA history was restated for the 10:1 split (2.507B -> 25.07B in later filings): latest-`filed` dedupe handles it; never mix filings. |
+| shares outstanding (current) | `dei:EntityCommonStockSharesOutstanding` (latest by `end`) | One value per filing for all 15 (no multi-class here; GOOGL/BRK-style filers report several rows per date -> sum, flag). Cover-page date, newer than balance sheet. |
+| cfo | `NetCashProvidedByUsedInOperatingActivities`, `...ContinuingOperations` | All present. |
+| capex | `PaymentsToAcquirePropertyPlantAndEquipment`, `PaymentsToAcquireProductiveAssets` | **Productive assets:** NVDA, AMZN, HD, SOFI (AMZN/NVDA PP&E tag stale). JPM none (financial). |
+| cash | `CashAndCashEquivalentsAtCarryingValue` (TSLA only this); restricted-cash variant only as last resort | JPM: `CashAndDueFromBanks` (financial). |
+| short-term investments | `MarketableSecuritiesCurrent`, `ShortTermInvestments`, `OtherShortTermInvestments` | AAPL/NVDA/AMZN/JNJ/UBER: Marketable; MSFT/NFLX/TSLA: ShortTermInvestments; KO: Other; none: XOM, WMT, HD, CAT. Long-term securities (AAPL, MSFT) are NOT counted in v1. |
+| debt non-current | `LongTermDebtNoncurrent`, `LongTermDebtAndCapitalLeaseObligations`, `LongTermDebt` (total, minus current) | KO/XOM/HD only `LongTermDebtAndCapitalLeaseObligations` (already includes finance leases -> don't add them again). NFLX/CAT only `LongTermDebtNoncurrent`. TSLA only `LongTermDebt` (total). |
+| debt current | `DebtCurrent` (if present, use ALONE), else sum of `LongTermDebtCurrent`/`LongTermDebtAndCapitalLeaseObligationsCurrent` + `ShortTermBorrowings` + `CommercialPaper` | `DebtCurrent` already contains CP for NVDA/XOM/TSLA (XOM also tags CP separately): summing double counts. AAPL/MSFT/UBER: LTD current + CP. |
+| finance leases | `FinanceLeaseLiability`, else `...Current` + `...Noncurrent` | Absent: NVDA, KO, JNJ, CAT, NFLX. Null = 0 only if debt tag is not the "...AndCapitalLease" variant. |
+| operating leases | `OperatingLeaseLiability`, else `...Current` + `...Noncurrent` | MSFT/JNJ/SOFI total only; AAPL/NVDA etc. all three. Tracked separately; engine decides debt-like treatment. |
+| equity | `StockholdersEquity` (parent) | JNJ, CAT only report `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` -> subtract `MinorityInterest` (if null, NCI=0 + flag). |
+| noncontrolling interest | `MinorityInterest` | Only KO, XOM, WMT, CAT, TSLA (CAT value 0). Others null -> 0. |
+| total assets / liabilities | `Assets`, `Liabilities`, `LiabilitiesAndStockholdersEquity` | `Liabilities` missing for AMZN, KO, WMT: use L&E − equity − NCI. |
+| current assets / liabilities | `AssetsCurrent`, `LiabilitiesCurrent` | Absent for JPM, SOFI (unclassified balance sheets). |
+
+## Financials (phase 5 only; seen on JPM, SOFI)
+No `OperatingIncomeLoss`, no COGS, no capex, no classified balance sheet. Useful tags present: `Deposits`, `InterestIncomeExpenseNet`, `NoninterestIncome`, `NoninterestExpense`, `ProvisionForLoanLeaseAndOtherLosses`, `RevenuesNetOfInterestExpense`, `InterestExpenseDeposits`. SOFI has `LoansReceivableHeldForSale...` and `DebtInstrumentCarryingAmount`, but no `LongTermDebt`.
+
+## Rules
+- **Filter `form` to `10-K`, `10-K/A`, `10-Q`, `10-Q/A`.** Facts also carry `8-K`, `DEF 14A` etc.
+- **Key periods by (`start`,`end`), never by `fy`/`fp`.** Those describe the *filing* (AAPL FY2025 revenue appears under fy=2025 and fy=2026). Same period, multiple filings: keep latest `filed`. Restatements are real (JNJ revenue FY2021 93.8B vs 78.7B after Kenvue; UBER 2018/2019 restated).
+- Duration classes by length: quarter 80-100d, 6M ~180d, 9M ~270d, FY 350-380d (52/53-week years: AAPL ends 27-Sep, JNJ 28-Dec, HD 1-Feb, WMT 31-Jan, NVDA late Jan).
+- Cash-flow items arrive only as YTD (Q2 = 6M, Q3 = 9M): quarterly = difference of consecutive YTDs.
+- Units: USD (`USD`), shares (`shares`); ignore `USD/shares`, `pure`.
+- Ticker resolution gotcha: `company_tickers.json` maps XOM to CIK 2115436 (new holdco "ExxonMobil Holdings Corp", no financials, only registration forms). Real statements are under legacy CIK 34088. Resolver must detect a CIK with no `Assets` facts and flag/follow (see spec open questions).
+- Validation: assets = liabilities + equity (+NCI); revenue − cogs vs reported gross profit; flag mismatches > 1%.
+- Coverage test set = the 15 tickers above; see [phase-1 spec](../specs/phase-1-data-layer.md).
+
+## Implementation findings (found by the live coverage test)
+- **COGS picks the largest candidate across tags**, not the first: CAT's `CostOfGoodsAndServicesSold` is a $49M sub-item, `CostOfRevenue` ($44.8B) is the total.
+- **`ProfitLoss` is a fallback for net income** (CAT FY2025: `NetIncomeLoss` exists only in the DEF 14A proxy, which is ignored).
+- **FY periods require a 10-K row.** 10-Qs carry trailing-12-month rows (AMZN) that otherwise look like fiscal years.
+- **Non-controlling interest** = (`MinorityInterest` or `NonredeemableNoncontrollingInterest`) + redeemable/mezzanine NCI (UBER: 0.877B + 0.165B).
+- **`LongTermDebt` (total) minus only its current portion** (`LongTermDebtCurrent`), not commercial paper.
+- **SIC routing verified:** AAPL 3571, XOM 2911, JPM 6021 and SOFI 6199 (both -> residual_income), GOOGL 7370.
+- **XOM** resolves to legacy CIK 34088 via `app/data/overrides.py`, but its last filing there is 2026-05-04, so `stale_filing` fires: new filings are under the holdco CIK and have no XBRL financials yet.
+- XOM FY2023 revenue: FY (344.6B) vs sum of quarters (339.5B) differ by 1.5% (restatement vintages).

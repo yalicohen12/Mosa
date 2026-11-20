@@ -4,6 +4,7 @@ import { ApiError, putPeers } from '../api/client'
 import type { AnyReady, HistStats, MultipleKey, RelativeReady } from '../api/types'
 import { AnimatedNumber, SPRING } from '../motion'
 import { fmtBig, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
+import { isWeightFallback, useDcfWeight } from '../dcfWeight'
 import { useRelative } from '../hooks'
 import { axisName, CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multBars, multHeight, multsFor, pctileText, valueName, weightName } from '../relative'
 import { multipleOption, targetColor } from '../charts/options'
@@ -30,7 +31,7 @@ const NM = <Hint text="Not meaningful: non-positive denominator, or too few valu
 const x = (v: number | null | undefined) => (v == null ? NM : fmtX(v))
 
 export function RelativeTab({ company }: { company: AnyReady }) {
-  const [w, setW] = useState(0.5)
+  const [w, setW] = useDcfWeight(company.ticker)
   const q = useRelative(company.ticker, w)
   const d = q.data
   const ri = company.model === 'ri'
@@ -42,7 +43,7 @@ export function RelativeTab({ company }: { company: AnyReady }) {
       {d?.status === 'ready' && d.ticker === company.ticker && (
         <div className={cn('flex flex-col gap-3.5 transition-opacity', q.stale && 'opacity-60')} aria-busy={q.stale}>
           <div className="grid grid-cols-1 items-start gap-3.5 min-[1100px]:grid-cols-[minmax(280px,380px)_minmax(0,1fr)]">
-            <BlendCard r={d} w={w} setW={setW} ri={ri} />
+            <BlendCard r={d} w={w} setW={setW} ri={ri} stale={q.stale} />
             <FootballField r={d} ri={ri} />
           </div>
           <MultiplesVsPeers r={d} ticker={company.ticker} ri={ri} />
@@ -59,7 +60,7 @@ export function RelativeTab({ company }: { company: AnyReady }) {
   )
 }
 
-function BlendCard({ r, w, setW, ri }: { r: RelativeReady; w: number; setW: (n: number) => void; ri: boolean }) {
+function BlendCard({ r, w, setW, ri, stale }: { r: RelativeReady; w: number; setW: (n: number) => void; ri: boolean; stale: boolean }) {
   const b = r.blended
   const up = b ? b.mid / r.price - 1 : null
   const used = b?.dcf_weight
@@ -75,7 +76,7 @@ function BlendCard({ r, w, setW, ri }: { r: RelativeReady; w: number; setW: (n: 
         <span>{weightName(ri)} weight <strong>{Math.round(w * 100)}%</strong> · relative {Math.round((1 - w) * 100)}%</span>
         <input id="dcfw" className="w-full accent-primary" type="range" min={0} max={1} step={0.05} value={w} onChange={(e) => setW(+e.target.value)} />
       </label>
-      {used != null && used !== w && <Sub className="block">Weight used: {Math.round(used * 100)}% (the other side is unavailable).</Sub>}
+      {used != null && isWeightFallback(used, w, stale) && <Sub className="block">Weight used: {Math.round(used * 100)}% (the other side is unavailable).</Sub>}
       <dl className="mt-2 text-[.82rem] [&_dd]:m-0 [&_dd]:text-muted-foreground [&_dt]:mt-1.5 [&_dt]:font-semibold">
         <dt>Rule</dt>
         <dd>Mix = w × {valueName(ri).toLowerCase()} + (1 − w) × relative, applied to bear / base / bull (low / mid / high).</dd>

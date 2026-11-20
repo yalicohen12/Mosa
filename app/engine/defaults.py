@@ -229,12 +229,14 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         prov["capex_pct_rev_end"] = f"D&A + net capex x (terminal g / year-1 g) = {cx_end:.1%} (3y mean capex {cx:.1%})"
         note("capex", f"capex {cx:.1%} of revenue is above D&A {da:.1%}; net investment fades with growth to {cx_end:.1%} by the terminal year", "info")
 
-    # --- NWC = (current assets ex cash - current liabilities ex current debt)
+    # --- NWC = (current assets ex cash - current liabilities ex current debt). Only current cash items: long-term securities
+    # are cash-like in the bridge (cash_and_investments) but are not part of current assets.
     nwcs = []
     for p in fy[-5:]:
         b = p.balance
         if None not in (b.current_assets, b.current_liabilities):
-            nwcs.append((p.income.revenue, b.current_assets - (b.cash_and_investments or 0) - (b.current_liabilities - (b.debt_current or 0))))
+            cash_cur = (b.cash or 0) + (b.short_term_investments or 0)
+            nwcs.append((p.income.revenue, b.current_assets - cash_cur - (b.current_liabilities - (b.debt_current or 0))))
     ratios = [(n1 - n0) / (r1 - r0) for (r0, n0), (r1, n1) in zip(nwcs, nwcs[1:]) if r1 != r0][-4:]
     if ratios:
         nwc = _clamp(statistics.median(ratios), -0.20, 0.40)

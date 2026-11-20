@@ -5,10 +5,12 @@ import type { AnyReady, HistStats, MultipleKey, RelativeReady } from '../api/typ
 import { AnimatedNumber, SPRING } from '../motion'
 import { fmtBig, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
 import { useRelative } from '../hooks'
-import { axisName, CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multsFor, pctileText, valueName, weightName } from '../relative'
+import { axisName, CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multBars, multHeight, multsFor, pctileText, valueName, weightName } from '../relative'
+import { multipleOption, targetColor } from '../charts/options'
 import { axisText, categoryAxis, fmtAxisUsd, tooltip, valueAxis } from '../charts/kit'
 import { useChartTheme, useCompact, useEChart } from '../theme'
 import { ChartFrame } from './ChartFrame'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { LoaderCircle, X } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -43,6 +45,7 @@ export function RelativeTab({ company }: { company: AnyReady }) {
             <BlendCard r={d} w={w} setW={setW} ri={ri} />
             <FootballField r={d} ri={ri} />
           </div>
+          <MultiplesVsPeers r={d} ticker={company.ticker} ri={ri} />
           <MultiplesTable r={d} company={company} ri={ri} />
           <HistoryCharts r={d} ri={ri} />
           <PeersPanel r={d} ticker={company.ticker} fetching={q.isFetching} ri={ri} />
@@ -96,7 +99,7 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
     const lines: object[] = [{ xAxis: r.price, label: { formatter: `Price ${fmtUsd(r.price, 0)}`, position: 'start', offset: [0, -14], color: t.text, fontSize: 11 }, lineStyle: { color: t.text, type: 'solid', width: 1.5 } }]
     if (bl != null) lines.push({ xAxis: bl, label: { formatter: `Mix ${fmtUsd(bl, 0)}`, position: 'start', color: t.text, fontSize: 11 }, lineStyle: { color: t.text, type: 'dashed', width: 1.5 } })
     return {
-      grid: { left: compact ? 112 : 168, right: 24, top: 40, bottom: 28 },
+      grid: { left: compact ? 112 : 190, right: 28, top: 44, bottom: 30 },
       tooltip: tooltip(t, {
         trigger: 'item',
         formatter: (p: { dataIndex: number }) => {
@@ -105,27 +108,36 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
         },
       }),
       xAxis: valueAxis(t, fmtAxisUsd, { min: 0, axisLabel: { ...axisText(t), hideOverlap: true, formatter: fmtAxisUsd } }),
-      yAxis: categoryAxis(t, cats, { inverse: true, axisLabel: { ...axisText(t), color: (_v: string, i: number) => (rows[i].bar ? t.text : t.muted), width: compact ? 104 : 158, overflow: 'truncate' } }),
+      yAxis: categoryAxis(t, cats, { inverse: true, axisLabel: { ...axisText(t), color: (_v: string, i: number) => (rows[i].bar ? t.text : t.muted), width: compact ? 104 : 178, overflow: 'truncate', fontSize: 12 } }),
       series: [
         { id: 'ff-base', type: 'bar', stack: 'ff', silent: true, itemStyle: { color: 'transparent' }, data: rows.map((q) => (q.bar ? q.bar.low : 0)), tooltip: { show: false } },
         {
-          id: 'ff-range', type: 'bar', stack: 'ff', barWidth: 14,
+          id: 'ff-range', type: 'bar', stack: 'ff', barWidth: 20,
           data: rows.map((q) => ({ value: q.bar ? q.bar.high - q.bar.low : 0, itemStyle: { color: color[q.kind], opacity: q.kind === 'blend' ? 1 : 0.8 } })),
           markLine: { symbol: 'none', silent: true, data: lines },
         },
-        { id: 'ff-mid', type: 'scatter', symbol: 'rect', symbolSize: [3, 18], itemStyle: { color: t.surface, borderColor: t.text, borderWidth: 1 }, z: 5, data: rows.map((q, i) => [q.bar && q.kind !== 'range52w' ? q.bar.mid : null, cats[i]]) },
+        { id: 'ff-mid', type: 'scatter', symbol: 'rect', symbolSize: [3, 26], itemStyle: { color: t.surface, borderColor: t.text, borderWidth: 1 }, z: 5, data: rows.map((q, i) => [q.bar && q.kind !== 'range52w' ? q.bar.mid : null, cats[i]]) },
       ],
     }
   }, [t, rows, ri, compact, r.price, bl, color.dcf, color.peer, color.history, color.range52w, color.blend]) // eslint-disable-line react-hooks/exhaustive-deps
   const ref = useEChart(option)
   return (
     <ChartFrame
-      chartRef={ref} title="Football field" sub="per-share value; tick = median / base" height={rows.length * 24 + 56}
+      chartRef={ref} option={option} title="Football field" sub="per-share value; tick = median / base" height={rows.length * 34 + 64}
       aria={`Football field of value ranges for ${r.ticker} against price ${fmtUsd(r.price)}`}
     >
       <div className="mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-[.78rem] text-muted-foreground">
         {(['dcf', 'peer', 'history', 'range52w', 'blend'] as const).map((k) => <span key={k}><i className="mr-1.5 inline-block h-2 w-3 rounded-sm" style={{ background: color[k] }} />{{ dcf: `${valueName(ri)} bear–bull`, peer: 'Peers 25th–75th', history: 'Own history 25th–75th', range52w: '52-week range', blend: `${weightName(ri)} + multiples mix` }[k]}</span>)}
       </div>
+      <details className="mt-2 text-[.85rem]">
+        <summary className="cursor-pointer">View as table</summary>
+        <Table aria-label="Football field values" className="mt-1.5 whitespace-nowrap text-[.82rem]">
+          <thead><tr className="border-b border-border"><TableHead scope="col" className="text-left">Row</TableHead><TableHead scope="col">Low</TableHead><TableHead scope="col">Mid</TableHead><TableHead scope="col">High</TableHead><TableHead scope="col">Mid vs price</TableHead></tr></thead>
+          <TableBody>{rows.map((q) => (
+            <TableRow key={q.label}><TableHead scope="row" className="text-left">{q.label}</TableHead>{q.bar ? <><TableCell>{fmtUsd(q.bar.low)}</TableCell><TableCell>{fmtUsd(q.bar.mid)}</TableCell><TableCell>{fmtUsd(q.bar.high)}</TableCell><TableCell className={upsideClass(q.bar.mid / r.price - 1)}>{fmtSignedPct(q.bar.mid / r.price - 1, 0)}</TableCell></> : <><TableCell>{NM}</TableCell><TableCell>{NM}</TableCell><TableCell>{NM}</TableCell><TableCell>{NM}</TableCell></>}</TableRow>
+          ))}</TableBody>
+        </Table>
+      </details>
     </ChartFrame>
   )
 }
@@ -191,11 +203,12 @@ function HistChart({ k, r }: { k: MultipleKey; r: RelativeReady }) {
   }, [t, st, r.history.series, r.as_of, k])
   const ref = useEChart(option)
   return (
-    <Card as="div" className="min-w-0 px-3 py-2.5">
-      <CardTitle className="mb-1">{LBL[k]} <Sub>{st ? `${pctileText(st.percentile)}` : ''}</Sub></CardTitle>
-      {st ? <div ref={ref} className="h-[280px] w-full" style={{ height: 190 }} role="img" aria-label={`${LBL[k]} history for ${r.ticker}, now ${fmtX(st.current)}, median ${fmtX(st.median)}`} />
-        : <><div ref={ref} style={{ height: 0 }} /><div className="py-8 text-center text-muted-foreground">{NM} not enough positive history for {LBL[k]}.</div></>}
-    </Card>
+    <ChartFrame
+      chartRef={ref} option={option} className="min-w-0 px-3 py-2.5" height={st ? 200 : 90} status={st ? 'ready' : 'empty'}
+      message={<>{NM} not enough positive history for {LBL[k]}.</>} name={`${LBL[k]} vs own history`}
+      title={LBL[k]} sub={st ? pctileText(st.percentile) : ''}
+      aria={`${LBL[k]} history for ${r.ticker}${st ? `, now ${fmtX(st.current)}, median ${fmtX(st.median)}` : ''}`}
+    />
   )
 }
 
@@ -267,5 +280,52 @@ function PeersPanel({ r, ticker, fetching, ri }: { r: RelativeReady; ticker: str
         {apiErr && <div className="mt-0.5 text-[.8rem] text-destructive" role="alert">Could not save peers: {apiErr}</div>}
       </div>
     </Card>
+  )
+}
+
+
+function MultChart({ r, k, large, onFocus }: { r: RelativeReady; k: MultipleKey; large: boolean; onFocus?: () => void }) {
+  const t = useChartTheme()
+  const compact = useCompact()
+  const bars = useMemo(() => multBars(r.ticker, r.multiples[k], r.peers.rows, k), [r, k])
+  const st = r.peers.stats[k]
+  const option = useMemo(() => multipleOption({ t, label: LBL[k], bars, stats: st, large, compact }), [t, k, bars, st, large, compact])
+  const ref = useEChart(option)
+  const me = r.multiples[k]
+  const vs = me != null && st ? me / st.median - 1 : null
+  return (
+    <ChartFrame
+      chartRef={ref} option={option} name={`${LBL[k]}: ${r.ticker} vs peers`} className={large ? undefined : 'min-w-0 px-3 py-2.5'}
+      height={multHeight(bars.length, large)} status={bars.length ? 'ready' : 'empty'} message={<>{NM} no usable {LBL[k]} values.</>}
+      title={large ? `${LBL[k]}: ${r.ticker} vs peers` : onFocus ? <button type="button" className="cursor-pointer underline-offset-2 hover:underline" onClick={onFocus} aria-label={`Show ${LBL[k]} in the large chart`}>{LBL[k]}</button> : LBL[k]}
+      sub={me == null ? 'target n/m' : <>{r.ticker} {fmtX(me)}{vs != null && <> · <span style={{ color: targetColor(me, st?.median, t) }}>{fmtSignedPct(vs, 0)} vs median</span></>}</>}
+      aria={`${LBL[k]} for ${r.ticker}${me != null ? ` ${fmtX(me)}` : ' not meaningful'} against ${bars.filter((b) => !b.target).length} peers${st ? `, peer median ${fmtX(st.median)}, 25th to 75th ${fmtX(st.p25)} to ${fmtX(st.p75)}` : ''}`}
+    />
+  )
+}
+
+function MultiplesVsPeers({ r, ticker, ri }: { r: RelativeReady; ticker: string; ri: boolean }) {
+  const list = multsFor(ri)
+  const [k, setK] = useState<MultipleKey>(list[0][0])
+  return (
+    <section aria-labelledby="mvp">
+      <h3 id="mvp" className="mb-2.5 text-[.95rem] font-semibold">{ticker} vs peers by multiple <Sub>outlined bar = company; grey = peers; dashed = peer median; band = 25th–75th; blue / orange = 15 %+ below / above the median</Sub></h3>
+      <Tabs value={k} onValueChange={(v) => setK(v as MultipleKey)}>
+        <TabsList aria-label="Multiple" className="mb-2.5 flex-none flex-wrap">{list.map(([m, l]) => <TabsTrigger key={m} value={m}>{l}</TabsTrigger>)}</TabsList>
+        {list.map(([m]) => {
+          const imp = r.implied.peers[m]
+          return (
+          <TabsContent key={m} value={m}>
+            <MultChart r={r} k={m} large />
+            <p className="mb-0 mt-1.5 text-[.85rem] text-muted-foreground">
+              {imp ? <>At the peer 25th / median / 75th {LBL[m]}, {ticker} would be worth <strong className="text-foreground">{fmtUsd(imp.low, 0)} / {fmtUsd(imp.mid, 0)} / {fmtUsd(imp.high, 0)}</strong> per share vs {fmtUsd(r.price)}.</> : 'No peer-implied value for this multiple.'}
+            </p>
+          </TabsContent>
+        )})}
+      </Tabs>
+      <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-3">
+        {list.map(([m]) => <MultChart key={m} r={r} k={m} large={false} onFocus={() => setK(m)} />)}
+      </div>
+    </section>
   )
 }

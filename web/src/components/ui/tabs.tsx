@@ -8,7 +8,7 @@ export const TabsList = ({ className, ...props }: ComponentProps<typeof TabsPrim
 )
 export const TabsTrigger = ({ className, ...props }: ComponentProps<typeof TabsPrimitive.Trigger>) => (
   <TabsPrimitive.Trigger
-    className={cn('cursor-pointer whitespace-nowrap rounded-md border border-input bg-card px-3 py-1.5 text-foreground no-underline outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground', className)}
+    className={cn('cursor-pointer whitespace-nowrap rounded-md border border-input bg-card px-3 py-1.5 text-foreground no-underline outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:underline data-[state=active]:decoration-2 data-[state=active]:underline-offset-4', className)}
     {...props}
   />
 )

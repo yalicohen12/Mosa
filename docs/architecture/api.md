@@ -9,7 +9,8 @@ Thin layer: validate with pydantic, call data layer + engine, return JSON. Auto 
 | POST | `/api/companies/{ticker}/valuation` | Body: `Assumptions` -> `ValuationResult` |
 | POST | `/api/companies/{ticker}/sensitivity` | Body: assumptions + two params/ranges -> grid |
 | POST | `/api/companies/{ticker}/montecarlo` | Body: assumptions + distributions + n -> histogram, percentiles, P(value>price), tornado |
-| GET | `/api/companies/{ticker}/relative` | Multiples, history, peer comparison |
+| GET | `/api/companies/{ticker}/relative` | Multiples, history, peer comparison; DCF side from the default scenarios |
+| POST | `/api/companies/{ticker}/relative` | Same, with the DCF (or RI) side valued from `{assumptions, dcf_weight}` |
 | POST | `/api/companies/{ticker}/refresh` | Force data refetch |
 
 Notes

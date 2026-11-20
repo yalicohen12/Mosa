@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.api import relative as rapi, routes
 from app.data import peers
-from app.data.models import Bar, PriceHistory
+from app.data.models import Bar, FinPeriod, Financials, PriceHistory
 from app.main import app
 from tests.engine.test_defaults import company
 
@@ -21,7 +21,9 @@ def fake_data(monkeypatch):
     def fund(t):
         if t == "NOPE":
             raise routes.TickerNotFound(t)
-        return f.model_copy(update={"sector_model": kinds.get(t, "fcff"), "ticker": t})
+        fin = Financials(annual=[FinPeriod(label=f"FY{y}", fiscal_year=y, equity_common=1e10, tangible_equity=8e9, net_income_common=1.2e9, diluted_shares=1e8,
+                                           dividends_common=3e8) for y in (2022, 2023, 2024)]) if kinds.get(t) == "residual_income" else None
+        return f.model_copy(update={"sector_model": kinds.get(t, "fcff"), "ticker": t, "financials": fin})
 
     def px(t):
         n = 1500

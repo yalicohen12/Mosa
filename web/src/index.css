@@ -62,3 +62,16 @@
   h1, h2, h3 { font-weight: 600; }
   a { color: var(--primary); text-decoration: underline; }
 }
+
+/* Motion tokens (mirrors src/motion/tokens.ts) and CSS-only motion. Opacity/transform only; reduced motion collapses all of it (rule above). */
+:root { --dur-fast: 120ms; --dur-base: 220ms; --ease-out: cubic-bezier(.2, .8, .2, 1); --ease-in: cubic-bezier(.8, .2, .8, .2); }
+@keyframes mosa-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes mosa-flash { from { opacity: .22; } to { opacity: 0; } }
+@layer base {
+  /* press feedback on every control; transform on the control, never layout */
+  button:not(:disabled), [role='tab'], [role='radio'] { transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast), opacity var(--dur-fast); }
+  button:not(:disabled):active, [role='tab']:active, [role='radio']:active { transform: scale(.97); }
+}
+/* one-time highlight when the verdict moves meaningfully: an overlay fading out (see motion/Flash) */
+.flash-overlay { position: absolute; inset: -2px -6px; border-radius: 6px; background: var(--primary); opacity: 0; pointer-events: none; animation: mosa-flash 900ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .flash-overlay { animation: none; } }

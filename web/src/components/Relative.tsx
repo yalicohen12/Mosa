@@ -6,7 +6,9 @@ import { AnimatedNumber, SPRING } from '../motion'
 import { fmtBig, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
 import { useRelative } from '../hooks'
 import { axisName, CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multsFor, pctileText, valueName, weightName } from '../relative'
-import { useChartTheme, useEChart } from '../theme'
+import { axisText, categoryAxis, fmtAxisUsd, tooltip, valueAxis } from '../charts/kit'
+import { useChartTheme, useCompact, useEChart } from '../theme'
+import { ChartFrame } from './ChartFrame'
 import { LoaderCircle, X } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -85,6 +87,7 @@ function BlendCard({ r, w, setW, ri }: { r: RelativeReady; w: number; setW: (n: 
 
 function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
   const t = useChartTheme()
+  const compact = useCompact()
   const rows = useMemo(() => fieldRows(r.football_field.bars, multsFor(ri), ri), [r.football_field.bars, ri])
   const bl = r.blended?.mid
   const color = { dcf: t.accent, peer: t['chart-line'], history: t.warn, range52w: t.muted, blend: t.text }
@@ -93,40 +96,37 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
     const lines: object[] = [{ xAxis: r.price, label: { formatter: `Price ${fmtUsd(r.price, 0)}`, position: 'start', offset: [0, -14], color: t.text, fontSize: 11 }, lineStyle: { color: t.text, type: 'solid', width: 1.5 } }]
     if (bl != null) lines.push({ xAxis: bl, label: { formatter: `Mix ${fmtUsd(bl, 0)}`, position: 'start', color: t.text, fontSize: 11 }, lineStyle: { color: t.text, type: 'dashed', width: 1.5 } })
     return {
-      animation: false,
-      grid: { left: 168, right: 24, top: 40, bottom: 28 },
-      tooltip: {
+      grid: { left: compact ? 112 : 168, right: 24, top: 40, bottom: 28 },
+      tooltip: tooltip(t, {
         trigger: 'item',
         formatter: (p: { dataIndex: number }) => {
           const q = rows[p.dataIndex]
-          return q.bar ? `<strong>${q.label}</strong><br/>Low ${fmtUsd(q.bar.low)}<br/>Mid ${fmtUsd(q.bar.mid)}<br/>High ${fmtUsd(q.bar.high)}` : `${q.label}: n/m`
+          return q.bar ? `<strong>${q.label}</strong><br/>Low <b>${fmtUsd(q.bar.low)}</b><br/>Mid <b>${fmtUsd(q.bar.mid)}</b><br/>High <b>${fmtUsd(q.bar.high)}</b> per share` : `${q.label}: n/m`
         },
-      },
-      xAxis: { type: 'value', min: 0, splitNumber: 4, axisLabel: { color: t.muted, hideOverlap: true, formatter: '${value}' }, splitLine: { lineStyle: { color: t.border, opacity: 0.5 } } },
-      yAxis: {
-        type: 'category', inverse: true, data: cats, axisTick: { show: false }, axisLine: { lineStyle: { color: t.border } },
-        axisLabel: { color: (_v: string, i: number) => (rows[i].bar ? t.text : t.muted), fontSize: 11, fontStyle: 'normal', width: 158, overflow: 'truncate' },
-      },
+      }),
+      xAxis: valueAxis(t, fmtAxisUsd, { min: 0, axisLabel: { ...axisText(t), hideOverlap: true, formatter: fmtAxisUsd } }),
+      yAxis: categoryAxis(t, cats, { inverse: true, axisLabel: { ...axisText(t), color: (_v: string, i: number) => (rows[i].bar ? t.text : t.muted), width: compact ? 104 : 158, overflow: 'truncate' } }),
       series: [
-        { type: 'bar', stack: 'ff', silent: true, itemStyle: { color: 'transparent' }, data: rows.map((q) => (q.bar ? q.bar.low : 0)), tooltip: { show: false } },
+        { id: 'ff-base', type: 'bar', stack: 'ff', silent: true, itemStyle: { color: 'transparent' }, data: rows.map((q) => (q.bar ? q.bar.low : 0)), tooltip: { show: false } },
         {
-          type: 'bar', stack: 'ff', barWidth: 14,
+          id: 'ff-range', type: 'bar', stack: 'ff', barWidth: 14,
           data: rows.map((q) => ({ value: q.bar ? q.bar.high - q.bar.low : 0, itemStyle: { color: color[q.kind], opacity: q.kind === 'blend' ? 1 : 0.8 } })),
           markLine: { symbol: 'none', silent: true, data: lines },
         },
-        { type: 'scatter', symbol: 'rect', symbolSize: [3, 18], itemStyle: { color: t.surface, borderColor: t.text, borderWidth: 1 }, z: 5, data: rows.map((q, i) => [q.bar && q.kind !== 'range52w' ? q.bar.mid : null, cats[i]]) },
+        { id: 'ff-mid', type: 'scatter', symbol: 'rect', symbolSize: [3, 18], itemStyle: { color: t.surface, borderColor: t.text, borderWidth: 1 }, z: 5, data: rows.map((q, i) => [q.bar && q.kind !== 'range52w' ? q.bar.mid : null, cats[i]]) },
       ],
     }
-  }, [t, rows, ri, r.price, bl, color.dcf, color.peer, color.history, color.range52w, color.blend]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t, rows, ri, compact, r.price, bl, color.dcf, color.peer, color.history, color.range52w, color.blend]) // eslint-disable-line react-hooks/exhaustive-deps
   const ref = useEChart(option)
   return (
-    <Card>
-      <CardTitle>Football field <Sub>per-share value; tick = median / base</Sub></CardTitle>
-      <div ref={ref} className="h-[280px] w-full" style={{ height: rows.length * 24 + 56 }} role="img" aria-label={`Football field of value ranges for ${r.ticker} against price ${fmtUsd(r.price)}`} />
+    <ChartFrame
+      chartRef={ref} title="Football field" sub="per-share value; tick = median / base" height={rows.length * 24 + 56}
+      aria={`Football field of value ranges for ${r.ticker} against price ${fmtUsd(r.price)}`}
+    >
       <div className="mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-[.78rem] text-muted-foreground">
         {(['dcf', 'peer', 'history', 'range52w', 'blend'] as const).map((k) => <span key={k}><i className="mr-1.5 inline-block h-2 w-3 rounded-sm" style={{ background: color[k] }} />{{ dcf: `${valueName(ri)} bear–bull`, peer: 'Peers 25th–75th', history: 'Own history 25th–75th', range52w: '52-week range', blend: `${weightName(ri)} + multiples mix` }[k]}</span>)}
       </div>
-    </Card>
+    </ChartFrame>
   )
 }
 
@@ -175,18 +175,17 @@ function HistChart({ k, r }: { k: MultipleKey; r: RelativeReady }) {
     if (!st) return {}
     const data = r.history.series.map((p) => [p.date, p[k]])
     return {
-      animation: false,
       grid: { left: 40, right: 44, top: 22, bottom: 22 },
-      tooltip: { trigger: 'axis', valueFormatter: (v: number) => fmtX(v) },
-      xAxis: { type: 'time', splitNumber: 4, axisLabel: { color: t.muted, fontSize: 10, hideOverlap: true, formatter: '{yyyy}' }, axisLine: { lineStyle: { color: t.border } } },
-      yAxis: { type: 'value', scale: true, axisLabel: { color: t.muted, fontSize: 10, formatter: '{value}x' }, splitLine: { lineStyle: { color: t.border, opacity: 0.5 } } },
+      tooltip: tooltip(t, { trigger: 'axis', valueFormatter: (v: number) => fmtX(v) }),
+      xAxis: { type: 'time', splitNumber: 4, axisLabel: { ...axisText(t, 10), hideOverlap: true, formatter: '{yyyy}' }, axisLine: { lineStyle: { color: t.border } }, axisTick: { show: false }, splitLine: { show: false } },
+      yAxis: valueAxis(t, (v) => `${v}x`, { scale: true, axisLabel: { ...axisText(t, 10), formatter: (v: number) => `${v}x` } }),
       series: [
         {
-          type: 'line', name: LBL[k], showSymbol: false, data, lineStyle: { color: t['chart-line'], width: 1.5 }, itemStyle: { color: t['chart-line'] },
+          id: 'hist', type: 'line', name: LBL[k], showSymbol: false, data, lineStyle: { color: t['chart-line'], width: 1.5 }, itemStyle: { color: t['chart-line'] },
           markArea: { silent: true, itemStyle: { color: t.accent, opacity: 0.1 }, data: [[{ yAxis: st.p25 }, { yAxis: st.p75 }]] },
           markLine: { symbol: 'none', silent: true, data: [{ yAxis: st.median, label: { formatter: `median ${fmtX(st.median)}`, position: 'insideStartTop', color: t.muted, fontSize: 10 }, lineStyle: { color: t.muted, type: 'dashed' } }] },
         },
-        st.current != null && { type: 'scatter', name: 'Now', data: [[r.as_of, st.current]], symbolSize: 9, itemStyle: { color: t.accent }, label: { show: true, formatter: fmtX(st.current), position: 'top', color: t.accent, fontSize: 11 }, z: 5 },
+        st.current != null && { id: 'now', type: 'scatter', name: 'Now', data: [[r.as_of, st.current]], symbolSize: 9, itemStyle: { color: t.accent }, label: { show: true, formatter: fmtX(st.current), position: 'top', color: t.accent, fontSize: 11 }, z: 5 },
       ].filter(Boolean),
     }
   }, [t, st, r.history.series, r.as_of, k])

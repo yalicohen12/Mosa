@@ -1,6 +1,7 @@
 import { act, cleanup, render, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnimatedNumber } from './AnimatedNumber'
+import { movedMeaningfully } from './Flash'
 import { fmtIntl } from './format'
 import { atRest, step } from './spring'
 import { SPRING } from './tokens'
@@ -90,5 +91,14 @@ describe('fmtIntl', () => {
     expect(fmtIntl(-12.5, { maximumFractionDigits: 1 })).toBe('−12.5')
     expect(fmtIntl(-0.001, { maximumFractionDigits: 2 })).toBe('0')
     expect(fmtIntl(0.1234, { style: 'percent', maximumFractionDigits: 1 })).toBe('12.3%')
+  })
+})
+
+describe('Flash threshold', () => {
+  it('ignores the first value and small moves, fires on a meaningful one', () => {
+    expect(movedMeaningfully(null, 100, 0.05)).toBe(false)
+    expect(movedMeaningfully(100, 103, 0.05)).toBe(false)
+    expect(movedMeaningfully(100, 94, 0.05)).toBe(true)
+    expect(movedMeaningfully(100, undefined, 0.05)).toBe(false)
   })
 })

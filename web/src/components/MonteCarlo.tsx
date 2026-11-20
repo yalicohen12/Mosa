@@ -3,7 +3,8 @@ import type { Model, MCConfig, MCResult, MCVarName, MCVariable, ReverseSolve } f
 import { fmtPct, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
 import { addPair, hasPair, isEdited, isStale, mcKey, mcRun, mcReset, MC_VARS, patchVar, removePair, setRho, switchDist } from '../mc'
 import { useAssumptions, useMC, useRI } from '../store'
-import { useChartTheme, useEChart } from '../theme'
+import { histogramOption, tornadoOption } from '../charts/options'
+import { useChartTheme, useCompact, useEChart } from '../theme'
 import { LoaderCircle, X } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { AnimatedNumber } from '../motion'
+import { ChartFrame, chartHeight } from './ChartFrame'
 import { Loading } from './Loading'
 import { ResultsCol, Split, Sub } from './Bits'
 
@@ -140,80 +142,34 @@ function PercentileTable({ r }: { r: MCResult }) {
 
 function Histogram({ r }: { r: MCResult }) {
   const t = useChartTheme()
-  const option = useMemo(() => {
-    const { edges, counts } = r.histogram
-    const w = (edges[edges.length - 1] - edges[0]) / counts.length
-    const mid = counts.map((_, i) => edges[i] + w / 2)
-    const lo = edges[0], hi = edges[edges.length - 1]
-    const inside = (v: number) => v >= lo && v <= hi
-    const line = (v: number, name: string, color: string, type: 'solid' | 'dashed' | 'dotted', label?: { text: string; dy: number }) => ({
-      xAxis: v, name, lineStyle: { color, type, width: type === 'solid' ? 1.5 : 1 },
-      label: label ? { show: true, formatter: label.text, color, fontSize: 11, position: 'end', distance: 4, offset: [0, label.dy] } : { show: false },
-    })
-    const lines = [
-      line(r.percentiles.p5, 'P5', t.muted, 'dotted'), line(r.percentiles.p50, 'P50', t.muted, 'dotted'), line(r.percentiles.p95, 'P95', t.muted, 'dotted'),
-    ].filter((l) => inside(l.xAxis)).concat([
-      line(r.current_value, 'Your DCF', t.accent, 'solid', { text: `DCF ${fmtUsd(r.current_value, 0)}`, dy: 0 }),
-      ...(r.price != null && inside(r.price) ? [line(r.price, 'Price', t.text, 'solid', { text: `Price ${fmtUsd(r.price, 0)}`, dy: 14 })] : []),
-    ])
-    return {
-      animation: false,
-      grid: { left: 40, right: 16, top: 30, bottom: 28 },
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: (p: { dataIndex: number }[]) => {
-        const i = p[0].dataIndex
-        return `${fmtUsd(edges[i], 0)} – ${fmtUsd(edges[i + 1], 0)}<br/>${((counts[i] / r.n) * 100).toFixed(1)}% of draws`
-      } },
-      xAxis: [{ type: 'category', data: mid.map((m) => Math.round(m)), axisLabel: { color: t.muted, formatter: (v: string) => `$${v}` }, axisLine: { lineStyle: { color: t.border } }, axisTick: { show: false } }, { type: 'value', min: lo, max: hi, show: false }],
-      yAxis: { type: 'value', axisLabel: { show: false }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false } },
-      series: [{ type: 'line', xAxisIndex: 1, data: [], silent: true, markLine: { symbol: 'none', silent: true, animation: false, data: lines } }, {
-        type: 'bar', barCategoryGap: '8%', silent: false,
-        data: counts.map((c, i) => ({ value: c, itemStyle: { color: r.price != null && mid[i] < r.price ? t.over : t.accent, opacity: 0.75 } })),
-      }],
-    }
-  }, [t, r])
+  const compact = useCompact()
+  const option = useMemo(() => histogramOption({ t, r, compact }), [t, r, compact])
   const ref = useEChart(option)
+  const beyond = r.price != null && r.price > r.histogram.edges[r.histogram.edges.length - 1]
   return (
-    <Card>
-      <CardTitle>Histogram <Sub>{r.n.toLocaleString()} draws · bars below the price in orange · dotted P5 / P50 / P95{r.price != null && r.price > r.histogram.edges[r.histogram.edges.length - 1] ? ` · price ${fmtUsd(r.price, 0)} lies beyond the right edge (P99)` : ''}</Sub></CardTitle>
-      <div ref={ref} className="h-[280px] w-full" role="img" aria-label="Histogram of simulated value per share with price and DCF value marked" />
-    </Card>
+    <ChartFrame
+      chartRef={ref} height={chartHeight(compact)} status={r.histogram.counts.some((c) => c > 0) ? 'ready' : 'empty'} message="No draws to show."
+      title="Histogram" sub={`${r.n.toLocaleString()} draws · blue = value above the price, orange = below · dashed median${beyond ? ` · price ${fmtUsd(r.price, 0)} lies beyond the right edge (P99)` : ''}`}
+      aria={`Histogram of ${r.n} simulated values per share: median ${fmtUsd(r.percentiles.p50, 0)}, ${fmtPct(r.prob_above_price, 0)} of draws above the price${r.price != null ? ` of ${fmtUsd(r.price, 0)}` : ''}, DCF value ${fmtUsd(r.current_value, 0)}`}
+    />
   )
 }
 
 function Tornado({ r }: { r: MCResult }) {
   const t = useChartTheme()
-  const option = useMemo(() => {
-    const c = r.current_value
-    const rows = r.tornado.map((x) => {
-      const a = Math.min(x.low_value, x.high_value), b = Math.max(x.low_value, x.high_value), m = Math.min(b, Math.max(a, c))
-      return { ...x, a, b, left: m - a, right: b - m }
-    })
-    const lo = Math.min(c, ...rows.map((x) => x.a)), hi = Math.max(c, ...rows.map((x) => x.b))
-    const pad = (hi - lo) * 0.08
-    const unit = (n: string) => MC_VARS[n as MCVarName]?.unit ?? 'pct'
-    return {
-      animation: false,
-      grid: { left: 200, right: 24, top: 24, bottom: 24 },
-      tooltip: { trigger: 'item', formatter: (p: { dataIndex: number }) => {
-        const x = rows[p.dataIndex], u = unit(x.variable)
-        return `<strong>${humanise(x.variable)}</strong><br/>${fmtU(x.low_input, u)} → ${fmtUsd(x.low_value)}<br/>${fmtU(x.high_input, u)} → ${fmtUsd(x.high_value)}<br/>${(x.variance_share * 100).toFixed(0)}% of variance`
-      } },
-      xAxis: { type: 'value', min: Math.floor(lo - pad), max: Math.ceil(hi + pad), axisLabel: { color: t.muted, formatter: '${value}' }, splitLine: { lineStyle: { color: t.border, opacity: 0.5 } } },
-      yAxis: { type: 'category', inverse: true, data: rows.map((x) => `${humanise(x.variable)} · ${(x.variance_share * 100).toFixed(0)}%`), axisLabel: { color: t.text, width: 190, overflow: 'truncate' }, axisLine: { lineStyle: { color: t.border } }, axisTick: { show: false } },
-      series: [
-        { type: 'bar', stack: 's', silent: true, itemStyle: { color: 'transparent' }, data: rows.map((x) => x.a) },
-        { type: 'bar', stack: 's', barWidth: 16, itemStyle: { color: t["chart-line"], opacity: 0.8 }, data: rows.map((x) => x.left) },
-        { type: 'bar', stack: 's', barWidth: 16, itemStyle: { color: t.accent, opacity: 0.8 }, data: rows.map((x) => x.right),
-          markLine: { symbol: 'none', silent: true, animation: false, data: [{ xAxis: c, label: { formatter: `DCF ${fmtUsd(c, 0)}`, color: t.accent, fontSize: 11, position: 'start' }, lineStyle: { color: t.accent, type: 'solid' } }] } },
-      ],
-    }
-  }, [t, r])
+  const compact = useCompact()
+  const rows = useMemo(() => r.tornado.map((x) => {
+    const u = MC_VARS[x.variable as MCVarName]?.unit ?? 'pct'
+    return { ...x, label: humanise(x.variable), low_input: fmtU(x.low_input, u), high_input: fmtU(x.high_input, u) }
+  }), [r.tornado])
+  const option = useMemo(() => tornadoOption({ t, rows, current: r.current_value, compact }), [t, rows, r.current_value, compact])
   const ref = useEChart(option)
   return (
-    <Card>
-      <CardTitle>Tornado <Sub>value swing per input: grey bar = input low, teal bar = input high, at ±1 sd (or low/high), others at centre · % = share of variance</Sub></CardTitle>
-      <div ref={ref} className="h-[280px] w-full" role="img" aria-label="Tornado chart of value sensitivity per input" />
-    </Card>
+    <ChartFrame
+      chartRef={ref} height={chartHeight(compact)} status={rows.length ? 'ready' : 'empty'} message="No input swings to show."
+      title="Tornado" sub="value swing per input at ±1 sd (or low/high), others at centre · % = share of variance"
+      aria={`Tornado chart of value sensitivity per input; largest swing: ${rows[0]?.label ?? 'none'}`}
+    />
   )
 }
 

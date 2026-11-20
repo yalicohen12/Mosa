@@ -130,3 +130,16 @@ def test_commodity_producer_growth_capped_lower_than_other_cyclicals():
     f.sic = 3674  # semis keep the looser cap
     b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
     assert b.revenue_growth_y1 > COMMODITY_GROWTH_CAP
+
+
+def test_commodity_margin_target_ignores_boom_years():
+    f = company(0.05, 0.10)
+    for p, m in zip(f.annual, [0.10, 0.35, 0.35, 0.35, 0.10, 0.10]):  # 2021-22 boom
+        p.income.ebit = p.income.revenue * m
+    f.ttm.income.ebit = f.ttm.income.revenue * 0.10
+    f.sic = 1311
+    a, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.ebit_margin_target < 0.15  # latest-3 median ~10%, not all-years ~22%
+    f.sic = 3674  # other cyclicals keep the all-years median
+    b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert b.ebit_margin_target > a.ebit_margin_target

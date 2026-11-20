@@ -130,3 +130,18 @@ def test_commodity_producer_growth_capped_lower_than_other_cyclicals():
     f.sic = 3674  # semis keep the looser cap
     b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
     assert b.revenue_growth_y1 > COMMODITY_GROWTH_CAP
+
+
+def test_utility_capex_fades_to_da_times_growth_others_unchanged():
+    f = company(0.04, 0.22)
+    for p in [*f.annual, f.ttm]:  # capex 3x D&A, like a rate-base builder
+        p.cashflow.capex = p.income.revenue * 0.12
+    base = base_from_fundamentals(f, price=50.0)
+    plain, *_ = derive_assumptions(f, MACRO, base)
+    assert plain.capex_pct_rev_end == plain.capex_pct_rev_start == pytest.approx(0.12)
+    f.sic = 4911
+    u, prov, _, _ = derive_assumptions(f, MACRO, base)
+    assert u.capex_pct_rev_start == pytest.approx(0.12)
+    assert u.capex_pct_rev_end == pytest.approx(0.03 * (1 + u.terminal_growth))
+    assert "utility" in prov["capex_pct_rev_end"]
+    assert value(base, u, reverse=False).value_per_share > value(base, plain, reverse=False).value_per_share

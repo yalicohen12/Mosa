@@ -92,3 +92,12 @@ def test_custom_path_mc_is_centred_on_the_path_value():
     det = value(BASE, a, reverse=False).value_per_share
     r = run(BASE, a, n=6000, seed=5)
     assert abs(r.percentiles["p50"] / det - 1) < 0.15
+
+
+def test_terminal_wacc_delta_draws_stay_finite():
+    # beta reversion lowers the terminal discount rate (delta down to -5%); draws must respect the spread there,
+    # otherwise dcf_core returns NaN and np.histogram raises "range [nan, nan] is not finite"
+    a = A(terminal_wacc_delta=-0.03)
+    r = run(BASE, a, n=2000)
+    assert np.isfinite(r.percentiles["p50"])
+    assert all(np.isfinite(t.low_value) and np.isfinite(t.high_value) for t in r.tornado)

@@ -44,7 +44,7 @@ def _build(ticker: str) -> Ctx:
     if f.sector_model != "fcff":
         reason = "REIT (FFO-based model not built)" if f.sector_model == "unsupported" else "Financial company: residual-income model is planned (phase 5)"
         return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": reason, **meta})
-    base = base_from_fundamentals(f, px.last_price)
+    base = base_from_fundamentals(f, px.last_price, px.splits)
     dq = [{"field": x.field or x.code, "severity": x.severity, "msg": x.message or x.code} for x in f.quality.flags
           if x.severity in ("warn", "critical") and not x.code.startswith(("quarter_gap", "tag_fallback"))]
     try:

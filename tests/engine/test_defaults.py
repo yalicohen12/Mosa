@@ -92,3 +92,13 @@ def test_cyclical_growth_capped_and_peak_margin_converges_faster():
     f.sic = 7372
     b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
     assert b.revenue_growth_y1 > CYCLICAL_GROWTH_CAP and b.margin_converge_years == 5
+
+
+def test_split_after_latest_filing_scales_shares():
+    f = company(0.05, 0.2)
+    q = f.quarterly[-1].period
+    plain = base_from_fundamentals(f, 100.0).diluted_shares
+    split = base_from_fundamentals(f, 100.0, [(date(2030, 1, 1), 8.0)])
+    old = base_from_fundamentals(f, 100.0, [(date(2000, 1, 1), 8.0)])
+    assert split.diluted_shares == pytest.approx(plain * 8) and any("split" in w for w in split.warnings)
+    assert old.diluted_shares == pytest.approx(plain)  # a split before the filing is already in the reported count

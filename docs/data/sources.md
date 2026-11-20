@@ -20,7 +20,10 @@ Sufficient for US large/mid-cap non-financials; forecasts are user-driven by des
 EDGAR: identify with a User-Agent, stay under 10 req/s. Yahoo: no bulk scraping; cache.
 
 ## Damodaran CSV layout (`DATA_DIR/damodaran/`)
-Hand-converted from Damodaran's tables; header row required; rates/margins as decimals (0.045 = 4.5%).
+Generate with `python scripts/fetch_damodaran.py` (needs `pip install xlrd openpyxl`; run each January). It downloads Damodaran's tables and writes both files: ERP = implied ERP (FCFE) at year-end, industry rows = unlevered beta corrected for cash, pre-tax lease-adjusted operating margin, EV/EBITDA and trailing PE of positive-earnings firms. Jan 2026 data: ERP 4.23%, 96 industries. Not committed (`data/` is gitignored), so each checkout runs the script once.
+NOTE: the industry table is not wired into valuations yet (no company-to-Damodaran-industry mapping), so the exit multiple is still 12x and betas come from our own regression.
+
+Format: header row required; rates/margins as decimals (0.045 = 4.5%).
 - `erp.csv`: `year,erp`. Last row by year wins; `year` is treated as published 1 Jan, flag `macro_stale` after 15 months.
 - `industry.csv`: `industry,unlevered_beta,operating_margin,ev_ebitda,pe`. Blank cell = missing.
 Missing `erp.csv` -> erp = 0.045 and flag `erp_default`.

@@ -133,7 +133,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
                 <ForecastTable r={val.data} company={company} />
                 <ReverseDcfCard r={val.data} />
               </>}
-              <SensitivityHeatmap grid={sens.data} stale={sens.stale} onPick={pick} />
+              <SensitivityHeatmap grid={sens.data} stale={sens.stale} error={sens.error} onPick={pick} />
               {sens.error && <Alert variant="warn" role="alert">Sensitivity unavailable for these inputs.</Alert>}
             </ResultsCol>
           </AssumptionsLayout>
@@ -186,7 +186,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
                 <RIForecastTable r={val.data} />
                 <RIReverseCard r={val.data} a={live} price={company.price} />
               </>}
-              <SensitivityHeatmap grid={sens.data} stale={sens.stale} onPick={pick} />
+              <SensitivityHeatmap grid={sens.data} stale={sens.stale} error={sens.error} onPick={pick} />
               {sens.error && <Alert variant="warn" role="alert">Sensitivity unavailable for these inputs.</Alert>}
             </ResultsCol>
           </AssumptionsLayout>

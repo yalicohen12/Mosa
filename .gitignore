@@ -1,6 +1,6 @@
 .venv/
 __pycache__/
-data/
+/data/
 web/node_modules/
 web/dist/
 .env

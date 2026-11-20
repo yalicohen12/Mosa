@@ -47,6 +47,9 @@ def _build(ticker: str) -> dict:
 def relative_view(ticker: str, dcf_weight: float = Query(0.5, ge=0, le=1)):
     t = ticker.upper()
     ctx = routes._get(t)  # also gives the unsupported-sector payload and the DCF scenario values
+    if ctx.payload.get("model") == "ri":  # ponytail: P/E, P/B, P/TBV relative view for financials not built yet
+        return {"status": "unsupported", "reason": "Relative valuation for financials (P/E, P/B, P/TBV) is not built yet", "ticker": t,
+                "name": ctx.payload["name"], "sector_model": "residual_income"}
     if ctx.payload["status"] != "ready":
         return {k: ctx.payload[k] for k in ("status", "reason", "ticker", "name", "sector_model")}
     hit = _cache.get(t)

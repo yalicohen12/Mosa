@@ -46,6 +46,17 @@ def test_validation_and_errors():
     assert client.get("/api/companies/NOPE").status_code == 404
 
 
+def test_growth_path_elements_are_bounded():
+    c = client.get("/api/companies/T").json()
+    a, (lo, hi) = c["default_assumptions"]["base"], c["limits"]["growth_path"]
+    n = a["horizon_years"]
+    ok = client.post("/api/companies/T/valuation?reverse=false", json={"assumptions": {**a, "growth_path": [lo] + [hi] * (n - 1)}})
+    assert ok.status_code == 200
+    r = client.post("/api/companies/T/valuation", json={"assumptions": {**a, "growth_path": [0.05] * (n - 1) + [-1.5]}})
+    assert r.status_code == 422
+    assert any("growth_path" in d["loc"] for d in r.json()["detail"])
+
+
 def test_montecarlo_endpoints():
     a = client.get("/api/companies/T").json()["default_assumptions"]["base"]
     cfg = client.post("/api/companies/T/montecarlo/defaults", json={"assumptions": a}).json()

@@ -8,6 +8,7 @@ from app.api import routes
 from app.data import multiples, peers, prices, service
 from app.data.errors import DataError
 from app.engine import relative
+from app.engine.ri_defaults import ri_base_from_financials
 from app.engine.inputs import base_from_fundamentals, ttm_metrics
 
 router = APIRouter(prefix="/api")
@@ -43,19 +44,40 @@ def _build(ticker: str) -> dict:
                         "warnings": list(base.warnings)}}
 
 
+def _build_ri(ticker: str) -> dict:
+    f = service.get_fundamentals(ticker)
+    px = prices.get_prices(ticker)
+    if f.financials is None:
+        raise ValueError("no financials block for a residual-income company")
+    base = ri_base_from_financials(f.financials, px.last_price, px.splits, f.shares_outstanding)
+    metrics = relative.fin_metrics(f.financials, base)
+    cur = relative.fin_multiples(metrics, px.last_price)
+    pr = peers.resolve(ticker, "residual_income")
+    K = relative.FIN_MULTIPLES
+    pst = relative.peer_stats(pr["rows"], K)
+    series = relative.fin_history(f.financials, px, f.fiscal_year_end_month)
+    hst = relative.history_stats(series, cur, K, min_n=5)  # annual points only: ~10 max, so a lower floor than the quarterly 8
+    p_imp, h_imp = relative.fin_implied(pst, metrics), relative.fin_implied(hst, metrics)
+    cutoff = px.last_date.replace(year=px.last_date.year - 1)
+    yr = [b for b in px.bars if b.date >= cutoff]
+    return {"px": px, "p_imp": p_imp, "h_imp": h_imp, "week52": (min(b.low for b in yr), max(b.high for b in yr)) if yr else None,
+            "payload": {"ticker": ticker, "price": px.last_price, "as_of": px.last_date.isoformat(), "metrics": metrics, "multiples": cur,
+                        "peers": {**pr, "stats": pst}, "history": {"series": series, "stats": hst},
+                        "implied": {"peers": p_imp, "history": h_imp}, "relative_value": relative.composite(p_imp, relative.FIN_CORE),
+                        "warnings": list(base.warnings)}}
+
+
 @router.get("/companies/{ticker}/relative")
 def relative_view(ticker: str, dcf_weight: float = Query(0.5, ge=0, le=1)):
     t = ticker.upper()
     ctx = routes._get(t)  # also gives the unsupported-sector payload and the DCF scenario values
-    if ctx.payload.get("model") == "ri":  # ponytail: P/E, P/B, P/TBV relative view for financials not built yet
-        return {"status": "unsupported", "reason": "Relative valuation for financials (P/E, P/B, P/TBV) is not built yet", "ticker": t,
-                "name": ctx.payload["name"], "sector_model": "residual_income"}
+    ri = ctx.payload.get("model") == "ri"  # financials: P/E, P/B, P/TBV; dcf_weight is the residual-income weight
     if ctx.payload["status"] != "ready":
         return {k: ctx.payload[k] for k in ("status", "reason", "ticker", "name", "sector_model")}
     hit = _cache.get(t)
     if hit is None or time.time() - hit[0] > TTL:
         try:
-            hit = _cache[t] = (time.time(), _build(t))
+            hit = _cache[t] = (time.time(), (_build_ri if ri else _build)(t))
         except DataError as e:
             raise routes._http(e) from e
         except ValueError as e:
@@ -65,14 +87,15 @@ def relative_view(ticker: str, dcf_weight: float = Query(0.5, ge=0, le=1)):
     dcf = {"low": sv["bear"], "mid": sv["base"], "high": sv["bull"]}
     rel = d["payload"]["relative_value"]
     bl = relative.blend(dcf, rel, dcf_weight)
-    ff = relative.football_field(dcf, d["p_imp"], d["h_imp"], d["week52"], d["px"].last_price, bl)
+    ff = (relative.football_field(dcf, d["p_imp"], d["h_imp"], d["week52"], d["px"].last_price, bl, relative.FIN_MULTIPLES, "Residual income (bear-bull)")
+          if ri else relative.football_field(dcf, d["p_imp"], d["h_imp"], d["week52"], d["px"].last_price, bl))
     return {"status": "ready", **d["payload"], "dcf": dcf, "football_field": ff, "blended": {**bl, "dcf_weight": bl["dcf_weight"], "relative": rel}}
 
 
 @router.get("/companies/{ticker}/peers")
 def get_peers(ticker: str):
     t = ticker.upper()
-    r = peers.resolve(t)
+    r = peers.resolve(t, "residual_income" if routes._get(t).payload.get("model") == "ri" else "fcff")
     return {"source": r["source"], "tickers": [x["ticker"] for x in r["rows"]], "skipped": r["skipped"], "override": peers.get_override(t)}
 
 

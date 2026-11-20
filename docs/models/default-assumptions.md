@@ -26,6 +26,7 @@ Defaults are a starting point: every number is editable in the UI, and each show
 |---|---|---|
 | **Normal** | median of the last ~5 fiscal-year margins and TTM, kept within **±5 points** of today's margin | clamp to **-10% … +60%** |
 | **Cyclical, today's margin within 10 pts of its all-years median** | median of all fiscal years (up to 6) | same |
+| **Commodity producer** (SIC 1000-1499, 2900-2999) | same rules, but the "median" is over the **latest 3 fiscal years** only (the all-years median is dominated by the 2021-22 price boom) | same |
 | **Cyclical, today's margin >10 pts from the median** | base = **midpoint** of the median and today's margin; margin falls to it in **3 years** if today's is the peak | |
 | **Cyclical, profitable now, median below 10%** (loss-heavy history) | floored at 10%, flagged | |
 | **Loss-making** (target below **2%**) | **10% placeholder**, reached over **10 years**, flagged PLACEHOLDER | |

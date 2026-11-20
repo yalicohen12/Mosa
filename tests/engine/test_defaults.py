@@ -157,3 +157,15 @@ def test_utility_capex_fades_to_da_times_growth_others_unchanged():
     assert u.capex_pct_rev_end == pytest.approx(0.03 * (1 + u.terminal_growth))
     assert "utility" in prov["capex_pct_rev_end"]
     assert value(base, u, reverse=False).value_per_share > value(base, plain, reverse=False).value_per_share
+
+def test_commodity_margin_target_ignores_boom_years():
+    f = company(0.05, 0.10)
+    for p, m in zip(f.annual, [0.10, 0.35, 0.35, 0.35, 0.10, 0.10]):  # 2021-22 boom
+        p.income.ebit = p.income.revenue * m
+    f.ttm.income.ebit = f.ttm.income.revenue * 0.10
+    f.sic = 1311
+    a, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.ebit_margin_target < 0.15  # latest-3 median ~10%, not all-years ~22%
+    f.sic = 3674  # other cyclicals keep the all-years median
+    b, _, _, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert b.ebit_margin_target > a.ebit_margin_target

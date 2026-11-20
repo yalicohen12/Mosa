@@ -28,6 +28,7 @@ CYCLICAL_SIC = [(1000, 1499), (2800, 2829), (2860, 2899), (2900, 2999), (3300, 3
 
 
 CYCLICAL_GROWTH_CAP = 0.15  # placeholders, not data: see docs/models/dcf-fcff.md
+COMMODITY_MARGIN_YEARS = 3  # commodity margin target = median of the latest N fiscal years
 COMMODITY_SIC = [(1000, 1499), (2900, 2999)]  # oil/gas, mining, refining: revenue follows price, not volume
 COMMODITY_GROWTH_CAP = 0.04  # placeholder ~ nominal GDP: the 5y CAGR starts at the 2020 trough
 SECULAR_CAGR = 0.25  # placeholder: above this (and always profitable) a cyclical-SIC name is not treated as cyclical
@@ -142,12 +143,13 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         note("ebit_margin_start", "no TTM EBIT; using historical median or 10%")
     through = [m for m in (margin(p) for p in fy) if m is not None]
     if cyc and len(through) >= 4:  # through-cycle: median of all fiscal years, NOT tied to today's (peak or trough) margin
-        target = statistics.median(through)
+        # commodity producers: latest 3 FYs only; the all-years median is dominated by the 2021-22 price boom
+        target = statistics.median(through[-COMMODITY_MARGIN_YEARS:] if commodity else through)
     else:
         target = _clamp(statistics.median(hist) if hist else start, start - 0.05, start + 0.05)
     raw_target, target = target, _clamp(target, -0.10, 0.60)
     prov["ebit_margin_start"] = f"TTM EBIT margin {start:.1%}" + (" (+ lease interest add-back)" if base.leases else "")
-    prov["ebit_margin_target"] = (f"through-cycle: median of {len(through)} fiscal-year margins (cyclical industry)" if cyc and len(through) >= 4
+    prov["ebit_margin_target"] = (f"through-cycle: median of {min(len(through), COMMODITY_MARGIN_YEARS) if commodity else len(through)} fiscal-year margins (cyclical industry)" if cyc and len(through) >= 4
                                   else f"median of {len(hist)} margins, kept within +/-5 pt of start")
     if cyc and len(through) >= 4 and abs(start - target) > 0.10:
         note("ebit_margin_target", f"cyclical industry: current margin {start:.0%} is far from the through-cycle {target:.0%}; "

@@ -60,6 +60,9 @@ def _apply(a: Assumptions, p: ParamArrays, draws: dict[str, np.ndarray]) -> Para
     for name, x in draws.items():
         if name == "revenue_growth_y1":
             kw["growth_y1"] = x
+            if a.growth_path is not None:  # custom path: the draw shifts the whole path, keeping its shape
+                gp = np.asarray(a.growth_path, float)
+                kw["growth_path"] = gp[None, :] + (x - gp[0])[:, None]
         elif name == "ebit_margin_target":
             kw["margin_target"] = x
         elif name == "wacc":

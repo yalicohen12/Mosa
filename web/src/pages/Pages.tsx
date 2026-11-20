@@ -23,7 +23,7 @@ export function SearchPage() {
   const rec = recent()
   return (
     <main className="search-page">
-      <h1>Valuations</h1>
+      <h1>Mosa <small>margin of safety</small></h1>
       <p className="muted">Search a US-listed ticker or company name.</p>
       <form onSubmit={(e) => { e.preventDefault(); const t = data?.[0]?.ticker ?? q.trim().toUpperCase(); if (t) nav(`/c/${t}`) }}>
         <input autoFocus type="search" aria-label="Search ticker or company" placeholder="AAPL, Apple…" value={q} onChange={(e) => setQ(e.target.value)} />

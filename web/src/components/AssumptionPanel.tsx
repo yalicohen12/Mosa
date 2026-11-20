@@ -51,6 +51,12 @@ function Toggle<T extends string>({ name, value, options, onChange }: { name: st
   )
 }
 
+// starting point for the custom path: the same linear fade the engine uses
+const fadePath = (a: Assumptions) => {
+  const end = a.revenue_growth_end ?? a.terminal_growth, n = a.horizon_years
+  return Array.from({ length: n }, (_, t) => a.revenue_growth_y1 + (end - a.revenue_growth_y1) * t / Math.max(n - 1, 1))
+}
+
 export function AssumptionPanel({ company, result, errors }: { company: CompanyReady; result?: ValuationResult; errors: Record<string, string> }) {
   const { assumptions: a, scenario, defaults, origin, set, applyScenario, resetField, reset } = useAssumptions()
   if (!a || !defaults) return null
@@ -86,7 +92,19 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
       </div>
       {errors._ && <div className="err" role="alert">{errors._}</div>}
 
-      <Section title="Growth">{GROWTH.map(field)}</Section>
+      <Section title="Growth">{GROWTH.map(field)}
+        <label className="check"><input type="checkbox" checked={!!a.growth_path} onChange={(e) => set('growth_path', e.target.checked ? fadePath(a) : null)} /> Custom growth per year</label>
+        {a.growth_path && (
+          <div className="growth-path" role="group" aria-label="Revenue growth by year (%)">
+            {a.growth_path.map((g, i) => (
+              <label key={i}>Y{i + 1}
+                <input type="number" step={0.5} value={+(g * 100).toFixed(2)}
+                  onChange={(e) => set('growth_path', a.growth_path!.map((x, j) => (j === i ? (+e.target.value || 0) / 100 : x)))} />
+              </label>
+            ))}
+          </div>
+        )}
+      </Section>
       <Section title="Margins & reinvestment">
         {MARGINS.map(field)}
         <div className="row"><span id="sbc-l">SBC treatment</span>

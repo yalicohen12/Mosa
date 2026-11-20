@@ -4,6 +4,8 @@ Know what a stock is worth, and how wrong you can be before you lose money.
 
 Self-hosted margin-of-safety stock valuation for US large and mid caps: scenario DCF, relative valuation and Monte Carlo, on free data (SEC EDGAR, Yahoo Finance, FRED). FastAPI + React.
 
+> **Not investment advice.** Mosa is an educational and analytical tool. Results depend on assumptions you choose or accept and on data that may be incomplete, delayed or wrong. Nothing here is investment advice or a recommendation to buy, sell or hold any security. The in-app Methodology page (`/methodology`) explains every model.
+
 ## Prerequisites
 - Python 3.12+ (tested on 3.14)
 - Node.js 20+ with npm

@@ -1,4 +1,4 @@
-import type { BarKind, FieldBar, MultipleKey, PeerRow } from './api/types'
+import type { BarKind, FieldBar, MultipleKey, PeerRow, RelativeReady } from './api/types'
 
 export const MULT: [MultipleKey, string][] = [
   ['pe', 'P/E'], ['pb', 'P/B'], ['ptbv', 'P/TBV'], ['ps', 'P/S'], ['ev_sales', 'EV/Sales'], ['ev_ebitda', 'EV/EBITDA'], ['ev_ebit', 'EV/EBIT'], ['ev_fcf', 'EV/FCF'],
@@ -47,3 +47,8 @@ export function multBars(ticker: string, target: number | null | undefined, peer
 }
 /** Inline-chart height for a bar list: compact rows in the overview grid, roomy rows when large. */
 export const multHeight = (n: number, large: boolean) => Math.max(large ? 220 : 110, n * (large ? 28 : 15) + (large ? 44 : 34))
+
+/** Tickers the peer editor starts from: the resolved rows, plus, for a saved custom set, the tickers the server
+ *  skipped (no data yet), so applying an edit keeps them unless the user removes them. */
+export const peerDraftSeed = (p: RelativeReady['peers']): string[] =>
+  p.source === 'custom' ? [...new Set([...p.rows.map((r) => r.ticker), ...p.skipped.map((s) => s.ticker)])] : p.rows.map((r) => r.ticker)

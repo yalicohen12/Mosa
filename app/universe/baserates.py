@@ -18,7 +18,7 @@ SIZE_BUCKETS: list[tuple[str, float, float]] = [
 ]
 # metric -> years between start and end (0 = a level, measured in a single year)
 METRICS: dict[str, int] = {
-    "rev_cagr_3y": 3, "rev_cagr_5y": 5, "ebit_margin": 0, "ebit_margin_change_5y": 5, "capex_pct_rev": 0,
+    "rev_cagr_1y": 1, "rev_cagr_3y": 3, "rev_cagr_5y": 5, "ebit_margin": 0, "ebit_margin_change_5y": 5, "capex_pct_rev": 0,
 }
 PCTS = (5, 10, 25, 50, 75, 90, 95)
 
@@ -116,3 +116,53 @@ def distribution(metric: str, data: dict[str, dict[int, dict[str, float]]], sic:
     years = [y for y, _ in obs]
     return Distribution(metric=metric, size_bucket=bucket, sic2=sic2, n=n, percentiles=pct,
                         first_year=min(years) if years else None, last_year=max(years) if years else None)
+
+
+QUANTILES = tuple(range(1, 100))  # p1..p99: enough for a client to place any value without another request
+
+
+@dataclass(frozen=True)
+class MetricTable:
+    """One metric's observations as arrays, so filtering by size bucket and industry is a vector mask, not a Python loop."""
+    metric: str
+    entity: np.ndarray  # int index into the panel's entity list
+    year: np.ndarray
+    start_revenue: np.ndarray
+    value: np.ndarray
+
+
+def table(metric: str, data: dict[str, dict[int, dict[str, float]]], index: dict[str, int]) -> MetricTable:
+    obs = observations(metric, data)
+    return MetricTable(metric=metric, entity=np.array([index[e] for e, _, _, _ in obs], dtype=np.int64),
+                       year=np.array([y for _, y, _, _ in obs], dtype=np.int64),
+                       start_revenue=np.array([r for _, _, r, _ in obs], dtype=float), value=np.array([v for _, _, _, v in obs], dtype=float))
+
+
+@dataclass(frozen=True)
+class Summary:
+    n: int
+    percentiles: dict[str, float] | None  # p5..p95; None when n < min_n
+    quantiles: list[float] | None  # p1..p99; None when n < min_n
+    first_year: int | None
+    last_year: int | None
+
+
+def summarize(t: MetricTable, sic2_of: np.ndarray, *, bucket: str | None, sic2: int | None, min_n: int) -> Summary:
+    """`sic2_of[entity]` is the 2-digit SIC or -1 when unknown."""
+    mask = np.ones(len(t.value), dtype=bool)
+    if bucket is not None:
+        bounds = next(((lo, hi) for label, lo, hi in SIZE_BUCKETS if label == bucket), None)
+        if bounds is None:
+            raise ValueError(f"unknown size bucket {bucket!r}")
+        mask &= (t.start_revenue >= bounds[0]) & (t.start_revenue < bounds[1])
+    if sic2 is not None:
+        mask &= sic2_of[t.entity] == sic2
+    vals, years = t.value[mask], t.year[mask]
+    n = int(vals.size)
+    if n == 0:
+        return Summary(0, None, None, None, None)
+    ok = n >= min_n
+    return Summary(n=n, percentiles={f"p{q}": float(v) for q, v in zip(PCTS, np.percentile(vals, PCTS))} if ok else None,
+                   quantiles=[float(v) for v in np.percentile(vals, QUANTILES)] if ok else None,
+                   first_year=int(years.min()), last_year=int(years.max()))
+

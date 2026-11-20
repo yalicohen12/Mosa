@@ -1,0 +1,15 @@
+{
+  "taxonomy": "us-gaap",
+  "tag": "Revenues",
+  "ccp": "CY2023",
+  "uom": "USD",
+  "label": "Revenues",
+  "description": "Amount of revenue recognized from goods sold, services rendered, insurance premiums, or other activities that constitute an earning process.",
+  "pts": 4,
+  "data": [
+    {"accn": "0000320193-23-000106", "cik": 320193, "entityName": "Apple Inc.", "loc": "US-CA", "start": "2022-09-25", "end": "2023-09-30", "val": 383285000000},
+    {"accn": "0000950170-23-035122", "cik": 789019, "entityName": "MICROSOFT CORPORATION", "loc": "US-WA", "start": "2022-07-01", "end": "2023-06-30", "val": 211915000000},
+    {"accn": "0001234567-24-000001", "cik": 1234567, "entityName": "Small Co", "loc": "US-NY", "start": "2023-01-01", "end": "2023-12-31", "val": 52000000},
+    {"accn": "0007654321-24-000002", "entityName": "Row without CIK", "loc": "US-TX", "end": "2023-12-31", "val": 1}
+  ]
+}

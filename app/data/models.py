@@ -87,6 +87,27 @@ class Quality(BaseModel):
     tags_used: dict[str, str] = {}
 
 
+class FinPeriod(BaseModel):
+    """One period of the residual-income inputs (financials only). All values in USD (not $M), shares in units. Null = not reported. See docs/specs/phase-5-contract.md."""
+    label: str  # "FY2024" | "TTM"
+    fiscal_year: int | None = None
+    equity_common: float | None = None  # StockholdersEquity - preferred - NCI
+    tangible_equity: float | None = None  # equity_common - goodwill - intangibles
+    net_income_common: float | None = None
+    diluted_shares: float | None = None
+    buybacks: float | None = None  # positive = cash spent
+    dividends_common: float | None = None  # positive = cash paid
+    nii: float | None = None  # optional diagnostics, never valuation inputs
+    provision: float | None = None
+    deposits: float | None = None
+    loans: float | None = None
+
+
+class Financials(BaseModel):
+    annual: list[FinPeriod] = []
+    ttm: FinPeriod | None = None
+
+
 class Fundamentals(BaseModel):
     ticker: str
     cik: int
@@ -100,6 +121,7 @@ class Fundamentals(BaseModel):
     annual: list[PeriodData] = []
     quarterly: list[PeriodData] = []
     ttm: PeriodData | None = None
+    financials: Financials | None = None  # only when sector_model == "residual_income"
     shares_outstanding: float | None = None
     shares_outstanding_date: date | None = None
     latest_filing: date

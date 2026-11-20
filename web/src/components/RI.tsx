@@ -128,7 +128,7 @@ export function RIForecastTable({ r }: { r: RIValuation }) {
 }
 
 export function RIReverseCard({ r, a, price }: { r: RIValuation; a: RIAssumptions; price: number }) {
-  const imp = r.reverse?.roe_end_implied
+  const imp = (r.reverse?.roe_end?.solved ? r.reverse.roe_end.implied : null)
   const gap = roeGapPt(imp, a.roe_end)
   return (
     <section className="card">

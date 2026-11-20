@@ -77,6 +77,7 @@
  ],
  "margin_of_safety": -0.334,
  "reverse": {
-  "roe_end_implied": 0.2084
+  "roe_end": {"solved": true, "implied": 0.2084, "current": 0.14},
+  "cost_of_equity": {"solved": true, "implied": 0.075, "current": 0.095}
  }
 }

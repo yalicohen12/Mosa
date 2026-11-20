@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
+import type { Scenario } from '../api/types'
 import { ApiError } from '../api/client'
 import type { CompanyReady, CompanyRI } from '../api/types'
 import { AssumptionPanel } from '../components/AssumptionPanel'
@@ -10,7 +11,10 @@ import { RIForecastTable, RIHeader, RIHistoryChart, RIPanel, RIReverseCard, RISu
 import { SensitivityHeatmap } from '../components/SensitivityHeatmap'
 import { Footer } from '../components/Shell'
 import { Tabs, type TabDef } from '../components/Tabs'
-import { ResultsCol, Split } from '../components/Bits'
+import { ResultsCol } from '../components/Bits'
+import { AssumptionsLayout } from '../components/AssumptionsLayout'
+import { ScenarioChips, ScenarioStatus } from '../components/ScenarioStatus'
+import { StickyVerdictBar, SummaryTab, VerdictHero } from '../components/Summary'
 import { Loading } from '../components/Loading'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -19,18 +23,17 @@ import { clamp, RI_LIMITS } from '../bounds'
 import { toNotes } from '../dataQuality'
 import { useCompany, useDocTitle, useRISensitivity, useRIValuation, useSensitivity, useUrlSync, useValuation } from '../hooks'
 import { remember } from '../recent'
-import { useAssumptions, useRI } from '../store'
-import { parseSearch } from '../urlstate'
+import { fmtUsd } from '../format'
+import { useAssumptions, useRI, type ScenarioName } from '../store'
+import { buildVM, DEFAULT_TAB, fcffDrivers, fcffImplied, resolveTab, riDrivers, riImplied, type Tab } from '../summary'
+import { parseSearch, type Origin } from '../urlstate'
 
 // Heavy tabs load on demand (plan 07 4, #76); the default DCF tab stays in the route chunk.
 const MonteCarloTab = lazy(() => import('../components/MonteCarlo').then((m) => ({ default: m.MonteCarloTab })))
 const RelativeTab = lazy(() => import('../components/Relative').then((m) => ({ default: m.RelativeTab })))
 
-const TAB_IDS = ['overview', 'dcf', 'mc', 'rel'] as const
-type Tab = (typeof TAB_IDS)[number]
-const DEFAULT_TAB: Tab = 'dcf'
 const tabsFor = (ri: boolean): TabDef[] => [
-  { id: 'overview', label: 'Overview' }, { id: 'dcf', label: ri ? 'Residual income' : 'DCF' }, { id: 'mc', label: 'Monte Carlo' }, { id: 'rel', label: 'Relative' },
+  { id: 'summary', label: 'Summary' }, { id: 'overview', label: 'Overview' }, { id: 'dcf', label: ri ? 'Residual income' : 'DCF' }, { id: 'mc', label: 'Monte Carlo' }, { id: 'rel', label: 'Relative' },
 ]
 
 const CopyLink = () => (
@@ -39,17 +42,27 @@ const CopyLink = () => (
   </Button>
 )
 
+/** Scenario switch + "modified" status, shown in the Summary hero (the other tabs keep them in the header). */
+interface ScenarioStore { scenario: ScenarioName; origin: Origin; prev: unknown; undo: () => void; reset: () => void; applyScenario: (s: Origin) => void }
+const HeroControls = ({ store, sv }: { store: ScenarioStore; sv: Record<Scenario, number> }) => (
+  <>
+    <ScenarioChips scenario={store.scenario} values={sv} fmt={(n) => fmtUsd(n, 0)} onPick={store.applyScenario} />
+    <ScenarioStatus scenario={store.scenario} origin={store.origin} canUndo={!!store.prev} onUndo={store.undo} onResetScenario={store.reset} />
+  </>
+)
+
 export default function CompanyPage() {
   const { ticker = '', tab } = useParams()
   const T = ticker.toUpperCase()
   const co = useCompany(T)
   const ri = co.data?.status === 'ready' && co.data.model === 'ri'
   const tabs = tabsFor(ri)
-  const active = TAB_IDS.find((t) => t === tab)
-  const label = tabs.find((t) => t.id === (active ?? DEFAULT_TAB))?.label
+  const { search } = useLocation()
+  const { active, redirect } = resolveTab(tab)
+  const label = tabs.find((t) => t.id === active)?.label
   useDocTitle(co.data?.status === 'ready' ? `${T} ${label} · Mosa` : `${T} · Mosa`)
   useEffect(() => { if (co.data?.status === 'ready') remember(T) }, [co.data, T])
-  if (tab && !active) return <Navigate to={`/c/${T}`} replace />
+  if (redirect) return <Navigate to={{ pathname: `/c/${T}/${DEFAULT_TAB}`, search }} replace />
   return (
     <>
       <div className="mx-auto max-w-[1500px] p-4">
@@ -60,8 +73,8 @@ export default function CompanyPage() {
         </Alert><Button onClick={() => co.refetch()}>Retry</Button></div>}
         {co.data?.status === 'unsupported' && <div className="flex flex-col items-center gap-4 px-4 py-12 text-center"><h1 className="text-2xl font-semibold">{co.data.name} ({T})</h1><Alert variant="warn">Not supported yet: {co.data.reason}</Alert></div>}
         {co.data?.status === 'ready' && (co.data.model === 'ri'
-          ? <RICompany company={co.data} tab={active ?? DEFAULT_TAB} tabs={tabs} />
-          : <ReadyCompany company={co.data} tab={active ?? DEFAULT_TAB} tabs={tabs} />)}
+          ? <RICompany company={co.data} tab={active} tabs={tabs} />
+          : <ReadyCompany company={co.data} tab={active} tabs={tabs} />)}
       </div>
       <Footer />
       <NotifyHost />
@@ -71,7 +84,8 @@ export default function CompanyPage() {
 
 function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab; tabs: TabDef[] }) {
   const { search } = useLocation()
-  const { init, ticker, defaults, assumptions, origin, set } = useAssumptions()
+  const store = useAssumptions()
+  const { init, ticker, defaults, assumptions, origin, set } = store
   // the URL is read once per company load; later edits flow store -> URL, not back
   useEffect(() => { init(company.ticker, company.default_assumptions, parseSearch(search)) }, [company]) // eslint-disable-line react-hooks/exhaustive-deps
   const live = ticker === company.ticker && defaults === company.default_assumptions ? assumptions : null
@@ -80,6 +94,9 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
   const sens = useSensitivity(company.ticker, tab === 'dcf' ? live : null)
   const errs = val.error instanceof ApiError ? val.error.fieldErrors() : val.error ? { _: val.error.message } : {}
   const notes = useMemo(() => toNotes(company.data_quality, val.data?.warnings), [company.data_quality, val.data?.warnings])
+
+  const vm = buildVM(company, store.scenario, { value: val.data?.value_per_share, reverse: fcffImplied(val.data?.reverse) }, fcffDrivers(live, val.data?.wacc, company.default_provenance))
+  const summary = tab === 'summary'
 
   const pick = (x: number, y: number, xp: string, yp: string) => {
     if (xp !== 'wacc' || yp !== 'terminal_growth') return
@@ -90,10 +107,12 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
 
   return (
     <main>
-      <CompanyHeader company={company} result={val.data} notes={notes} />
-      <ReliabilityBanner reliability={company.reliability} />
-      <WarningsPanel notes={notes} />
+      <StickyVerdictBar key={tab} vm={vm} />
+      {summary
+        ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />
+        : <><CompanyHeader company={company} result={val.data} notes={notes} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
+        {summary && <SummaryTab vm={vm} notes={notes} model="fcff" live={live} chart={<PriceValueChart company={company} live={val.data?.value_per_share} />} />}
         {tab === 'overview' && (
           <div className="flex flex-col gap-3.5">
             <PriceValueChart company={company} live={val.data?.value_per_share} />
@@ -104,8 +123,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
           {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} />}
         </Suspense>
         {tab === 'dcf' && (
-          <Split>
-            <AssumptionPanel company={company} result={val.data} errors={errs} />
+          <AssumptionsLayout vm={vm} panel={<AssumptionPanel company={company} result={val.data} errors={errs} />}>
             <ResultsCol stale={val.stale}>
               {val.error && <Alert variant="critical" role="alert">Input rejected, showing last valid result. {errs._ ?? Object.entries(errs).map(([k, m]) => `${k}: ${m}`).join('; ')}</Alert>}
               <PriceValueChart company={company} live={val.data?.value_per_share} />
@@ -118,7 +136,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
               <SensitivityHeatmap grid={sens.data} stale={sens.stale} onPick={pick} />
               {sens.error && <Alert variant="warn" role="alert">Sensitivity unavailable for these inputs.</Alert>}
             </ResultsCol>
-          </Split>
+          </AssumptionsLayout>
         )}
       </Tabs>
     </main>
@@ -127,7 +145,8 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
 
 function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs: TabDef[] }) {
   const { search } = useLocation()
-  const { init, ticker, defaults, assumptions, origin, set } = useRI()
+  const store = useRI()
+  const { init, ticker, defaults, assumptions, origin, set } = store
   useEffect(() => { init(company.ticker, company.default_assumptions, parseSearch(search)) }, [company]) // eslint-disable-line react-hooks/exhaustive-deps
   const live = ticker === company.ticker && defaults === company.default_assumptions ? assumptions : null
   useUrlSync(origin, live, defaults?.[origin])
@@ -135,6 +154,8 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
   const sens = useRISensitivity(company.ticker, tab === 'dcf' ? live : null)
   const errs = val.error instanceof ApiError ? val.error.fieldErrors() : val.error ? { _: val.error.message } : {}
   const notes = useMemo(() => toNotes(company.data_quality), [company.data_quality])
+  const vm = buildVM(company, store.scenario, { value: val.data?.value_per_share, reverse: riImplied(val.data?.reverse) }, riDrivers(live, company.default_provenance))
+  const summary = tab === 'summary'
   const pick = (x: number, y: number, xp: string, yp: string) => {
     if (xp !== 'cost_of_equity' || yp !== 'roe_end') return
     set('cost_of_equity', clamp(x, RI_LIMITS.cost_of_equity))
@@ -142,18 +163,19 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
   }
   return (
     <main>
-      <RIHeader company={company} result={val.data} notes={notes} />
-      <ReliabilityBanner reliability={company.reliability} />
-      <WarningsPanel notes={notes} />
+      <StickyVerdictBar key={tab} vm={vm} />
+      {summary
+        ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />
+        : <><RIHeader company={company} result={val.data} notes={notes} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
+        {summary && <SummaryTab vm={vm} notes={notes} model="ri" live={live} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label="RI" />} />}
         {tab === 'overview' && <div className="flex flex-col gap-3.5"><PriceValueChart company={company} live={val.data?.value_per_share} label="RI" /><RIHistoryChart company={company} /></div>}
         <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
           {tab === 'rel' && <RelativeTab company={company} />}
           {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} model="ri" />}
         </Suspense>
         {tab === 'dcf' && (
-          <Split>
-            <RIPanel company={company} errors={errs} />
+          <AssumptionsLayout vm={vm} panel={<RIPanel company={company} errors={errs} />}>
             <ResultsCol stale={val.stale}>
               {val.error && <Alert variant="critical" role="alert">Input rejected, showing last valid result. {errs._ ?? Object.entries(errs).map(([k, m]) => `${k}: ${m}`).join('; ')}</Alert>}
               <PriceValueChart company={company} live={val.data?.value_per_share} label="RI" />
@@ -167,7 +189,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
               <SensitivityHeatmap grid={sens.data} stale={sens.stale} onPick={pick} />
               {sens.error && <Alert variant="warn" role="alert">Sensitivity unavailable for these inputs.</Alert>}
             </ResultsCol>
-          </Split>
+          </AssumptionsLayout>
         )}
       </Tabs>
     </main>

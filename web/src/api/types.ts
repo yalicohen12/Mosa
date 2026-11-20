@@ -96,7 +96,7 @@ export interface ValuationResult {
   warnings: string[]
 }
 
-export type SensParam = 'wacc' | 'terminal_growth' | 'revenue_growth_y1' | 'ebit_margin_target' | 'exit_ebitda_multiple'
+export type SensParam = 'wacc' | 'terminal_growth' | 'revenue_growth_y1' | 'ebit_margin_target' | 'exit_ebitda_multiple' | 'cost_of_equity' | 'roe_end'
 export interface AxisSpec {
   param: SensParam
   center?: number | null
@@ -104,7 +104,8 @@ export interface AxisSpec {
   n: number
 }
 export interface SensitivityRequest {
-  assumptions: Assumptions
+  model?: Model
+  assumptions: Assumptions | RIAssumptions
   x?: AxisSpec
   y?: AxisSpec
 }
@@ -132,6 +133,7 @@ export interface DataQuality {
 }
 export interface CompanyReady {
   status: 'ready'
+  model?: 'fcff'
   ticker: string
   name: string
   sector: string
@@ -154,14 +156,15 @@ export interface CompanyUnsupported {
   name: string
   reason: string
 }
-export type Company = CompanyReady | CompanyUnsupported
+export type Company = CompanyReady | CompanyRI | CompanyUnsupported
+export type AnyReady = CompanyReady | CompanyRI
 export interface TickerHit {
   ticker: string
   name: string
 }
 
 // ---- Monte Carlo (app/engine/schemas.py) ----
-export type MCVarName = 'revenue_growth_y1' | 'ebit_margin_target' | 'wacc' | 'terminal_growth' | 'exit_ebitda_multiple' | 'capex_pct_rev'
+export type MCVarName = 'revenue_growth_y1' | 'ebit_margin_target' | 'wacc' | 'terminal_growth' | 'exit_ebitda_multiple' | 'capex_pct_rev' | 'roe_start' | 'roe_end' | 'payout' | 'cost_of_equity'
 export interface MCVariable {
   name: MCVarName
   dist: 'normal' | 'triangular'
@@ -204,7 +207,7 @@ export interface MCResult {
 }
 
 // ---- Relative valuation ----
-export type MultipleKey = 'pe' | 'pb' | 'ps' | 'ev_sales' | 'ev_ebitda' | 'ev_ebit' | 'ev_fcf'
+export type MultipleKey = 'pe' | 'pb' | 'ptbv' | 'ps' | 'ev_sales' | 'ev_ebitda' | 'ev_ebit' | 'ev_fcf'
 export type Multiples = Record<MultipleKey, number | null>
 export interface MultStats { n: number; median: number; p25: number; p75: number; min: number; max: number }
 export interface HistStats extends MultStats { current?: number; percentile?: number }
@@ -232,3 +235,53 @@ export interface RelativeReady {
 export interface RelativeUnsupported { status: 'unsupported'; ticker: string; name: string; reason: string }
 export type Relative = RelativeReady | RelativeUnsupported
 export interface PeersPut { source: 'default' | 'custom'; override: string[] | null }
+
+// ---- Residual income (financials), docs/specs/phase-5-contract.md ----
+export type Model = 'fcff' | 'ri'
+export interface RIAssumptions {
+  horizon_years: number
+  roe_start: number
+  roe_end: number
+  payout: number
+  cost_of_equity: number
+  terminal_growth: number
+  use_tangible: boolean
+  persistence: number
+  risk_free: number
+}
+export type RIScenarioSet = Record<Scenario, RIAssumptions>
+export interface RIHistoryRow {
+  label: string
+  book_value_ps: number
+  tangible_bv_ps: number
+  eps: number
+  roe: number | null
+  rotce: number | null
+  payout: number | null
+}
+export interface CompanyRI {
+  status: 'ready'
+  model: 'ri'
+  ticker: string
+  name: string
+  sector: string
+  industry: string
+  as_of: string
+  price: number
+  price_history: [string, number][]
+  history: RIHistoryRow[]
+  default_assumptions: RIScenarioSet
+  default_provenance: Record<string, string>
+  scenario_values: Record<Scenario | 'blended', number>
+  data_quality: DataQuality[]
+}
+export interface RIRow { year: number; roe: number; bv_open: number; ri: number; pv: number }
+export interface RIValuation {
+  value_per_share: number
+  bv0: number
+  tv_pv: number
+  tv_share: number
+  rows: RIRow[]
+  margin_of_safety: number | null
+  reverse: { roe_end_implied: number | null } | null
+}

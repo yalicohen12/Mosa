@@ -1,4 +1,4 @@
-import type { Assumptions, Company, MCConfig, MCResult, PeersPut, Relative, SensitivityGrid, SensitivityRequest, TickerHit, ValuationResult } from './types'
+import type { Assumptions, Company, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, SensitivityGrid, SensitivityRequest, TickerHit, ValuationResult } from './types'
 
 const FIX = import.meta.env.VITE_USE_FIXTURES === '1'
 
@@ -38,7 +38,7 @@ const post = (body: unknown, signal?: AbortSignal): RequestInit => ({
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export async function searchTickers(q: string, signal?: AbortSignal): Promise<TickerHit[]> {
-  if (FIX) return [{ ticker: 'AAPL', name: 'Apple Inc.' }, { ticker: 'AMZN', name: 'Amazon.com Inc.' }, { ticker: 'MSFT', name: 'Microsoft Corp.' }]
+  if (FIX) return [{ ticker: 'AAPL', name: 'Apple Inc.' }, { ticker: 'AMZN', name: 'Amazon.com Inc.' }, { ticker: 'MSFT', name: 'Microsoft Corp.' }, { ticker: 'JPM', name: 'JPMorgan Chase & Co.' }, { ticker: 'SOFI', name: 'SoFi Technologies, Inc.' }]
     .filter((t) => (t.ticker + t.name).toLowerCase().includes(q.toLowerCase()))
   return req(`/api/tickers/search?q=${encodeURIComponent(q)}`, { signal })
 }
@@ -48,6 +48,8 @@ export async function getCompany(ticker: string, signal?: AbortSignal): Promise<
     await sleep(400)
     if (ticker === 'REIT') return { status: 'unsupported', ticker, name: 'Example REIT', reason: 'REIT (use FFO-based models)' }
     if (ticker === 'NOPE') throw new ApiError(404, `Unknown ticker ${ticker}`)
+    if (ticker === 'JPM') return (await import('../fixtures/company-ri.json')).default as unknown as Company
+    if (ticker === 'SOFI') return (await import('../fixtures/company-ri-sofi.json')).default as unknown as Company
     return { ...((await import('../fixtures/company.json')).default as unknown as Company), ticker } as Company
   }
   return req(`/api/companies/${encodeURIComponent(ticker)}`, { signal })
@@ -63,26 +65,38 @@ export async function getValuation(ticker: string, assumptions: Assumptions, sig
   return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?reverse=true`, post({ assumptions }, signal))
 }
 
+export async function getRIValuation(ticker: string, assumptions: RIAssumptions, signal?: AbortSignal): Promise<RIValuation> {
+  if (FIX) {
+    await sleep(120)
+    if (assumptions.terminal_growth > assumptions.risk_free || assumptions.cost_of_equity - assumptions.terminal_growth < 0.01)
+      throw new ApiError(422, [{ loc: ['body', 'assumptions', 'terminal_growth'], msg: 'terminal_growth must be <= risk-free and at least 1pt below cost of equity' }])
+    return (await import('../fixtures/valuation-ri.json')).default as unknown as RIValuation
+  }
+  return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?reverse=true`, post({ assumptions }, signal))
+}
+
 export async function getSensitivity(ticker: string, body: SensitivityRequest, signal?: AbortSignal): Promise<SensitivityGrid> {
   if (FIX) {
     await sleep(150)
+    if (body.model === 'ri') return (await import('../fixtures/sensitivity-ri.json')).default as unknown as SensitivityGrid
     return (await import('../fixtures/sensitivity.json')).default as unknown as SensitivityGrid
   }
   return req(`/api/companies/${encodeURIComponent(ticker)}/sensitivity`, post(body, signal))
 }
 
-export async function getMCDefaults(ticker: string, assumptions: Assumptions, signal?: AbortSignal): Promise<MCConfig> {
+export async function getMCDefaults(ticker: string, assumptions: Assumptions | RIAssumptions, model: Model = 'fcff', signal?: AbortSignal): Promise<MCConfig> {
   if (FIX) {
     await sleep(100)
+    if (model === 'ri') return (await import('../fixtures/mc-config-ri.json')).default as unknown as MCConfig
     return (await import('../fixtures/mc-config.json')).default as unknown as MCConfig
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/montecarlo/defaults`, post({ assumptions }, signal))
+  return req(`/api/companies/${encodeURIComponent(ticker)}/montecarlo/defaults`, post({ assumptions, ...(model === 'ri' && { model }) }, signal))
 }
 
-export async function runMC(ticker: string, body: { assumptions: Assumptions; config: MCConfig; n: number; seed: number }, signal?: AbortSignal): Promise<MCResult> {
+export async function runMC(ticker: string, body: { model?: Model; assumptions: Assumptions | RIAssumptions; config: MCConfig; n: number; seed: number }, signal?: AbortSignal): Promise<MCResult> {
   if (FIX) {
     await sleep(500)
-    const r = (await import('../fixtures/mc-result.json')).default as unknown as MCResult
+    const r = (await import(body.model === 'ri' ? '../fixtures/mc-result-ri.json' : '../fixtures/mc-result.json')).default as unknown as MCResult
     return { ...r, n: body.n, seed: body.seed, config: body.config }
   }
   return req(`/api/companies/${encodeURIComponent(ticker)}/montecarlo`, post(body, signal))
@@ -91,6 +105,7 @@ export async function runMC(ticker: string, body: { assumptions: Assumptions; co
 export async function getRelative(ticker: string, dcfWeight: number, signal?: AbortSignal): Promise<Relative> {
   if (FIX) {
     await sleep(600)
+    if (ticker === 'JPM' || ticker === 'SOFI') return { ...((await import('../fixtures/relative-ri.json')).default as unknown as Relative), ticker } as Relative
     return { ...((await import('../fixtures/relative.json')).default as unknown as Relative), ticker } as Relative
   }
   return req(`/api/companies/${encodeURIComponent(ticker)}/relative?dcf_weight=${dcfWeight}`, { signal })

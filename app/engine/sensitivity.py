@@ -1,14 +1,9 @@
 """2-D sensitivity grid in a single array call."""
-from dataclasses import replace
-
 import numpy as np
 
-from app.engine.dcf import dcf_core, params_from
+from app.engine.dcf import apply_overrides, dcf_core, params_from
 from app.engine.inputs import BaseInputs
 from app.engine.schemas import MIN_SPREAD, Assumptions, AxisSpec, SensitivityAxis, SensitivityGrid
-
-_ATTR = {"wacc": "wacc", "terminal_growth": "g", "revenue_growth_y1": "growth_y1", "ebit_margin_target": "margin_target",
-         "exit_ebitda_multiple": "exit_mult"}
 
 
 def _center(a: Assumptions, axis: AxisSpec) -> float:
@@ -30,11 +25,7 @@ def sensitivity(base: BaseInputs, a: Assumptions, x: AxisSpec | None = None, y: 
     xs = _center(a, x) + (np.arange(x.n) - x.n // 2) * x.step
     ys = _center(a, y) + (np.arange(y.n) - y.n // 2) * y.step
     gx, gy = np.meshgrid(xs, ys)  # shape (ny, nx)
-    p = params_from(a)
-    kw = {_ATTR[x.param]: gx.ravel(), _ATTR[y.param]: gy.ravel()}
-    if x.param == "revenue_growth_y1" or y.param == "revenue_growth_y1":
-        kw.setdefault("growth_end", np.full(gx.size, p.growth_end))  # growth_end is fixed, not tied to y1
-    p = replace(p, **kw)
+    p = apply_overrides(a, params_from(a), {x.param: gx.ravel(), y.param: gy.ravel()})  # same coupling rules as value()
     vals = dcf_core(base, p)["value_per_share"].reshape(gx.shape)
     # invalid cells: Gordon needs spread and g <= rf (NaN already comes from dcf_core for the spread)
     if a.terminal_method == "gordon":

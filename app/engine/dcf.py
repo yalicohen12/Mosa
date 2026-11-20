@@ -49,6 +49,38 @@ def params_from(a: Assumptions) -> ParamArrays:
         method=a.terminal_method, growth_path=None if a.growth_path is None else np.asarray(a.growth_path, float))
 
 
+def apply_overrides(a: Assumptions, p: ParamArrays, overrides: dict[str, object]) -> ParamArrays:
+    """Override assumption fields (scalars or (n,) arrays) on `p`, applying every coupling rule in one place so value(),
+    reverse, sensitivity and Monte Carlo agree:
+    - terminal_growth also moves growth_end when revenue_growth_end is None (the fade ends at g)
+    - revenue_growth_y1 shifts a custom growth_path by the deviation, keeping its shape
+    - capex_pct_rev sets the end level and scales the start to keep the start/end shape"""
+    kw: dict[str, object] = {}
+    for name, x in overrides.items():
+        if name == "revenue_growth_y1":
+            kw["growth_y1"] = x
+            if a.growth_path is not None:
+                d = np.atleast_1d(np.asarray(x, float)) - a.revenue_growth_y1
+                kw["growth_path"] = np.asarray(a.growth_path, float)[None, :] + d[:, None]
+        elif name == "ebit_margin_target":
+            kw["margin_target"] = x
+        elif name == "wacc":
+            kw["wacc"] = x
+        elif name == "terminal_growth":
+            kw["g"] = x
+            if a.revenue_growth_end is None:
+                kw["growth_end"] = x
+        elif name == "exit_ebitda_multiple":
+            kw["exit_mult"] = x
+        elif name == "capex_pct_rev":
+            ratio = np.asarray(x, float) / a.capex_pct_rev_end if a.capex_pct_rev_end > 0 else None
+            kw["capex_end"] = x
+            kw["capex_start"] = a.capex_pct_rev_start * ratio if ratio is not None else x
+        else:
+            raise ValueError(f"unknown override {name}")
+    return replace(p, **kw)
+
+
 _FIELDS = ("growth_y1", "growth_end", "margin_start", "margin_target", "tax", "da_start", "da_end", "capex_start", "capex_end",
            "nwc", "sbc", "wacc", "g", "exit_mult", "wacc_t_delta", "roic_t")
 

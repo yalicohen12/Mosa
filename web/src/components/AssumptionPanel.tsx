@@ -52,12 +52,14 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
   const field = (s: Spec) => {
     const [min, max] = bounds(s.key, company.limits, a, company.min_wacc_spread)
     const isEnd = s.key === 'revenue_growth_end'
+    // with a custom per-year path the engine ignores the year-1 and final-year sliders (app/engine/dcf.py)
+    const byPath = !!a.growth_path && (isEnd || s.key === 'revenue_growth_y1')
     const value = isEnd ? (a.revenue_growth_end ?? a.terminal_growth) : (a[s.key] as number)
     return (
       <SliderField
         key={s.key} id={s.key} label={s.label} unit={s.unit} step={s.step} min={min} max={max}
         value={value} def={isEnd ? (def.revenue_growth_end ?? def.terminal_growth) : (def[s.key] as number)}
-        provenance={prov[s.key]} error={errors[s.key]}
+        provenance={prov[s.key]} error={errors[s.key]} disabled={byPath}
         onChange={(v) => set(s.key, v as never)} onReset={() => resetField(s.key)}
       />
     )
@@ -73,6 +75,7 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
 
       <Section title="Growth">{GROWTH.map(field)}
         <ToggleField id="growth-path" checked={!!a.growth_path} onChange={(on) => set('growth_path', on ? fadePath(a) : null)}>Custom growth per year</ToggleField>
+        {a.growth_path && <p className="text-[.78rem] text-muted-foreground">Year-1 and final-year growth are set by the per-year path below.</p>}
         {a.growth_path && (
           <div className="grid grid-cols-5 gap-x-1.5 gap-y-1 text-[.8rem]" role="group" aria-label="Revenue growth by year (%)">
             {a.growth_path.map((g, i) => (

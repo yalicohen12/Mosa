@@ -14,12 +14,12 @@ export const TV_WARN = 0.75
 const num = (n: number | null | undefined, f: (x: number) => string = fmtM): ReactNode =>
   n == null ? '–' : f(n)
 
-export function CompanyHeader({ company, result, notes }: { company: CompanyReady; result?: ValuationResult; notes: Note[] }) {
+export function CompanyHeader({ company, result, notes, invalid }: { company: CompanyReady; result?: ValuationResult; notes: Note[]; invalid?: boolean }) {
   const store = useAssumptions()
   const tv = result?.terminal.tv_share_of_ev
   return (
     <CompanyHeaderView
-      company={company} notes={notes} store={store} valueLabel="DCF value"
+      company={company} notes={notes} store={store} valueLabel="DCF value" invalid={invalid}
       value={result?.value_per_share} upside={result?.upside} mos={result?.margin_of_safety}
       tvBadge={tv != null && tv > TV_WARN ? `Terminal value is ${fmtPct(tv, 0)} of EV` : null}
     />

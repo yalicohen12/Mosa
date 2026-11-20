@@ -110,7 +110,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
       <StickyVerdictBar key={tab} vm={vm} />
       {summary
         ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />
-        : <><CompanyHeader company={company} result={val.data} notes={notes} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
+        : <><CompanyHeader company={company} result={val.data} notes={notes} invalid={!!val.error} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
         {summary && <SummaryTab vm={vm} notes={notes} model="fcff" live={live} chart={<PriceValueChart company={company} live={val.data?.value_per_share} />} />}
         {tab === 'overview' && (
@@ -166,7 +166,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
       <StickyVerdictBar key={tab} vm={vm} />
       {summary
         ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />
-        : <><RIHeader company={company} result={val.data} notes={notes} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
+        : <><RIHeader company={company} result={val.data} notes={notes} invalid={!!val.error} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
         {summary && <SummaryTab vm={vm} notes={notes} model="ri" live={live} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label="RI" />} />}
         {tab === 'overview' && <div className="flex flex-col gap-3.5"><PriceValueChart company={company} live={val.data?.value_per_share} label="RI" /><RIHistoryChart company={company} /></div>}

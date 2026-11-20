@@ -151,7 +151,7 @@ def test_utility_capex_fades_to_da_times_growth_others_unchanged():
     base = base_from_fundamentals(f, price=50.0)
     plain, *_ = derive_assumptions(f, MACRO, base)
     assert plain.capex_pct_rev_start == pytest.approx(0.12)
-    assert plain.da_pct_rev_end <= plain.capex_pct_rev_end < plain.capex_pct_rev_start  # growth capex fades with growth (non-utility rule)
+    assert plain.da_pct_rev_end <= plain.capex_pct_rev_end <= plain.capex_pct_rev_start  # fades only when growth > terminal g
     f.sic = 4911
     u, prov, _, _ = derive_assumptions(f, MACRO, base)
     assert u.capex_pct_rev_start == pytest.approx(0.12)

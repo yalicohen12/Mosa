@@ -131,3 +131,11 @@ Effect on the universe: tech median base/price 0.49 -> 0.55; no other sector mov
 
 - **Capex:** when 3y mean capex exceeds D&A by more than 15% and growth is above terminal, the terminal capex ratio is `D&A + (capex - D&A) x (terminal g / year-1 g)`. Net investment scales with growth, so it cannot stay at the AI/build-out level for 10 years plus the terminal year (ORCL held 40% of revenue in perpetuity: $7 vs a $103 price; now $147). Utilities keep their own D&A x (1+g) rule. Universe effect: |log(base/price)| > ln 3 outliers 38 -> 34, median 0.90 -> 0.94, tech 0.55 -> 0.60, profitable-but-negative 5 -> 3 (report: docs/validation/universe-2026-11-20-capex.md).
 - **Shares:** if the SEC share count differs from Yahoo market cap / price by more than 1.5x either way, the implied count is used and a warning added (Visa's XBRL has one share class only: $1,651 -> $396 vs a $407 price).
+
+## 6f. ROIC-linked terminal value (supersedes the growth-hold rule of 6d) (2026-11-20)
+
+Modelled on Damodaran's published NVDA sheet (terminal reinvestment rate = g / ROIC; stable growth <= risk-free).
+- `terminal_roic` = current ROIC clamped to [WACC, WACC + 3 pts]; terminal FCFF = NOPAT x (1 - g / ROIC). Replaces "capex >= D&A, NWC" in the terminal year when set (legacy path kept for `terminal_roic=None`).
+- Terminal growth default = risk-free - 0.25% (was min(2.5%, ...)). Alone, the ROIC charge pushed the universe median to 0.78 and flagged staples/utilities biased low; together with higher g: median 0.98, only utilities (n=5) outside [0.6, 1.6]. Report: docs/validation/universe-2026-11-20-roic-g.md.
+- Growth hold removed (it stacked with the beta reversion to take NVDA from $188 to $307). Terminal beta reversion kept.
+- Not done: industry-margin blend for extreme margins; sales-to-capital reinvestment in the explicit period.

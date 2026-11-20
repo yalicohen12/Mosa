@@ -217,14 +217,14 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     cx_end = cx
     if is_utility(f.sic):
         # rate-base build-out: capex >> D&A today can't be perpetual (a perpetuity of it gives negative FCFF); fade to D&A x (1+g)
-        cx_end = da * (1 + _clamp(min(0.025, rf - 0.0025), *LIMITS["terminal_growth"]))
+        cx_end = da * (1 + _clamp(rf - 0.0025, *LIMITS["terminal_growth"]))
         cx = max(cx, da)  # also floors tag-gap capex (AEP) at D&A
         prov["capex_pct_rev_start"] = f"utility: max(3y mean capex, D&A) / revenue = {cx:.1%}"
         prov["capex_pct_rev_end"] = f"utility: D&A x (1 + terminal growth) = {cx_end:.1%}"
         note("capex", "regulated utility: capex fades from the current build-out to D&A x (1+g) over the horizon", "info")
     elif cx > da * 1.15 and g1 > 0.025:
         # growth capex scales with growth: net investment (capex - D&A) shrinks in proportion as growth fades to the terminal rate
-        gT = _clamp(min(0.025, rf - 0.0025), *LIMITS["terminal_growth"])
+        gT = _clamp(rf - 0.0025, *LIMITS["terminal_growth"])
         cx_end = da + (cx - da) * _clamp(gT / g1, 0.0, 1.0)
         prov["capex_pct_rev_end"] = f"D&A + net capex x (terminal g / year-1 g) = {cx_end:.1%} (3y mean capex {cx:.1%})"
         note("capex", f"capex {cx:.1%} of revenue is above D&A {da:.1%}; net investment fades with growth to {cx_end:.1%} by the terminal year", "info")
@@ -264,8 +264,8 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     prov["risk_free"] = "FRED 10y Treasury"
     prov["equity_risk_premium"] = "Damodaran implied ERP" if macro.erp != 0.045 else "default 4.5% (no Damodaran file)"
 
-    tg = _clamp(min(0.025, rf - 0.0025), *LIMITS["terminal_growth"])
-    prov["terminal_growth"] = "min(2.5%, risk-free - 0.25%)"
+    tg = _clamp(rf - 0.0025, *LIMITS["terminal_growth"])
+    prov["terminal_growth"] = "risk-free - 0.25% (Damodaran: stable growth <= risk-free); ROIC-linked reinvestment pays for it"
     em = _clamp(macro.industry_ev_ebitda if macro.industry_ev_ebitda else 12.0, 6.0, 25.0)
     prov["exit_ebitda_multiple"] = "Damodaran industry EV/EBITDA" if macro.industry_ev_ebitda else "default 12x (no industry data)"
 

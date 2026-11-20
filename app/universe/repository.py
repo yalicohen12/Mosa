@@ -64,6 +64,20 @@ class UniverseRepository:
             con.execute("UPDATE universe_entity SET sic=? WHERE market=? AND entity_id=?",
                         (UNKNOWN_SIC if sic is None else sic, market, entity_id))
 
+    def facts(self, market: str, tags: list[str]) -> list[tuple[str, str, str, float]]:
+        """(entity_id, tag, period, value) for the given tags."""
+        marks = ",".join("?" * len(tags))
+        with self._db() as con:
+            return con.execute(f"SELECT entity_id, tag, period, value FROM universe_fact WHERE market=? AND tag IN ({marks})",
+                               (market, *tags)).fetchall()
+
+    def sic_codes(self, market: str) -> dict[str, int]:
+        """entity_id -> SIC for entities with a known SIC."""
+        with self._db() as con:
+            rows = con.execute("SELECT entity_id, sic FROM universe_entity WHERE market=? AND sic IS NOT NULL AND sic >= 0",
+                               (market,)).fetchall()
+        return dict(rows)
+
     def counts(self, market: str) -> dict[str, int]:
         with self._db() as con:
             return {name: con.execute(f"SELECT COUNT(*) FROM {table} WHERE market=?", (market,)).fetchone()[0]

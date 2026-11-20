@@ -2,6 +2,7 @@
 // Colours always come from the ChartTheme (CSS tokens); nothing here touches the DOM.
 import { DUR, EASE } from '../motion/tokens'
 import type { ChartTheme } from '../theme'
+import { bandOfUpside } from '../verdictConfig'
 
 export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif"
 const MINUS = '−'
@@ -39,8 +40,8 @@ export function spreadLabels(pos: number[], gap: number): number[] {
 /** Valuation colour for a value against the price: blue when cheap (>= +15 %), orange when dear (<= -15 %), neutral between. */
 export const valueColor = (value: number, price: number | null | undefined, t: ChartTheme) => {
   if (!price) return t.muted
-  const u = value / price - 1
-  return u >= 0.15 ? t.under : u <= -0.15 ? t.over : t.muted
+  const b = bandOfUpside(value / price - 1) // same bands as the verdict (verdictConfig)
+  return b === 'under' ? t.under : b === 'over' ? t.over : t.muted
 }
 
 export const axisText = (t: ChartTheme, fontSize = 11) => ({ color: t.muted, fontSize, fontFamily: FONT })

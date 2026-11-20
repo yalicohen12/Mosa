@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { CompanyRI, RIAssumptions, RIValuation } from '../api/types'
 import { riBounds } from '../bounds'
-import { fmtPct, fmtSignedPct, fmtUsd, upsideClass } from '../format'
+import { fmtPct, fmtSignedPct, fmtUsd, mosClass } from '../format'
 import { historySeries, roeGapPt, sumPv } from '../ri'
 import { useRI } from '../store'
 import { axisText, categoryAxis, fmtAxisPct, fmtAxisUsd, tooltip, valueAxis } from '../charts/kit'
@@ -76,7 +76,7 @@ export function RISummary({ r, price }: { r: RIValuation; price: number }) {
     ['PV of terminal residual income', fmtUsd(r.tv_pv)],
     ['Value per share', <AnimatedNumber value={r.value_per_share} format={fmtUsd} spring={SPRING.track} />, true],
     ['Price', fmtUsd(price)],
-    ['Margin of safety', <span className={upsideClass(r.margin_of_safety)}><AnimatedNumber value={r.margin_of_safety} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></span>, true],
+    ['Margin of safety', <span className={mosClass(r.margin_of_safety)}><AnimatedNumber value={r.margin_of_safety} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></span>, true],
   ]
   return (
     <Card>

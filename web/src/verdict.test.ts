@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { mosClass, upsideClass } from './format'
 import { explain, verdictOf } from './verdict'
 
 describe('verdictOf thresholds (MoS = 1 - price/value)', () => {
@@ -48,4 +49,20 @@ describe('explain', () => {
     expect(explain(75, 100, 'your value', impl)).toContain('vs your 9%')
   })
   it('about equal', () => expect(explain(100.4, 100, 'our base value')).toContain('about equal to'))
+})
+
+describe('value colours use the verdict bands', () => {
+  const tone = { under: 'text-undervalued', fair: '', over: 'text-overvalued' } as const
+  it('upside and MoS colours agree with the verdict at every price', () => {
+    for (let price = 50; price <= 200; price += 0.5) {
+      const v = verdictOf(price, 100)
+      if (v.kind === 'nm') continue
+      expect(upsideClass(v.upside)).toBe(tone[v.kind])
+      expect(mosClass(v.mos)).toBe(tone[v.kind])
+    }
+  })
+  it('+20% upside is Fair and uncoloured (was blue at the old 15% line)', () => {
+    expect(verdictOf(100, 120).kind).toBe('fair')
+    expect(upsideClass(0.2)).toBe('')
+  })
 })

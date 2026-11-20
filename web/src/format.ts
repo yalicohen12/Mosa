@@ -1,4 +1,6 @@
-const nf0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+import { type Band, bandOfMos, bandOfUpside } from './verdictConfig'
+
+const nf0 =new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 const dash = '–'
 const MINUS = '−' // true minus sign (plan 06 4)
 export const fmtM = (n: number | null | undefined) =>
@@ -21,8 +23,9 @@ export const fmtBig = (m: number | null | undefined) => {
   return a >= 1e6 ? `${s}$${(a / 1e6).toFixed(2)}T` : a >= 1e3 ? `${s}$${(a / 1e3).toFixed(1)}B` : `${s}$${a.toFixed(0)}M`
 }
 
-export const UP_THRESHOLD = 0.15
-export const DOWN_THRESHOLD = -0.15
-/** Valuation colour: blue when cheap, orange when expensive, neutral in between (never red/green). */
-export const upsideClass = (u: number | null | undefined) =>
-  u == null ? '' : u >= UP_THRESHOLD ? 'text-undervalued' : u <= DOWN_THRESHOLD ? 'text-overvalued' : ''
+const BAND_CLASS: Record<Band, string> = { under: 'text-undervalued', fair: '', over: 'text-overvalued' }
+/** Valuation colour from an upside: blue when cheap, orange when expensive, neutral in between (never red/green).
+ *  Uses the verdict bands (verdictConfig), so a value is never blue while the verdict says Fair. */
+export const upsideClass = (u: number | null | undefined) => (u == null ? '' : BAND_CLASS[bandOfUpside(u)])
+/** Same colour from a margin of safety (1 - price / value). */
+export const mosClass = (m: number | null | undefined) => (m == null ? '' : BAND_CLASS[bandOfMos(m)])

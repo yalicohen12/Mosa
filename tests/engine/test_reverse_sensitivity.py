@@ -59,3 +59,39 @@ def test_sensitivity_invalid_cells_are_none_and_exit_axis():
     assert g2.y.param == "exit_ebitda_multiple" and all(v is not None for r in g2.values for v in r)
     g3 = sensitivity(BASE, A(), AxisSpec(param="revenue_growth_y1", step=0.02, n=5), AxisSpec(param="ebit_margin_target", step=0.02, n=3))
     assert g3.values[1][2] == pytest.approx(value(BASE, A(), reverse=False).value_per_share, rel=1e-12)
+
+
+# --- one set of override rules (#81): reverse, heatmap and value() must agree when growth fades to g
+FADE = dict(mid_year=True, horizon_years=10, revenue_growth_end=None, terminal_growth=0.02)
+FIELD = {"revenue_growth_y1": "revenue_growth_y1", "ebit_margin_target": "ebit_margin_target", "wacc": "wacc_override",
+         "terminal_growth": "terminal_growth"}
+
+
+@pytest.mark.parametrize("var,target", [("revenue_growth_y1", 0.15), ("ebit_margin_target", 0.25), ("wacc", 0.09), ("terminal_growth", 0.03)])
+def test_reverse_roundtrip_when_growth_fades_to_terminal(var, target):
+    a = A(**FADE)
+    price = value(BASE, A(**{**FADE, FIELD[var]: target}), reverse=False).value_per_share
+    r = solve_reverse(replace(BASE, price=price), a, var)
+    assert r.solved and r.implied == pytest.approx(target, abs=1e-6)
+
+
+@pytest.mark.parametrize("method", ["gordon", "exit_multiple"])
+def test_every_heatmap_cell_equals_value(method):
+    a = A(**FADE, terminal_method=method)
+    g = sensitivity(BASE, a)
+    for i, yv in enumerate(g.y.values):
+        for j, xv in enumerate(g.x.values):
+            if g.values[i][j] is None:
+                continue
+            cell = A(**{**FADE, "terminal_method": method, "wacc_override": xv, FIELD.get(g.y.param, g.y.param): yv})
+            assert g.values[i][j] == pytest.approx(value(BASE, cell, reverse=False).value_per_share, rel=1e-9), (i, j)
+
+
+def test_growth_axis_moves_a_custom_path():
+    a = A(growth_path=[0.12, 0.10, 0.08, 0.06, 0.04])
+    g = sensitivity(BASE, a, AxisSpec(param="revenue_growth_y1", step=0.02, n=5), AxisSpec(param="ebit_margin_target", step=0.02, n=3))
+    row = g.values[1]
+    assert row[0] < row[2] < row[4]  # previously flat: every cell ignored y1 under a custom path
+    assert row[2] == pytest.approx(value(BASE, a, reverse=False).value_per_share, rel=1e-12)
+    r = solve_reverse(replace(BASE, price=row[4]), a, "revenue_growth_y1")
+    assert r.solved and r.implied == pytest.approx(0.10 + 0.04, abs=1e-6)  # A() has y1 = 10%; the path shifted by +4 pt

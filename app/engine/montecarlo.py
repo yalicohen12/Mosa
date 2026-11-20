@@ -1,12 +1,10 @@
 """Monte Carlo over the DCF: correlated draws (Gaussian copula), constraints, percentiles, tornado. Vectorised via dcf_core."""
 from __future__ import annotations
 
-from dataclasses import replace
-
 import numpy as np
 from scipy import stats
 
-from app.engine.dcf import ParamArrays, dcf_core, params_from, value_per_share_batch
+from app.engine.dcf import ParamArrays, apply_overrides, dcf_core, params_from, value_per_share_batch
 from app.engine.inputs import BaseInputs
 from app.engine.reverse import solve_all
 from app.engine.schemas import (MIN_SPREAD, Assumptions, MCConfig, MCCorrelation, MCHistogram, MCResult, MCTornadoRow, MCVariable)
@@ -56,28 +54,7 @@ def _ppf(var: MCVariable, u: np.ndarray) -> np.ndarray:
 
 
 def _apply(a: Assumptions, p: ParamArrays, draws: dict[str, np.ndarray]) -> ParamArrays:
-    kw = {}
-    for name, x in draws.items():
-        if name == "revenue_growth_y1":
-            kw["growth_y1"] = x
-            if a.growth_path is not None:  # custom path: the draw shifts the whole path, keeping its shape
-                gp = np.asarray(a.growth_path, float)
-                kw["growth_path"] = gp[None, :] + (x - a.revenue_growth_y1)[:, None]  # draws are centred on revenue_growth_y1, so shift by the deviation
-        elif name == "ebit_margin_target":
-            kw["margin_target"] = x
-        elif name == "wacc":
-            kw["wacc"] = x
-        elif name == "terminal_growth":
-            kw["g"] = x
-            if a.revenue_growth_end is None:  # growth fades to terminal growth, so it follows the draw
-                kw["growth_end"] = x
-        elif name == "exit_ebitda_multiple":
-            kw["exit_mult"] = x
-        elif name == "capex_pct_rev":
-            ratio = x / a.capex_pct_rev_end if a.capex_pct_rev_end > 0 else None
-            kw["capex_end"] = x
-            kw["capex_start"] = a.capex_pct_rev_start * ratio if ratio is not None else x  # keep the start/end shape
-    return replace(p, **kw)
+    return apply_overrides(a, p, draws)  # coupling rules live in dcf.apply_overrides
 
 
 def _valid(a: Assumptions, draws: dict[str, np.ndarray], n: int) -> np.ndarray:

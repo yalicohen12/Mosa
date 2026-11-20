@@ -1,9 +1,7 @@
 """Reverse DCF: which single assumption makes value == market price (others held)."""
-from dataclasses import replace
-
 import numpy as np
 
-from app.engine.dcf import ParamArrays, dcf_core, params_from
+from app.engine.dcf import ParamArrays, apply_overrides, dcf_core, params_from
 from app.engine.inputs import BaseInputs
 from app.engine.schemas import MIN_SPREAD, Assumptions, ReverseSolve
 
@@ -21,14 +19,8 @@ def _bounds(a: Assumptions, var: str) -> tuple[float, float]:
     return -0.02, min(a.risk_free, a.wacc - MIN_SPREAD)
 
 
-def _with(p: ParamArrays, var: str, x) -> ParamArrays:
-    if var == "revenue_growth_y1":
-        return replace(p, growth_y1=x)
-    if var == "ebit_margin_target":
-        return replace(p, margin_target=x)
-    if var == "wacc":
-        return replace(p, wacc=x)
-    return replace(p, g=x)
+def _with(a: Assumptions, p: ParamArrays, var: str, x) -> ParamArrays:
+    return apply_overrides(a, p, {var: x})  # same coupling rules as value(), sensitivity and Monte Carlo
 
 
 def _current(a: Assumptions, var: str) -> float:
@@ -41,14 +33,12 @@ def solve_reverse(base: BaseInputs, a: Assumptions, var: str) -> ReverseSolve:
         return ReverseSolve(solved=False, current=cur, reason="no market price")
     if var == "terminal_growth" and a.terminal_method != "gordon":
         return ReverseSolve(solved=False, current=cur, reason="n/a for exit multiple")
-    if a.growth_path is not None and var == "revenue_growth_y1":
-        return ReverseSolve(solved=False, current=cur, reason="n/a with a custom growth path")
     lo, hi = _bounds(a, var)
     if lo >= hi:
         return ReverseSolve(solved=False, current=cur, reason="no feasible range")
     p = params_from(a)
     xs = np.linspace(lo, hi, 201)
-    f = dcf_core(base, _with(p, var, xs))["value_per_share"] - base.price
+    f = dcf_core(base, _with(a, p, var, xs))["value_per_share"] - base.price
     ok = ~np.isnan(f)
     idx = [i for i in range(200) if ok[i] and ok[i + 1] and f[i] * f[i + 1] <= 0]
     if not idx:
@@ -64,7 +54,7 @@ def solve_reverse(base: BaseInputs, a: Assumptions, var: str) -> ReverseSolve:
     f0 = f[i]
     for _ in range(50):
         mid = (x0 + x1) / 2
-        fm = dcf_core(base, _with(p, var, mid))["value_per_share"][0] - base.price
+        fm = dcf_core(base, _with(a, p, var, mid))["value_per_share"][0] - base.price
         if f0 * fm <= 0:
             x1 = mid
         else:

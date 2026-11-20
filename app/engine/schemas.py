@@ -149,7 +149,8 @@ class ValuationResult(BaseModel):
 
 
 class AxisSpec(BaseModel):
-    param: Literal["wacc", "terminal_growth", "revenue_growth_y1", "ebit_margin_target", "exit_ebitda_multiple"]
+    param: Literal["wacc", "terminal_growth", "revenue_growth_y1", "ebit_margin_target", "exit_ebitda_multiple",
+                   "cost_of_equity", "roe_start", "roe_end", "payout"]  # last four: residual income (phase 5)
     center: float | None = None
     step: float
     n: int = Field(default=7, ge=3, le=15)
@@ -186,7 +187,8 @@ class ValuationRequest(BaseModel):
 
 
 # ---------------- Monte Carlo (phase 4) ----------------
-MCVarName = Literal["revenue_growth_y1", "ebit_margin_target", "wacc", "terminal_growth", "exit_ebitda_multiple", "capex_pct_rev"]
+MCVarName = Literal["revenue_growth_y1", "ebit_margin_target", "wacc", "terminal_growth", "exit_ebitda_multiple", "capex_pct_rev",
+                    "cost_of_equity", "roe_start", "roe_end", "payout"]  # last four: residual income (phase 5)
 
 
 class MCVariable(BaseModel):

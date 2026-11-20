@@ -89,8 +89,10 @@ def _valid(a: Assumptions, draws: dict[str, np.ndarray], n: int) -> np.ndarray:
     return ok
 
 
-def sample(a: Assumptions, cfg: MCConfig, n: int, rng: np.random.Generator) -> tuple[dict[str, np.ndarray], float]:
-    """Correlated draws satisfying the constraints; redraws rejected rows (up to 8 rounds). -> (draws, first-pass rejection rate)."""
+def sample(a, cfg: MCConfig, n: int, rng: np.random.Generator, valid=None, pin: dict | None = None) -> tuple[dict[str, np.ndarray], float]:
+    """Correlated draws satisfying the constraints; redraws rejected rows (up to 8 rounds). -> (draws, first-pass rejection rate).
+    `valid(a, draws, n)` and `pin` (last-resort values per variable) default to the DCF ones; the RI model passes its own."""
+    valid = valid or _valid
     chol = np.linalg.cholesky(_corr_matrix(cfg))  # raises LinAlgError if the matrix is not positive definite
 
     def draw(m: int) -> dict[str, np.ndarray]:
@@ -98,19 +100,19 @@ def sample(a: Assumptions, cfg: MCConfig, n: int, rng: np.random.Generator) -> t
         return {v.name: _ppf(v, u[:, i]) for i, v in enumerate(cfg.variables)}
 
     d = draw(n)
-    ok = _valid(a, d, n)
+    ok = valid(a, d, n)
     rejection = 1 - ok.mean()
     for _ in range(8):
         if ok.all():
             break
         bad = np.flatnonzero(~ok)
         nd = draw(len(bad))
-        good = _valid(a, nd, len(bad))
+        good = valid(a, nd, len(bad))
         for k in d:
             d[k][bad[good]] = nd[k][good]
         ok[bad[good]] = True
     if not ok.all():  # last resort: pin the leftovers to the current assumptions
-        base = {"revenue_growth_y1": a.revenue_growth_y1, "ebit_margin_target": a.ebit_margin_target, "wacc": a.wacc,
+        base = pin or {"revenue_growth_y1": a.revenue_growth_y1, "ebit_margin_target": a.ebit_margin_target, "wacc": a.wacc,
                 "terminal_growth": a.terminal_growth, "exit_ebitda_multiple": a.exit_ebitda_multiple, "capex_pct_rev": a.capex_pct_rev_end}
         for k in d:
             d[k][~ok] = base[k]
@@ -118,6 +120,9 @@ def sample(a: Assumptions, cfg: MCConfig, n: int, rng: np.random.Generator) -> t
 
 
 def run(base: BaseInputs, a: Assumptions, cfg: MCConfig | None = None, n: int = 10000, seed: int = 42, breakeven: bool = True) -> MCResult:
+    if hasattr(a, "roe_end"):  # residual-income assumptions: dispatch to the RI model
+        from app.engine.ri_montecarlo import run as ri_run
+        return ri_run(base, a, n, seed, cfg, breakeven)
     cfg = cfg or default_config(a)
     p0 = params_from(a)
     rng = np.random.default_rng(seed)

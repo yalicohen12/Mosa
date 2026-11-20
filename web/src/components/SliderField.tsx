@@ -36,6 +36,7 @@ export function SliderField({ id, label, value, def, min, max, step, unit, prove
     <div className={`field ${error ? 'has-error' : ''}`}>
       <div className="field-head">
         <label htmlFor={`${id}-n`}>{label}</label>
+        {provenance && /clamped/.test(provenance) && <span className="capped" title={provenance}>capped</span>}
         {provenance && <span className="tip" tabIndex={0} role="note" aria-label={`Source: ${provenance}`} data-tip={provenance}>i</span>}
         {changed && <span className="dot" title="differs from default" aria-hidden="true" />}
         <input

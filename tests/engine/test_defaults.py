@@ -55,3 +55,9 @@ def test_loss_maker_flags_tax_default_and_lease_note():
     a, prov, dq = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
     assert a.tax_rate == 0.21 and any(d["field"] == "tax_rate" for d in dq)
     assert any(d["field"] == "ebit_margin" for d in dq)  # lease interest add-back noted
+
+
+def test_margin_clamp_is_reported_in_provenance():
+    f = company(0.10, 0.75)
+    a, prov, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert a.ebit_margin_target == 0.60 and "clamped" in prov["ebit_margin_target"]

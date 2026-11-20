@@ -70,7 +70,12 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         cagr, label = (fy[-1].income.revenue / fy[-4].income.revenue) ** (1 / 3) - 1, "3y CAGR"
     prev = build_ttm(f.quarterly[-8:-4]) if len(f.quarterly) >= 8 else None
     yoy = _ratio(ttm.income.revenue, prev.income.revenue) - 1 if ttm and prev and prev.income.revenue else None
-    if cagr is not None and yoy is not None:
+    if cagr is not None and yoy is not None and yoy > 3 * max(cagr, 0.05):
+        # yoy far above trend = rebound from a trough, not a growth rate to compound
+        g1 = cagr
+        prov["revenue_growth_y1"] = f"{label} {cagr:.1%} (TTM yoy {yoy:.1%} ignored: >3x trend, likely a rebound)"
+        note("revenue_growth_y1", f"TTM growth {yoy:.0%} is >3x the {label}; default uses the {label} only")
+    elif cagr is not None and yoy is not None:
         g1, prov["revenue_growth_y1"] = 0.6 * cagr + 0.4 * yoy, f"0.6 x {label} {cagr:.1%} + 0.4 x TTM yoy {yoy:.1%}"
     elif yoy is not None or cagr is not None:
         g1 = yoy if yoy is not None else cagr
@@ -95,9 +100,11 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         start = statistics.median(hist) if hist else 0.10
         note("ebit_margin_start", "no TTM EBIT; using historical median or 10%")
     target = _clamp(statistics.median(hist) if hist else start, start - 0.05, start + 0.05)
-    target = _clamp(target, -0.10, 0.60)
+    raw_target, target = target, _clamp(target, -0.10, 0.60)
     prov["ebit_margin_start"] = f"TTM EBIT margin {start:.1%}" + (" (+ lease interest add-back)" if base.leases else "")
     prov["ebit_margin_target"] = f"median of {len(hist)} margins, kept within +/-5 pt of start"
+    if target != raw_target:
+        prov["ebit_margin_target"] += f" (clamped from {raw_target:.1%} to [-10%, 60%])"
     converge = 5
     if target < LOSS_MAKER_TARGET:  # a history-based target can't make a loss-maker profitable: use a visible placeholder
         prov["ebit_margin_target"] = (f"PLACEHOLDER {LOSS_MAKER_TARGET:.0%}: company is loss-making, so history gives no path to profit. "

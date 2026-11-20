@@ -27,9 +27,12 @@ def test_reverse_roundtrip_all_variables():
 
 def test_reverse_unsolvable_and_na():
     r = solve_reverse(replace(BASE, price=1e6), A(), "revenue_growth_y1")
-    assert not r.solved and r.reason == "price above value at upper bound"
+    assert not r.solved and r.reason == "price is above value even at year-1 growth 60.0%"
     r = solve_reverse(replace(BASE, price=0.01), A(), "revenue_growth_y1")
-    assert not r.solved and r.reason == "price below value at lower bound"
+    assert not r.solved and r.reason == "price is below value even at year-1 growth -20.0%"
+    # value falls as WACC rises, so an unreachable high price is closest at the LOWER WACC bound (#194)
+    r = solve_reverse(replace(BASE, price=1e6), A(), "wacc")
+    assert not r.solved and r.reason.startswith("price is above value even at WACC 3.")  # first feasible grid point above g + 0.5 pt
     assert solve_reverse(BASE, A(terminal_method="exit_multiple"), "terminal_growth").reason == "n/a for exit multiple"
     assert not solve_reverse(replace(BASE, price=None), A(), "wacc").solved
 

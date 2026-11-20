@@ -8,6 +8,7 @@ from app.engine.inputs import BaseInputs
 from app.engine.schemas import MIN_SPREAD, Assumptions, ReverseSolve
 
 VARS = ("revenue_growth_y1", "ebit_margin_target", "wacc", "terminal_growth")
+LABELS = {"revenue_growth_y1": "year-1 growth", "ebit_margin_target": "target margin", "wacc": "WACC", "terminal_growth": "terminal growth"}
 
 
 def _bounds(a: Assumptions, var: str) -> tuple[float, float]:
@@ -54,8 +55,10 @@ def solve_reverse(base: BaseInputs, a: Assumptions, var: str) -> ReverseSolve:
         valid = f[ok]
         if len(valid) == 0:
             return ReverseSolve(solved=False, current=cur, reason="no valid values in range")
-        return ReverseSolve(solved=False, current=cur, reason="price above value at upper bound" if np.all(valid < 0)
-                            else "price below value at lower bound")
+        # value is not monotone the same way in every variable (it falls with WACC), so report the bound that gets closest
+        j = int(np.argmin(np.where(ok, np.abs(f), np.inf)))
+        side = "above" if np.all(valid < 0) else "below"
+        return ReverseSolve(solved=False, current=cur, reason=f"price is {side} value even at {LABELS[var]} {xs[j]:.1%}")
     i = min(idx, key=lambda j: abs((xs[j] + xs[j + 1]) / 2 - cur))  # sign change closest to the current value
     x0, x1 = xs[i], xs[i + 1]
     f0 = f[i]

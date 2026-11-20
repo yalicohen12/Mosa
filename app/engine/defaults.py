@@ -291,7 +291,7 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         equity_risk_premium=lim("equity_risk_premium", macro.erp), cost_of_debt_pretax=lim("cost_of_debt_pretax", kd), debt_weight=dw,
         terminal_growth=tg, exit_ebitda_multiple=em, terminal_wacc_delta=twd, terminal_roic=roic_t)
     if a.wacc + a.terminal_wacc_delta - a.terminal_growth < MIN_SPREAD:  # keep the default valid
-        a = a.model_copy(update={"terminal_growth": a.wacc + a.terminal_wacc_delta - MIN_SPREAD})
+        a = a.model_copy(update={"terminal_growth": a.wacc + a.terminal_wacc_delta - MIN_SPREAD - 1e-9})
         note("terminal_growth", "terminal growth lowered to stay 0.5 pt below WACC")
     if a.wacc < 0.06:
         note("wacc", f"computed WACC {a.wacc:.1%} is low; consider a higher discount rate", "warn")
@@ -305,7 +305,7 @@ def scenarios(base: Assumptions, margins: tuple[float, float] | None = None) -> 
         wacc = _clamp(base.wacc + dw, *LIMITS["wacc_override"])
         tg = _clamp(base.terminal_growth + dtg, LIMITS["terminal_growth"][0], base.risk_free)
         if base.terminal_method == "gordon":
-            tg = min(tg, wacc + base.terminal_wacc_delta - MIN_SPREAD)
+            tg = min(tg, wacc + base.terminal_wacc_delta - MIN_SPREAD - 1e-9)  # epsilon: float rounding sat exactly on the bound
         return base.model_copy(update={
             "revenue_growth_y1": _clamp(base.revenue_growth_y1 + dg, lo, hi),
             "ebit_margin_target": _clamp(base.ebit_margin_target + dm if m is None else m, *LIMITS["ebit_margin_target"]),

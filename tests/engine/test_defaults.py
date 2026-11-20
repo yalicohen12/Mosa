@@ -228,3 +228,11 @@ def test_share_count_crosschecked_against_market_cap():
     big = base_from_fundamentals(f, 50.0, market_cap=ok.diluted_shares * 1e6 * 50 * 4)
     assert big.diluted_shares == pytest.approx(ok.diluted_shares * 4) and any("disagrees" in w for w in big.warnings)
     assert base_from_fundamentals(f, 50.0, market_cap=ok.diluted_shares * 1e6 * 50 * 1.2).diluted_shares == ok.diluted_shares
+
+
+def test_bull_scenario_valid_when_terminal_growth_sits_on_the_spread_bound():
+    f = company(0.04, 0.22)
+    a, *_ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    a = a.model_copy(update={"wacc_override": 0.0602, "risk_free": 0.0507, "terminal_growth": 0.0482, "terminal_wacc_delta": 0.0})  # DUK-like: g near rf, low WACC
+    s = scenarios(a)
+    assert s.bull.wacc + s.bull.terminal_wacc_delta - s.bull.terminal_growth >= 0.005

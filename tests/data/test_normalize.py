@@ -119,3 +119,34 @@ def test_share_unit_rescale():
     assert _share_unit(7.0e8, 7.05e8) == 1.0           # already right
     assert _share_unit(5e8, 1.2e9) == 1.0              # within 3x: a real buyback/split difference, not a unit error
     assert _share_unit(716.4, None) == 1.0
+
+
+def _fy(tag, v):
+    return fact(tag, [r("2024-01-01", "2024-12-31", v, "2025-02-01")])
+
+
+def _cop_like(extra=(), ebit=None):
+    base = [fact("Revenues", [r("2024-01-01", "2024-12-31", 1000, "2025-02-01")]), _fy("NetIncomeLoss", 150),
+            _fy("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", 250),
+            _fy("InterestExpense", 20), *extra]
+    return normalize(build(base + ([_fy("OperatingIncomeLoss", ebit)] if ebit else [])), ticker="T", cik=1, today=date(2025, 6, 1))
+
+
+def test_derived_ebit_strips_nonoperating_items():
+    f = _cop_like([_fy("IncomeLossFromEquityMethodInvestments", 30), _fy("GainLossOnSaleOfPropertyPlantEquipment", 10),
+                   _fy("InvestmentIncomeInterest", 5)])
+    assert f.annual[-1].income.ebit == 250 + 20 - 30 - 10 - 5
+    flag = next(x for x in f.quality.flags if x.code == "ebit_derived")
+    assert all(k in flag.message for k in ("equity_income=30", "gain_ppe=10", "invest_income=5"))
+
+
+def test_derived_ebit_signs_and_missing_tags():
+    # losses are added back; absent tags change nothing
+    f = _cop_like([_fy("IncomeLossFromEquityMethodInvestments", -8), _fy("GainLossOnSaleOfBusiness", -4)])
+    assert f.annual[-1].income.ebit == 270 + 8 + 4
+    assert _cop_like().annual[-1].income.ebit == 270
+
+
+def test_reported_ebit_untouched():
+    f = _cop_like([_fy("IncomeLossFromEquityMethodInvestments", 30)], ebit=222)
+    assert f.annual[-1].income.ebit == 222 and not any(x.code == "ebit_derived" for x in f.quality.flags)

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import date
+import math
 
 import numpy as np
 
@@ -113,16 +114,23 @@ def _dcf_core(base: BaseInputs, p: ParamArrays, detail: bool) -> dict[str, np.nd
         "value_per_share": (equity / base.diluted_shares)[:, 0], "ev": ev[:, 0], "equity": equity[:, 0],
         "tv_share": (pv_tv / ev)[:, 0], "sum_pv": sum_pv[:, 0], "pv_tv": pv_tv[:, 0], "tv_gordon": tv_g[:, 0],
         "tv_exit": tv_x[:, 0], "tv_used": tv[:, 0], "fcff_terminal": fcffT[:, 0],
-        "implied_exit_multiple": (tv_g / ebitda_N)[:, 0],
+        # only meaningful for a positive Gordon TV over positive EBITDA (else -inf at EBITDA 0, or +x from two negatives)
+        "implied_exit_multiple": np.where((ebitda_N > 0) & (tv_g > 0), tv_g / np.where(ebitda_N > 0, ebitda_N, 1.0), np.nan)[:, 0],
     }
     T = tv_x / half
     fcffN = fcff[:, -1:]
-    out["implied_growth"] = ((T * w - fcffN) / (T + fcffN))[:, 0]  # approximation (uses FCFF_N)
+    den = T + fcffN
+    out["implied_growth"] = np.where((fcffN > 0) & (den != 0), (T * w - fcffN) / np.where(den != 0, den, 1.0), np.nan)[:, 0]  # approximation (uses FCFF_N)
     if detail:
         out.update(rev=rev, growth=gr, margin=m, ebit=ebit, taxes=taxes, nopat=nopat, da=da, capex=capex, dnwc=dnwc,
                    sbc_add=sbc_add, fcff=fcff, dper=np.broadcast_to(dper, rev.shape), df=df, pv=pv,
                    rev_terminal=revT[:, 0], ebit_terminal=ebitT[:, 0], da_terminal=(c["da_end"] * revT)[:, 0])
     return out
+
+
+def _finite(x: float) -> float | None:
+    """Optional outputs: JSON (allow_nan=False) cannot carry NaN or inf, so those become None."""
+    return x if math.isfinite(x) else None
 
 
 def value_per_share_batch(base: BaseInputs, p: ParamArrays) -> np.ndarray:
@@ -175,10 +183,9 @@ def value(base: BaseInputs, a: Assumptions, *, reverse: bool = True, as_of: date
     res = ValuationResult(
         ticker=base.ticker, as_of=as_of or date.today(), wacc=a.wacc, terminal_growth=a.terminal_growth, terminal_method=a.terminal_method,
         forecast=rows, forecast_terminal=term_row, sum_pv_fcff=g("sum_pv"),
-        terminal=TerminalInfo(method=a.terminal_method, tv_gordon=None if np.isnan(tvg) else tvg, tv_exit=g("tv_exit"), tv_used=g("tv_used"),
-                              implied_exit_multiple=None if np.isnan(g("implied_exit_multiple")) else g("implied_exit_multiple"),
-                              implied_growth=None if np.isnan(g("implied_growth")) else g("implied_growth"),
-                              pv_tv=g("pv_tv"), tv_share_of_ev=share if ev else None),
+        terminal=TerminalInfo(method=a.terminal_method, tv_gordon=_finite(tvg), tv_exit=g("tv_exit"), tv_used=g("tv_used"),
+                              implied_exit_multiple=_finite(g("implied_exit_multiple")), implied_growth=_finite(g("implied_growth")),
+                              pv_tv=g("pv_tv"), tv_share_of_ev=_finite(share) if abs(ev) > 1e-9 else None),
         enterprise_value=ev,
         bridge=Bridge(debt=base.debt, leases=base.leases, minorities=base.minorities, preferred=base.preferred,
                       cash_and_investments=base.cash, net_adjustments=eq - ev),

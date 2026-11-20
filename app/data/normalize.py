@@ -43,7 +43,7 @@ INST = {
     "commercial_paper": ["CommercialPaper"],
     "ltd_noncurrent": ["LongTermDebtNoncurrent"],
     "ltd_cap_lease": ["LongTermDebtAndCapitalLeaseObligations"],
-    "ltd_total": ["LongTermDebt"],
+    "ltd_total": ["LongTermDebt", "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"],  # CVX reports only the latter in recent quarters
     "finance_lease": ["FinanceLeaseLiability"],
     "finance_lease_c": ["FinanceLeaseLiabilityCurrent"],
     "finance_lease_nc": ["FinanceLeaseLiabilityNoncurrent"],

@@ -10,13 +10,15 @@ if not ua:
 
 # Loopback by default. LAN access (no authentication!): HOST=0.0.0.0 tilt up
 host = os.getenv('HOST', '127.0.0.1')
+allowed = os.getenv('MOSA_ALLOWED_HOSTS', 'localhost,127.0.0.1')
 if host not in ('127.0.0.1', 'localhost', '::1'):
     warn('Binding to %s: Mosa has no authentication, so anyone on your network can use it.' % host)
+    allowed = os.getenv('MOSA_ALLOWED_HOSTS', '*')  # LAN clients use the machine's IP or name as Host
 
 local_resource(
     'api',
     serve_cmd='.venv/bin/uvicorn app.main:app --reload --host %s --port 8000' % host,
-    serve_env={'SEC_USER_AGENT': ua},
+    serve_env={'SEC_USER_AGENT': ua, 'MOSA_ALLOWED_HOSTS': allowed},
     readiness_probe=probe(http_get=http_get_action(port=8000, path='/api/health'), period_secs=2, failure_threshold=30),
     links=[link('http://localhost:8000/docs', 'API docs')],
     labels=['app'],

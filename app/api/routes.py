@@ -182,7 +182,7 @@ def _ready(ticker: str) -> Ctx:
 
 
 @router.get("/tickers/search")
-def search(q: str = Query(min_length=1), limit: int = 10):
+def search(q: str = Query(min_length=1, max_length=40), limit: int = Query(10, ge=1, le=50)):
     ql = q.lower()
     try:
         rows = edgar.list_tickers()

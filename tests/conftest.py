@@ -1,4 +1,8 @@
+import os
+
 import pytest
+
+os.environ.setdefault("MOSA_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")  # TestClient sends Host: testserver
 
 
 @pytest.fixture(autouse=True)

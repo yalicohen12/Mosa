@@ -5,11 +5,14 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app import config
 from app.api.relative import router as relative_router
 from app.api.routes import router
 
 app = FastAPI(title="Mosa")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
 app.include_router(router)
 app.include_router(relative_router)
 

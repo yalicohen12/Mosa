@@ -90,3 +90,21 @@ def test_peer_override_roundtrip():
     assert [x["ticker"] for x in client.get("/api/companies/T/relative").json()["peers"]["rows"]] == ["B", "C", "D"]
     assert client.put("/api/companies/T/peers", json={"tickers": ["bad ticker"]}).status_code == 422
     assert client.put("/api/companies/T/peers", json={"tickers": None}).json()["source"] == "default"
+
+
+def test_peers_hardening(monkeypatch):
+    assert client.put("/api/companies/NOPE/peers", json={"tickers": ["A"]}).status_code == 404
+    assert peers.get_override("NOPE") is None  # nothing written for an unknown ticker
+    assert client.put("/api/companies/T/peers", json={"tickers": [f"X{i}" for i in range(51)]}).status_code == 422
+    monkeypatch.setattr(peers, "resolve", lambda *a: (_ for _ in ()).throw(routes.EdgarUnavailable("down")))
+    assert client.get("/api/companies/T/peers").status_code == 503
+
+
+def test_search_limits_and_host_allowlist(monkeypatch):
+    monkeypatch.setattr(routes.edgar, "list_tickers", lambda: [{"ticker": f"A{i}", "name": "Acme"} for i in range(100)])
+    assert len(client.get("/api/tickers/search?q=a").json()) == 10
+    for bad in ("limit=-1", "limit=0", "limit=51"):
+        assert client.get(f"/api/tickers/search?q=a&{bad}").status_code == 422
+    assert client.get("/api/tickers/search?q=" + "a" * 41).status_code == 422
+    assert client.get("/api/health", headers={"host": "evil.example"}).status_code == 400
+    assert client.get("/api/health", headers={"host": "localhost:8000"}).status_code == 200

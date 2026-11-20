@@ -1,4 +1,4 @@
-import type { Assumptions, Company, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult } from './types'
+import type { Assumptions, Company, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult } from './types'
 
 const FIX = import.meta.env.VITE_USE_FIXTURES === '1'
 
@@ -135,4 +135,51 @@ export async function createSnapshot(ticker: string, assumptions: Assumptions | 
     return s
   }
   return req(`/api/companies/${encodeURIComponent(ticker)}/snapshots`, post({ assumptions, ...(label && { label }) }))
+}
+
+// ---- named scenarios (saved assumption sets) ----
+const fixtureScenarios: SavedScenario[] = []
+const sid = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('')
+const dupMsg = (name: string) => `a scenario named '${name}' already exists for this company`
+
+export async function listScenarios(ticker: string, signal?: AbortSignal): Promise<SavedScenario[]> {
+  if (FIX) { await sleep(120); return fixtureScenarios.filter((s) => s.ticker === ticker) }
+  return req(`/api/companies/${encodeURIComponent(ticker)}/scenarios`, { signal })
+}
+
+/** Throws ApiError with status 409 when the name is already used for this company. */
+export async function createScenario(ticker: string, name: string, assumptions: Assumptions | RIAssumptions): Promise<SavedScenario> {
+  if (FIX) {
+    await sleep(200)
+    if (fixtureScenarios.some((s) => s.ticker === ticker && s.name === name)) throw new ApiError(409, dupMsg(name))
+    const now = new Date().toISOString()
+    const s: SavedScenario = { id: sid(), ticker, name, assumptions, created_at: now, updated_at: now }
+    fixtureScenarios.unshift(s)
+    return s
+  }
+  return req(`/api/companies/${encodeURIComponent(ticker)}/scenarios`, post({ name, assumptions }))
+}
+
+export async function updateScenario(id: string, patch: { name?: string; assumptions?: Assumptions | RIAssumptions }): Promise<SavedScenario> {
+  if (FIX) {
+    await sleep(150)
+    const s = fixtureScenarios.find((x) => x.id === id)
+    if (!s) throw new ApiError(404, 'scenario not found')
+    if (patch.name && fixtureScenarios.some((x) => x.id !== id && x.ticker === s.ticker && x.name === patch.name)) throw new ApiError(409, dupMsg(patch.name))
+    Object.assign(s, patch, { updated_at: new Date().toISOString() })
+    return { ...s }
+  }
+  return req(`/api/scenarios/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
+}
+
+/** Deleting an already-deleted scenario is not an error. */
+export async function deleteScenario(id: string): Promise<void> {
+  if (FIX) {
+    await sleep(100)
+    const i = fixtureScenarios.findIndex((x) => x.id === id)
+    if (i >= 0) fixtureScenarios.splice(i, 1)
+    return
+  }
+  const r = await fetch(`/api/scenarios/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!r.ok && r.status !== 404) throw new ApiError(r.status, r.statusText)
 }

@@ -63,6 +63,8 @@ interface AState<A, D extends Record<Origin, A>> {
   init: (ticker: string, defaults: D, url?: UrlInit | null) => void
   set: <K extends keyof A>(field: K, value: A[K]) => void
   applyScenario: (s: Origin) => void
+  /** Load a saved assumption set as custom edits on Base (undoable like a scenario click). */
+  load: (a: A) => void
   undo: () => void
   resetField: (field: keyof A) => void
   reset: () => void
@@ -112,6 +114,14 @@ function makeStore<A extends object, D extends Record<Origin, A>>(model: string,
         // keep what the click discards when the user had edits, so "Undo" can bring it back
         const lost = s.assumptions && modified(s.assumptions, s.defaults[s.origin]) ? { scenario: s.scenario, origin: s.origin, assumptions: s.assumptions } : null
         put({ scenario: name, origin: name, assumptions: { ...s.defaults[name] }, prev: lost })
+      },
+      load: (saved) => {
+        const s = get()
+        if (!s.defaults) return
+        const lost = s.assumptions && modified(s.assumptions, s.defaults[s.origin]) ? { scenario: s.scenario, origin: s.origin, assumptions: s.assumptions } : null
+        // fields added to the schema after the scenario was saved take today's Base default
+        const a = { ...s.defaults.base, ...saved }
+        put({ origin: 'base', scenario: modified(a, s.defaults.base) ? 'custom' : 'base', assumptions: a, prev: lost })
       },
       undo: () => { const p = get().prev; if (p) put({ ...p, prev: null }) },
       resetField: (field) => {

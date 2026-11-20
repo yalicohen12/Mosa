@@ -292,6 +292,16 @@ export interface RIValuation {
   reverse: { roe_end?: { solved: boolean; implied: number | null; current: number }; cost_of_equity?: { solved: boolean; implied: number | null; current: number } } | null
 }
 
+/** A named, editable assumption set saved for one company ("my bull case"). */
+export interface SavedScenario {
+  id: string
+  ticker: string
+  name: string
+  assumptions: Assumptions | RIAssumptions
+  created_at: string
+  updated_at: string
+}
+
 /** A saved valuation: the server recomputed value_per_share from these assumptions when it was saved. */
 export interface Snapshot {
   id: string

@@ -1,0 +1,76 @@
+import time
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+from app.engine.dcf import value
+from app.engine.montecarlo import default_config, run, sample
+from app.engine.schemas import MCConfig, MCCorrelation, MCVariable
+from tests.engine.test_dcf_golden import A, BASE
+
+
+def test_reproducible_and_fast():
+    a = A(mid_year=True)
+    t = time.perf_counter()
+    r1 = run(BASE, a, n=10000, seed=7)
+    assert time.perf_counter() - t < 1.0
+    r2 = run(BASE, a, n=10000, seed=7)
+    assert r1.percentiles == r2.percentiles and r1.mean == r2.mean
+    assert run(BASE, a, n=10000, seed=8).mean != r1.mean
+
+
+def test_percentiles_prob_and_centering():
+    a = A(mid_year=True)
+    r = run(BASE, a, n=20000, seed=1)
+    p = r.percentiles
+    assert p["p5"] < p["p10"] < p["p25"] < p["p50"] < p["p75"] < p["p90"] < p["p95"]
+    assert r.current_value == pytest.approx(value(BASE, a, reverse=False).value_per_share, rel=1e-12)
+    assert 0.5 * r.current_value < p["p50"] < 1.5 * r.current_value
+    # probability and price percentile are complementary and move with price
+    lo = run(replace(BASE, price=p["p10"]), a, n=20000, seed=1)
+    hi = run(replace(BASE, price=p["p90"]), a, n=20000, seed=1)
+    assert lo.prob_above_price == pytest.approx(0.9, abs=0.01) and hi.prob_above_price == pytest.approx(0.1, abs=0.01)
+    assert lo.prob_above_price + lo.price_percentile == pytest.approx(1.0, abs=1e-3)
+    assert sum(r.histogram.counts) == 20000 and len(r.histogram.edges) == 41
+
+
+def test_correlation_realised_and_constraints():
+    a = A(mid_year=True)
+    cfg = MCConfig(variables=[MCVariable(name="revenue_growth_y1", center=0.1, sd=0.05), MCVariable(name="ebit_margin_target", center=0.2, sd=0.05)],
+                   correlations=[MCCorrelation(a="revenue_growth_y1", b="ebit_margin_target", rho=0.6)])
+    d, _ = sample(a, cfg, 20000, np.random.default_rng(0))
+    assert np.corrcoef(d["revenue_growth_y1"], d["ebit_margin_target"])[0, 1] == pytest.approx(0.6, abs=0.03)
+    # tight WACC vs g forces rejections; every surviving draw respects the 1pt spread and g <= rf
+    tight = A(wacc_override=0.04, terminal_growth=0.03, risk_free=0.04, mid_year=True)
+    cfg2 = MCConfig(variables=[MCVariable(name="wacc", center=0.04, sd=0.01, min=0.03, max=0.25),
+                               MCVariable(name="terminal_growth", center=0.03, sd=0.005, min=-0.02, max=0.04)])
+    d2, rej = sample(tight, cfg2, 5000, np.random.default_rng(0))
+    assert rej > 0.2 and np.all(d2["wacc"] - d2["terminal_growth"] >= 0.01 - 1e-12) and np.all(d2["terminal_growth"] <= 0.04)
+
+
+def test_tornado_and_breakeven_and_exit_method():
+    a = A(mid_year=True)
+    r = run(BASE, a, n=5000, seed=3)
+    assert {t.variable for t in r.tornado} == {v.name for v in default_config(a).variables}
+    assert sum(t.variance_share for t in r.tornado) == pytest.approx(1.0)
+    top = r.tornado[0]
+    assert top.low_value != top.high_value
+    wacc = next(t for t in r.tornado if t.variable == "wacc")
+    assert wacc.spearman < 0 and wacc.low_value > wacc.high_value  # higher WACC, lower value
+    assert r.breakeven and "wacc" in r.breakeven
+    rx = run(BASE, A(terminal_method="exit_multiple", mid_year=True), n=2000)
+    assert any(t.variable == "exit_ebitda_multiple" for t in rx.tornado) and not any(t.variable == "terminal_growth" for t in rx.tornado)
+
+
+def test_bad_config():
+    with pytest.raises(ValueError):
+        MCVariable(name="wacc", center=0.1)  # normal needs sd
+    with pytest.raises(ValueError):
+        MCVariable(name="wacc", dist="triangular", center=0.2, low=0.1, high=0.15)
+    cfg = MCConfig(variables=[MCVariable(name="wacc", center=0.1, sd=0.01), MCVariable(name="terminal_growth", center=0.02, sd=0.005),
+                              MCVariable(name="revenue_growth_y1", center=0.1, sd=0.04)],
+                   correlations=[MCCorrelation(a="wacc", b="terminal_growth", rho=0.9), MCCorrelation(a="wacc", b="revenue_growth_y1", rho=0.9),
+                                 MCCorrelation(a="terminal_growth", b="revenue_growth_y1", rho=-0.9)])
+    with pytest.raises(np.linalg.LinAlgError):
+        sample(A(), cfg, 100, np.random.default_rng(0))  # not positive definite

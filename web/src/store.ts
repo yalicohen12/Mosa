@@ -1,0 +1,66 @@
+import { create } from 'zustand'
+import type { Assumptions, MCConfig, MCResult, ScenarioSet } from './api/types'
+
+export type ScenarioName = 'bear' | 'base' | 'bull' | 'custom'
+
+interface State {
+  ticker: string | null
+  defaults: ScenarioSet | null
+  scenario: ScenarioName
+  origin: 'bear' | 'base' | 'bull' // scenario whose values are the per-field "default"
+  assumptions: Assumptions | null
+  init: (ticker: string, defaults: ScenarioSet) => void
+  set: <K extends keyof Assumptions>(field: K, value: Assumptions[K]) => void
+  applyScenario: (s: 'bear' | 'base' | 'bull') => void
+  resetField: (field: keyof Assumptions) => void
+  reset: () => void
+}
+
+export const useAssumptions = create<State>((set, get) => ({
+  ticker: null,
+  defaults: null,
+  scenario: 'base',
+  origin: 'base',
+  assumptions: null,
+  init: (ticker, defaults) => {
+    if (get().ticker === ticker && get().defaults === defaults) return
+    set({ ticker, defaults, scenario: 'base', origin: 'base', assumptions: { ...defaults.base } })
+  },
+  set: (field, value) =>
+    set((s) => {
+      if (!s.assumptions) return s
+      const a = { ...s.assumptions, [field]: value }
+      if (field === 'horizon_years' && a.margin_converge_years > (value as number)) a.margin_converge_years = value as number
+      return { assumptions: a, scenario: 'custom' }
+    }),
+  applyScenario: (name) =>
+    set((s) => (s.defaults ? { scenario: name, origin: name, assumptions: { ...s.defaults[name] } } : s)),
+  resetField: (field) =>
+    set((s) => {
+      if (!s.defaults || !s.assumptions) return s
+      return { assumptions: { ...s.assumptions, [field]: s.defaults[s.origin][field] }, scenario: 'custom' }
+    }),
+  reset: () => get().applyScenario('base'),
+}))
+
+// ---- Monte Carlo tab state (survives tab switches; reset when the ticker changes) ----
+interface MCState {
+  ticker: string | null
+  config: MCConfig | null
+  defaults: MCConfig | null // last server defaults, to detect edits / reset
+  defaultsKey: string | null // assumptions the defaults were centred on
+  n: number
+  seed: number
+  result: MCResult | null
+  ranKey: string | null
+  busy: boolean
+  error: string | null
+  start: (ticker: string) => void
+  patch: (p: Partial<Omit<MCState, 'start' | 'patch'>>) => void
+}
+const MC_EMPTY = { config: null, defaults: null, defaultsKey: null, n: 10000, seed: 42, result: null, ranKey: null, busy: false, error: null }
+export const useMC = create<MCState>((set) => ({
+  ticker: null, ...MC_EMPTY,
+  start: (ticker) => set({ ticker, ...MC_EMPTY }),
+  patch: (p) => set(p),
+}))

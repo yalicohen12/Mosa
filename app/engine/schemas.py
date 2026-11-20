@@ -1,0 +1,261 @@
+"""Engine + API schemas. Rates are decimals; money in USD millions; shares in millions."""
+from __future__ import annotations
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+MIN_SPREAD = 0.005  # WACC - g floor
+
+LIMITS = {  # field -> (min, max); served to the UI so sliders match the server
+    "horizon_years": (5, 10), "revenue_growth_y1": (-0.30, 0.60), "revenue_growth_end": (-0.30, 0.60),
+    "ebit_margin_start": (-1.0, 0.80), "ebit_margin_target": (-1.0, 0.80), "margin_converge_years": (1, 10),
+    "tax_rate": (0.0, 0.40), "da_pct_rev_start": (0.0, 0.30), "da_pct_rev_end": (0.0, 0.30),
+    "capex_pct_rev_start": (0.0, 0.40), "capex_pct_rev_end": (0.0, 0.40), "nwc_pct_delta_rev": (-0.30, 0.60),
+    "sbc_pct_rev": (0.0, 0.30), "wacc_override": (0.03, 0.25), "risk_free": (0.0, 0.10), "beta": (0.2, 3.0),
+    "equity_risk_premium": (0.02, 0.10), "specific_premium": (0.0, 0.10), "cost_of_debt_pretax": (0.0, 0.20),
+    "debt_weight": (0.0, 0.80), "terminal_growth": (-0.02, 0.06), "exit_ebitda_multiple": (2.0, 40.0),
+}
+
+
+def _f(name):
+    lo, hi = LIMITS[name]
+    return Field(ge=lo, le=hi)
+
+
+class Assumptions(BaseModel):
+    horizon_years: int = Field(default=10, ge=5, le=10)
+    revenue_growth_y1: float = _f("revenue_growth_y1")
+    revenue_growth_end: float | None = Field(default=None, ge=-0.30, le=0.60)  # None = terminal_growth
+    growth_path: list[float] | None = None
+    ebit_margin_start: float = _f("ebit_margin_start")
+    ebit_margin_target: float = _f("ebit_margin_target")
+    margin_converge_years: int = Field(default=5, ge=1, le=10)
+    tax_rate: float = _f("tax_rate")
+    da_pct_rev_start: float = _f("da_pct_rev_start")
+    da_pct_rev_end: float = _f("da_pct_rev_end")
+    capex_pct_rev_start: float = _f("capex_pct_rev_start")
+    capex_pct_rev_end: float = _f("capex_pct_rev_end")
+    nwc_pct_delta_rev: float = _f("nwc_pct_delta_rev")
+    sbc_pct_rev: float = _f("sbc_pct_rev")
+    sbc_treatment: Literal["expense", "addback"] = "expense"
+    wacc_override: float | None = Field(default=None, ge=0.03, le=0.25)
+    risk_free: float = _f("risk_free")
+    beta: float = _f("beta")
+    equity_risk_premium: float = _f("equity_risk_premium")
+    specific_premium: float = Field(default=0.0, ge=0.0, le=0.10)
+    cost_of_debt_pretax: float = _f("cost_of_debt_pretax")
+    debt_weight: float = _f("debt_weight")
+    terminal_method: Literal["gordon", "exit_multiple"] = "gordon"
+    terminal_growth: float = _f("terminal_growth")
+    exit_ebitda_multiple: float = _f("exit_ebitda_multiple")
+    mid_year: bool = True
+
+    @property
+    def wacc(self) -> float:
+        if self.wacc_override is not None:
+            return self.wacc_override
+        ke = self.risk_free + self.beta * self.equity_risk_premium + self.specific_premium
+        return (1 - self.debt_weight) * ke + self.debt_weight * self.cost_of_debt_pretax * (1 - self.tax_rate)
+
+    @model_validator(mode="after")
+    def _cross(self):
+        if self.growth_path is not None and len(self.growth_path) != self.horizon_years:
+            raise ValueError("growth_path length must equal horizon_years")
+        if self.margin_converge_years > self.horizon_years:
+            raise ValueError("margin_converge_years must be <= horizon_years")
+        if self.terminal_method == "gordon":  # for exit_multiple these become warnings in the result
+            if self.wacc - self.terminal_growth < MIN_SPREAD:
+                raise ValueError("WACC must exceed terminal growth by at least 0.5 pt")
+            if self.terminal_growth > self.risk_free:
+                raise ValueError("terminal_growth must not exceed the risk-free rate")
+        return self
+
+
+class ScenarioSet(BaseModel):
+    bear: Assumptions
+    base: Assumptions
+    bull: Assumptions
+
+
+class ForecastRow(BaseModel):
+    year_index: int
+    fiscal_year: int
+    revenue: float
+    growth: float
+    ebit_margin: float
+    ebit: float
+    taxes: float
+    nopat: float
+    da: float
+    capex: float
+    delta_nwc: float
+    sbc_addback: float
+    fcff: float
+    discount_period: float
+    discount_factor: float
+    pv_fcff: float
+
+
+class TerminalInfo(BaseModel):
+    method: str
+    tv_gordon: float | None
+    tv_exit: float
+    tv_used: float
+    implied_exit_multiple: float | None
+    implied_growth: float | None
+    pv_tv: float
+    tv_share_of_ev: float | None
+
+
+class Bridge(BaseModel):
+    debt: float
+    leases: float
+    minorities: float
+    preferred: float
+    cash_and_investments: float
+    net_adjustments: float  # equity - EV
+
+
+class ReverseSolve(BaseModel):
+    solved: bool
+    implied: float | None = None
+    current: float
+    reason: str | None = None
+
+
+class ValuationResult(BaseModel):
+    ticker: str
+    as_of: date
+    currency: Literal["USD"] = "USD"
+    wacc: float
+    terminal_growth: float
+    terminal_method: str
+    forecast: list[ForecastRow]
+    forecast_terminal: ForecastRow | None = None  # year N+1 normalised (no PV)
+    sum_pv_fcff: float
+    terminal: TerminalInfo
+    enterprise_value: float
+    bridge: Bridge
+    equity_value: float
+    diluted_shares: float
+    value_per_share: float
+    price: float | None
+    upside: float | None
+    margin_of_safety: float | None
+    reverse: dict[str, ReverseSolve] | None = None  # keys: revenue_growth_y1, ebit_margin_target, wacc, terminal_growth
+    warnings: list[str] = []
+
+
+class AxisSpec(BaseModel):
+    param: Literal["wacc", "terminal_growth", "revenue_growth_y1", "ebit_margin_target", "exit_ebitda_multiple"]
+    center: float | None = None
+    step: float
+    n: int = Field(default=7, ge=3, le=15)
+
+    @model_validator(mode="after")
+    def _odd(self):
+        if self.n % 2 == 0:
+            raise ValueError("n must be odd")
+        return self
+
+
+class SensitivityRequest(BaseModel):
+    assumptions: Assumptions
+    x: AxisSpec | None = None
+    y: AxisSpec | None = None
+
+
+class SensitivityAxis(BaseModel):
+    param: str
+    values: list[float]
+
+
+class SensitivityGrid(BaseModel):
+    x: SensitivityAxis
+    y: SensitivityAxis
+    values: list[list[float | None]]  # [y][x] $/share
+    upside: list[list[float | None]]
+    price: float | None
+    base_cell: tuple[int, int]  # [y_idx, x_idx]
+
+
+class ValuationRequest(BaseModel):
+    assumptions: Assumptions
+
+
+# ---------------- Monte Carlo (phase 4) ----------------
+MCVarName = Literal["revenue_growth_y1", "ebit_margin_target", "wacc", "terminal_growth", "exit_ebitda_multiple", "capex_pct_rev"]
+
+
+class MCVariable(BaseModel):
+    name: MCVarName
+    dist: Literal["normal", "triangular"] = "normal"
+    center: float  # normal: mean; triangular: mode
+    sd: float | None = Field(default=None, gt=0)  # normal
+    low: float | None = None  # triangular
+    high: float | None = None
+    min: float | None = None  # hard clamp on draws
+    max: float | None = None
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.dist == "normal" and self.sd is None:
+            raise ValueError(f"{self.name}: normal needs sd")
+        if self.dist == "triangular" and not (self.low is not None and self.high is not None and self.low <= self.center <= self.high and self.low < self.high):
+            raise ValueError(f"{self.name}: triangular needs low <= center <= high and low < high")
+        return self
+
+
+class MCCorrelation(BaseModel):
+    a: MCVarName
+    b: MCVarName
+    rho: float = Field(ge=-0.95, le=0.95)
+
+
+class MCConfig(BaseModel):
+    variables: list[MCVariable]
+    correlations: list[MCCorrelation] = []
+
+
+class MCRequest(BaseModel):
+    assumptions: Assumptions
+    config: MCConfig | None = None  # None = defaults centred on the assumptions
+    n: int = Field(default=10000, ge=500, le=50000)
+    seed: int = 42
+
+
+class MCHistogram(BaseModel):
+    edges: list[float]  # len = bins + 1, $/share (trimmed to P1..P99)
+    counts: list[int]
+
+
+class MCTornadoRow(BaseModel):
+    variable: str
+    low_input: float
+    high_input: float
+    low_value: float  # $/share with the variable at center - 1 sd (or low), others at center
+    high_value: float
+    spearman: float  # rank correlation of the variable with value across draws
+    variance_share: float  # normalised spearman^2
+
+
+class MCResult(BaseModel):
+    n: int
+    seed: int
+    price: float | None
+    current_value: float  # deterministic value at the assumptions
+    mean: float
+    std: float
+    percentiles: dict[str, float]  # p5 p10 p25 p50 p75 p90 p95
+    prob_above_price: float | None
+    expected_return: float | None  # mean value / price - 1
+    price_percentile: float | None  # share of draws below price
+    histogram: MCHistogram
+    tornado: list[MCTornadoRow]
+    rejection_rate: float
+    median_tv_share: float | None
+    breakeven: dict[str, ReverseSolve] | None
+    config: MCConfig
+    warnings: list[str] = []

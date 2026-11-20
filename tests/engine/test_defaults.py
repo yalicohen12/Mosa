@@ -1,0 +1,57 @@
+from datetime import date, datetime
+
+import pytest
+
+from app.data.models import BalanceSheet, CashFlow, Fundamentals, IncomeStmt, Period, PeriodData
+from app.engine.dcf import value
+from app.engine.defaults import MacroInputs, derive_assumptions, scenarios
+from app.engine.inputs import base_from_fundamentals
+
+MACRO = MacroInputs(risk_free=0.045, erp=0.05, beta_adjusted=1.1, industry_ev_ebitda=14)
+
+
+def fy(i, rev, margin, tax_rate=0.2, capex=0.04, da=0.03):
+    end = date(2020 + i, 12, 31)
+    ebit = rev * margin
+    return PeriodData(
+        period=Period(start=date(2020 + i, 1, 1), end=end, kind="FY", fiscal_year=2020 + i, filed=date(2021 + i, 2, 1)),
+        income=IncomeStmt(revenue=rev, ebit=ebit, da=rev * da, sbc=rev * 0.01, interest_expense=rev * 0.005,
+                          pretax_income=ebit, income_tax=max(ebit, 0) * tax_rate, net_income=ebit * (1 - tax_rate), diluted_shares=1e9),
+        balance=BalanceSheet(cash=rev * 0.1, debt_current=rev * 0.02, debt_noncurrent=rev * 0.2, equity=rev * 0.5, current_assets=rev * 0.4,
+                             current_liabilities=rev * 0.3, operating_leases=rev * 0.02),
+        cashflow=CashFlow(cfo=ebit, capex=rev * capex, fcf=ebit - rev * capex))
+
+
+def company(growth, margin):
+    revs = [1e10 * (1 + growth) ** i for i in range(6)]
+    annual = [fy(i, r, margin) for i, r in enumerate(revs)]
+    qs = []
+    for k in range(8):  # quarterly: a year of growth split into 4
+        r = revs[-1] / 4 * (1 + growth / 4) ** (k - 3)
+        p = fy(5, r, margin)
+        end = date(2024, 3, 31 + 0) if False else date(2024 + (k + 2) // 4 - 1, ((k + 2) % 4) * 3 + 3, 28)
+        qs.append(PeriodData(period=Period(start=end, end=end, kind="Q", fiscal_year=end.year, fiscal_quarter=1, filed=end), income=p.income, balance=p.balance, cashflow=p.cashflow))
+    ttm = fy(5, revs[-1], margin)
+    return Fundamentals(ticker="T", cik=1, annual=annual, quarterly=qs, ttm=ttm, shares_outstanding=1e9, latest_filing=date(2026, 1, 1), as_of=datetime(2026, 1, 2))
+
+
+@pytest.mark.parametrize("name,growth,margin", [("stable", 0.04, 0.22), ("hyper", 0.35, 0.12), ("loss", 0.15, -0.08)])
+def test_defaults_are_valid_and_scenarios_ordered(name, growth, margin):
+    f = company(growth, margin)
+    base = base_from_fundamentals(f, price=50.0)
+    a, prov, dq = derive_assumptions(f, MACRO, base)
+    assert prov["revenue_growth_y1"] and prov["tax_rate"]
+    assert -0.10 <= a.revenue_growth_y1 <= 0.30
+    s = scenarios(a)
+    vals = [value(base, x, reverse=False).value_per_share for x in (s.bear, s.base, s.bull)]
+    assert s.bear.wacc > s.bull.wacc
+    assert vals[0] < vals[1] < vals[2], (name, vals)  # loss-makers get a placeholder target margin, so ordering holds too
+    if margin < 0:
+        assert a.ebit_margin_target == 0.10 and a.margin_converge_years == 10 and "PLACEHOLDER" in prov["ebit_margin_target"]
+
+
+def test_loss_maker_flags_tax_default_and_lease_note():
+    f = company(0.15, -0.08)
+    a, prov, dq = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    assert a.tax_rate == 0.21 and any(d["field"] == "tax_rate" for d in dq)
+    assert any(d["field"] == "ebit_margin" for d in dq)  # lease interest add-back noted

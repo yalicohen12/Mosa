@@ -1,0 +1,207 @@
+"""History-based default assumptions (spec section 3) and bear/base/bull presets. Defaults are suggestions, not truth."""
+from __future__ import annotations
+
+import statistics
+from dataclasses import dataclass
+
+from app.data.models import Fundamentals, PeriodData
+from app.data.normalize import build_ttm
+from app.engine.inputs import BaseInputs
+from app.engine.schemas import LIMITS, MIN_SPREAD, Assumptions, ScenarioSet
+
+
+@dataclass
+class MacroInputs:
+    risk_free: float
+    erp: float
+    beta_adjusted: float | None = None
+    industry_beta: float | None = None
+    industry_ev_ebitda: float | None = None
+
+
+LOSS_MAKER_TARGET = 0.10  # placeholder target EBIT margin for companies with no profitable history
+
+
+def _clamp(x: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, x))
+
+
+def _ratio(num, den):
+    return None if num is None or not den else num / den
+
+
+def _mean(xs):
+    xs = [x for x in xs if x is not None]
+    return sum(xs) / len(xs) if xs else None
+
+
+def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) -> tuple[Assumptions, dict[str, str], list[dict]]:
+    """-> (base Assumptions, provenance per field, data-quality notes [{field,severity,msg}])."""
+    prov: dict[str, str] = {}
+    dq: list[dict] = []
+    note = lambda field, msg, sev="warn": dq.append({"field": field, "severity": sev, "msg": msg})  # noqa: E731
+    fy = [p for p in f.annual if p.income.revenue][-6:]
+    last3 = fy[-3:]
+    ttm = f.ttm or (fy[-1] if fy else None)
+    rf = macro.risk_free
+
+    # --- discount-rate inputs first: cost of debt feeds the lease interest add-back used for margins
+    debts = [p.balance.total_debt for p in fy[-3:] if p.balance.total_debt is not None]
+    avg_debt = _mean(debts + ([ttm.balance.total_debt] if ttm and ttm.balance.total_debt is not None else []))
+    interest = ttm.income.interest_expense if ttm else None
+    kd_raw = _ratio(interest, avg_debt)
+    if kd_raw is None or not avg_debt:
+        kd, prov["cost_of_debt_pretax"] = rf + 0.015, "no interest/debt data: risk-free + 1.5%"
+    else:
+        kd = _clamp(kd_raw, rf + 0.005, rf + 0.06)
+        prov["cost_of_debt_pretax"] = f"TTM interest / average debt = {kd_raw:.1%}" + (" (clamped)" if kd != kd_raw else "")
+
+    # lease treatment (ADR 009): leases are debt in the bridge, so add the lease interest back to EBIT
+    lease_adj = base.leases * kd  # $M; ponytail: approximates the interest part of operating lease cost
+    lease_pct = lease_adj / base.revenue_ttm if base.revenue_ttm else 0.0
+    if base.leases:
+        note("ebit_margin", "lease interest approximated as lease liability x cost of debt and added back to EBIT (lease_interest_approx)", "info")
+
+    # --- growth
+    cagr = None
+    if len(fy) >= 6:
+        cagr, label = (fy[-1].income.revenue / fy[-6].income.revenue) ** (1 / 5) - 1, "5y CAGR"
+    elif len(fy) >= 4:
+        cagr, label = (fy[-1].income.revenue / fy[-4].income.revenue) ** (1 / 3) - 1, "3y CAGR"
+    prev = build_ttm(f.quarterly[-8:-4]) if len(f.quarterly) >= 8 else None
+    yoy = _ratio(ttm.income.revenue, prev.income.revenue) - 1 if ttm and prev and prev.income.revenue else None
+    if cagr is not None and yoy is not None:
+        g1, prov["revenue_growth_y1"] = 0.6 * cagr + 0.4 * yoy, f"0.6 x {label} {cagr:.1%} + 0.4 x TTM yoy {yoy:.1%}"
+    elif yoy is not None or cagr is not None:
+        g1 = yoy if yoy is not None else cagr
+        prov["revenue_growth_y1"] = f"{'TTM yoy' if yoy is not None else label} {g1:.1%} (limited history)"
+        note("revenue_growth_y1", "fewer than 3 fiscal years or no prior-year TTM: growth default uses a single measure")
+    else:
+        g1, prov["revenue_growth_y1"] = 0.05, "no history: 5% placeholder"
+        note("revenue_growth_y1", "no usable revenue history; growth is a placeholder", "critical")
+    g1c = _clamp(g1, -0.10, 0.30)
+    if g1c != g1:
+        prov["revenue_growth_y1"] += " (clamped to [-10%, 30%])"
+    g1 = g1c
+
+    # --- margins (lease-adjusted)
+    def margin(p: PeriodData):
+        m = _ratio(p.income.ebit, p.income.revenue)
+        return None if m is None else m + lease_pct
+
+    start = margin(ttm) if ttm else None
+    hist = [m for m in [margin(p) for p in fy[-5:]] + [start] if m is not None]
+    if start is None:
+        start = statistics.median(hist) if hist else 0.10
+        note("ebit_margin_start", "no TTM EBIT; using historical median or 10%")
+    target = _clamp(statistics.median(hist) if hist else start, start - 0.05, start + 0.05)
+    target = _clamp(target, -0.10, 0.60)
+    prov["ebit_margin_start"] = f"TTM EBIT margin {start:.1%}" + (" (+ lease interest add-back)" if base.leases else "")
+    prov["ebit_margin_target"] = f"median of {len(hist)} margins, kept within +/-5 pt of start"
+    converge = 5
+    if target < LOSS_MAKER_TARGET:  # a history-based target can't make a loss-maker profitable: use a visible placeholder
+        prov["ebit_margin_target"] = (f"PLACEHOLDER {LOSS_MAKER_TARGET:.0%}: company is loss-making, so history gives no path to profit. "
+                                      "This is your assumption, not data; set your own")
+        note("ebit_margin_target", f"loss-making: target margin is a placeholder {LOSS_MAKER_TARGET:.0%} reached over 10 years; set your own", "warn")
+        target, converge = LOSS_MAKER_TARGET, 10
+
+    # --- tax
+    rates = []
+    for p in last3:
+        pretax = p.income.pretax_income if p.income.pretax_income is not None else (
+            p.income.net_income + p.income.income_tax if None not in (p.income.net_income, p.income.income_tax) else None)
+        if pretax and pretax > 0 and p.income.income_tax is not None:
+            rates.append(p.income.income_tax / pretax)
+    if rates:
+        tax = _clamp(sum(rates) / len(rates), 0.10, 0.28)
+        prov["tax_rate"] = f"mean effective rate {sum(rates) / len(rates):.1%} over {len(rates)} FY (clamped to 10-28%)"
+    else:
+        tax, prov["tax_rate"] = 0.21, "no profitable years: 21% statutory"
+        note("tax_rate", "no positive pretax income in the last 3 FY; using 21%")
+
+    # --- D&A, capex, SBC
+    da = _mean([_ratio(p.income.da, p.income.revenue) for p in last3])
+    cx = _mean([_ratio(p.cashflow.capex, p.income.revenue) for p in last3])
+    if da is None:
+        da = 0.03
+        note("da", "D&A missing; using 3% of revenue", "warn")
+    if cx is None:
+        cx = da
+        note("capex", "capex missing; using D&A", "warn")
+    sbc = _mean([_ratio(p.income.sbc, p.income.revenue) for p in last3])
+    if sbc is None:
+        sbc = 0.0
+        note("sbc", "SBC missing; set to 0", "info")
+    prov["da_pct_rev_start"] = prov["da_pct_rev_end"] = f"3y mean D&A / revenue = {da:.1%}"
+    prov["capex_pct_rev_start"] = prov["capex_pct_rev_end"] = f"3y mean capex / revenue = {cx:.1%}"
+    prov["sbc_pct_rev"] = f"3y mean SBC / revenue = {sbc:.1%}"
+
+    # --- NWC = (current assets ex cash - current liabilities ex current debt)
+    nwcs = []
+    for p in fy[-5:]:
+        b = p.balance
+        if None not in (b.current_assets, b.current_liabilities):
+            nwcs.append((p.income.revenue, b.current_assets - (b.cash_and_investments or 0) - (b.current_liabilities - (b.debt_current or 0))))
+    ratios = [(n1 - n0) / (r1 - r0) for (r0, n0), (r1, n1) in zip(nwcs, nwcs[1:]) if r1 != r0][-4:]
+    if ratios:
+        nwc = _clamp(statistics.median(ratios), -0.20, 0.40)
+        prov["nwc_pct_delta_rev"] = f"median change in net working capital / change in revenue over {len(ratios)} FY"
+    else:
+        nwc, prov["nwc_pct_delta_rev"] = 0.05, "working-capital items missing: 5%"
+        note("nwc", "working-capital tags missing; using 5% of revenue change")
+
+    # --- discount rate
+    beta = macro.beta_adjusted if macro.beta_adjusted is not None else macro.industry_beta
+    if beta is None:
+        beta = 1.0
+        note("beta", "no regression or industry beta; using 1.0")
+    beta = _clamp(beta, *LIMITS["beta"])
+    prov["beta"] = "Blume-adjusted 5y weekly regression vs SPY" if macro.beta_adjusted is not None else "industry beta / 1.0 fallback"
+    mcap = (base.price or 0) * base.diluted_shares
+    dw = _clamp((base.debt + base.leases) / (base.debt + base.leases + mcap), 0, 0.60) if mcap else 0.0
+    prov["debt_weight"] = "(debt + leases) / (debt + leases + market cap), capped at 60%"
+    prov["risk_free"] = "FRED 10y Treasury"
+    prov["equity_risk_premium"] = "Damodaran implied ERP" if macro.erp != 0.045 else "default 4.5% (no Damodaran file)"
+
+    tg = _clamp(min(0.025, rf - 0.0025), *LIMITS["terminal_growth"])
+    prov["terminal_growth"] = "min(2.5%, risk-free - 0.25%)"
+    em = _clamp(macro.industry_ev_ebitda if macro.industry_ev_ebitda else 12.0, 6.0, 25.0)
+    prov["exit_ebitda_multiple"] = "Damodaran industry EV/EBITDA" if macro.industry_ev_ebitda else "default 12x (no industry data)"
+
+    def lim(name, x):
+        lo, hi = LIMITS[name]
+        return _clamp(x, lo, hi)
+
+    a = Assumptions(
+        horizon_years=10, revenue_growth_y1=lim("revenue_growth_y1", g1), revenue_growth_end=None,
+        ebit_margin_start=lim("ebit_margin_start", start), ebit_margin_target=lim("ebit_margin_target", target), margin_converge_years=converge,
+        tax_rate=tax, da_pct_rev_start=lim("da_pct_rev_start", da), da_pct_rev_end=lim("da_pct_rev_end", da),
+        capex_pct_rev_start=lim("capex_pct_rev_start", cx), capex_pct_rev_end=lim("capex_pct_rev_end", cx),
+        nwc_pct_delta_rev=nwc, sbc_pct_rev=lim("sbc_pct_rev", sbc), risk_free=lim("risk_free", rf), beta=beta,
+        equity_risk_premium=lim("equity_risk_premium", macro.erp), cost_of_debt_pretax=lim("cost_of_debt_pretax", kd), debt_weight=dw,
+        terminal_growth=tg, exit_ebitda_multiple=em)
+    if a.wacc - a.terminal_growth < MIN_SPREAD:  # keep the default valid
+        a = a.model_copy(update={"terminal_growth": a.wacc - MIN_SPREAD})
+        note("terminal_growth", "terminal growth lowered to stay 0.5 pt below WACC")
+    if a.wacc < 0.06:
+        note("wacc", f"computed WACC {a.wacc:.1%} is low; consider a higher discount rate", "warn")
+    return Assumptions.model_validate(a.model_dump()), prov, dq
+
+
+def scenarios(base: Assumptions) -> ScenarioSet:
+    """Bear/bull as deltas on base (spec 1.2), re-clamped so every preset is valid."""
+    def make(dg, dm, dw, dtg, mult) -> Assumptions:
+        lo, hi = LIMITS["revenue_growth_y1"]
+        wacc = _clamp(base.wacc + dw, *LIMITS["wacc_override"])
+        tg = _clamp(base.terminal_growth + dtg, LIMITS["terminal_growth"][0], base.risk_free)
+        if base.terminal_method == "gordon":
+            tg = min(tg, wacc - MIN_SPREAD)
+        return base.model_copy(update={
+            "revenue_growth_y1": _clamp(base.revenue_growth_y1 + dg, lo, hi),
+            "ebit_margin_target": _clamp(base.ebit_margin_target + dm, *LIMITS["ebit_margin_target"]),
+            "wacc_override": wacc, "terminal_growth": tg,
+            "exit_ebitda_multiple": _clamp(base.exit_ebitda_multiple * mult, *LIMITS["exit_ebitda_multiple"])})
+
+    bear, bull = make(-0.03, -0.02, +0.010, -0.005, 0.8), make(+0.03, +0.02, -0.005, +0.0025, 1.2)
+    # revalidate (model_copy skips validators)
+    return ScenarioSet(bear=Assumptions.model_validate(bear.model_dump()), base=base, bull=Assumptions.model_validate(bull.model_dump()))

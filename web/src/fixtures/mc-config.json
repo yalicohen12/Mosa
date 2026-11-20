@@ -1,0 +1,71 @@
+{
+ "variables": [
+  {
+   "name": "revenue_growth_y1",
+   "dist": "normal",
+   "center": 0.07,
+   "sd": 0.04,
+   "low": null,
+   "high": null,
+   "min": -0.3,
+   "max": 0.6
+  },
+  {
+   "name": "ebit_margin_target",
+   "dist": "normal",
+   "center": 0.34,
+   "sd": 0.034,
+   "low": null,
+   "high": null,
+   "min": -0.5,
+   "max": 0.8
+  },
+  {
+   "name": "wacc",
+   "dist": "normal",
+   "center": 0.096194,
+   "sd": 0.01,
+   "low": null,
+   "high": null,
+   "min": 0.04,
+   "max": 0.25
+  },
+  {
+   "name": "terminal_growth",
+   "dist": "normal",
+   "center": 0.025,
+   "sd": 0.005,
+   "low": null,
+   "high": null,
+   "min": -0.02,
+   "max": 0.043
+  },
+  {
+   "name": "capex_pct_rev",
+   "dist": "normal",
+   "center": 0.03,
+   "sd": 0.005,
+   "low": null,
+   "high": null,
+   "min": 0.0,
+   "max": 0.4
+  }
+ ],
+ "correlations": [
+  {
+   "a": "revenue_growth_y1",
+   "b": "ebit_margin_target",
+   "rho": 0.4
+  },
+  {
+   "a": "wacc",
+   "b": "terminal_growth",
+   "rho": 0.4
+  },
+  {
+   "a": "revenue_growth_y1",
+   "b": "capex_pct_rev",
+   "rho": 0.3
+  }
+ ]
+}

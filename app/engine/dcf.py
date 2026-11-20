@@ -1,0 +1,178 @@
+"""FCFF DCF. Array-friendly: every ParamArrays field is a scalar or an (n,) array, no Python loops over draws."""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from datetime import date
+
+import numpy as np
+
+from app.engine.inputs import BaseInputs
+from app.engine.schemas import (MIN_SPREAD, Assumptions, Bridge, ForecastRow, TerminalInfo, ValuationResult)
+
+
+@dataclass
+class ParamArrays:
+    growth_y1: object
+    growth_end: object
+    margin_start: object
+    margin_target: object
+    tax: object
+    da_start: object
+    da_end: object
+    capex_start: object
+    capex_end: object
+    nwc: object
+    sbc: object
+    wacc: object
+    g: object
+    exit_mult: object
+    N: int = 10
+    converge: int = 5
+    mid_year: bool = True
+    sbc_addback: bool = False
+    method: str = "gordon"
+    growth_path: np.ndarray | None = None  # (N,) or (n,N)
+
+
+def params_from(a: Assumptions) -> ParamArrays:
+    return ParamArrays(
+        growth_y1=a.revenue_growth_y1, growth_end=a.terminal_growth if a.revenue_growth_end is None else a.revenue_growth_end,
+        margin_start=a.ebit_margin_start, margin_target=a.ebit_margin_target, tax=a.tax_rate,
+        da_start=a.da_pct_rev_start, da_end=a.da_pct_rev_end, capex_start=a.capex_pct_rev_start, capex_end=a.capex_pct_rev_end,
+        nwc=a.nwc_pct_delta_rev, sbc=a.sbc_pct_rev, wacc=a.wacc, g=a.terminal_growth, exit_mult=a.exit_ebitda_multiple,
+        N=a.horizon_years, converge=a.margin_converge_years, mid_year=a.mid_year, sbc_addback=a.sbc_treatment == "addback",
+        method=a.terminal_method, growth_path=None if a.growth_path is None else np.asarray(a.growth_path, float))
+
+
+_FIELDS = ("growth_y1", "growth_end", "margin_start", "margin_target", "tax", "da_start", "da_end", "capex_start", "capex_end",
+           "nwc", "sbc", "wacc", "g", "exit_mult")
+
+
+def _col(x):
+    return np.atleast_1d(np.asarray(x, dtype=float))[:, None]
+
+
+def dcf_core(base: BaseInputs, p: ParamArrays, *, detail: bool = False) -> dict[str, np.ndarray]:
+    """Returns value_per_share, ev, tv_share, ... shape (n,); detail=True adds (n,N) matrices."""
+    with np.errstate(divide="ignore", invalid="ignore"):  # NaN marks invalid cells; callers handle it
+        return _dcf_core(base, p, detail)
+
+
+def _dcf_core(base: BaseInputs, p: ParamArrays, detail: bool) -> dict[str, np.ndarray]:
+    N = p.N
+    c = {k: _col(getattr(p, k)) for k in _FIELDS}
+    n = max(v.shape[0] for v in c.values())
+    t = np.arange(1, N + 1, dtype=float)[None, :]
+    if p.growth_path is not None:
+        gr = np.atleast_2d(p.growth_path).astype(float)
+    else:
+        gr = c["growth_y1"] + (c["growth_end"] - c["growth_y1"]) * (t - 1) / max(N - 1, 1)
+    rev = base.revenue_ttm * np.cumprod(1 + gr, axis=1)
+    prev = np.concatenate([np.full((rev.shape[0], 1), base.revenue_ttm), rev[:, :-1]], axis=1)
+    m = c["margin_start"] + (c["margin_target"] - c["margin_start"]) * np.minimum(t / p.converge, 1.0)
+    ebit = rev * m
+    taxes = np.maximum(ebit, 0.0) * c["tax"]
+    nopat = ebit - taxes
+    da = (c["da_start"] + (c["da_end"] - c["da_start"]) * t / N) * rev
+    capex = (c["capex_start"] + (c["capex_end"] - c["capex_start"]) * t / N) * rev
+    dnwc = c["nwc"] * (rev - prev)
+    sbc_add = c["sbc"] * rev if p.sbc_addback else np.zeros_like(rev)
+    fcff = nopat + da - capex - dnwc + sbc_add
+    w = c["wacc"]
+    dper = t - 0.5 if p.mid_year else t
+    df = (1 + w) ** -dper
+    pv = fcff * df
+
+    # terminal year N+1 (normalised: same margin, capex never below D&A)
+    revN = rev[:, -1:]
+    revT = revN * (1 + c["g"])
+    ebitT = revT * m[:, -1:]
+    fcffT = (ebitT - np.maximum(ebitT, 0.0) * c["tax"] + c["da_end"] * revT - np.maximum(c["capex_end"], c["da_end"]) * revT
+             - c["nwc"] * (revT - revN) + (c["sbc"] * revT if p.sbc_addback else 0.0))
+    spread = w - c["g"]
+    half = (1 + w) ** 0.5 if p.mid_year else 1.0
+    tv_g = np.where(spread >= MIN_SPREAD, fcffT / np.where(spread >= MIN_SPREAD, spread, 1.0) * half, np.nan)
+    ebitda_N = ebit[:, -1:] + da[:, -1:]
+    tv_x = ebitda_N * c["exit_mult"]
+    tv = tv_g if p.method == "gordon" else tv_x
+    pv_tv = tv * (1 + w) ** -N
+    sum_pv = pv.sum(axis=1, keepdims=True)
+    ev = sum_pv + pv_tv
+    equity = ev - base.debt - base.leases - base.minorities - base.preferred + base.cash
+    out = {
+        "value_per_share": (equity / base.diluted_shares)[:, 0], "ev": ev[:, 0], "equity": equity[:, 0],
+        "tv_share": (pv_tv / ev)[:, 0], "sum_pv": sum_pv[:, 0], "pv_tv": pv_tv[:, 0], "tv_gordon": tv_g[:, 0],
+        "tv_exit": tv_x[:, 0], "tv_used": tv[:, 0], "fcff_terminal": fcffT[:, 0],
+        "implied_exit_multiple": (tv_g / ebitda_N)[:, 0],
+    }
+    T = tv_x / half
+    fcffN = fcff[:, -1:]
+    out["implied_growth"] = ((T * w - fcffN) / (T + fcffN))[:, 0]  # approximation (uses FCFF_N)
+    if detail:
+        out.update(rev=rev, growth=gr, margin=m, ebit=ebit, taxes=taxes, nopat=nopat, da=da, capex=capex, dnwc=dnwc,
+                   sbc_add=sbc_add, fcff=fcff, dper=np.broadcast_to(dper, rev.shape), df=df, pv=pv,
+                   rev_terminal=revT[:, 0], ebit_terminal=ebitT[:, 0], da_terminal=(c["da_end"] * revT)[:, 0])
+    return out
+
+
+def value_per_share_batch(base: BaseInputs, p: ParamArrays) -> np.ndarray:
+    return dcf_core(base, p)["value_per_share"]
+
+
+def value(base: BaseInputs, a: Assumptions, *, reverse: bool = True, as_of: date | None = None) -> ValuationResult:
+    from app.engine.reverse import solve_all  # local import: reverse imports dcf
+
+    r = dcf_core(base, params_from(a), detail=True)
+    g = lambda k: float(r[k][0])  # noqa: E731
+    N = a.horizon_years
+    rows = []
+    for i in range(N):
+        rows.append(ForecastRow(
+            year_index=i + 1, fiscal_year=base.fiscal_year_end + i + 1, revenue=float(r["rev"][0, i]), growth=float(r["growth"][0, i]),
+            ebit_margin=float(r["margin"][0, i]), ebit=float(r["ebit"][0, i]), taxes=float(r["taxes"][0, i]), nopat=float(r["nopat"][0, i]),
+            da=float(r["da"][0, i]), capex=float(r["capex"][0, i]), delta_nwc=float(r["dnwc"][0, i]), sbc_addback=float(r["sbc_add"][0, i]),
+            fcff=float(r["fcff"][0, i]), discount_period=float(r["dper"][0, i]), discount_factor=float(r["df"][0, i]), pv_fcff=float(r["pv"][0, i])))
+    revT = g("rev_terminal")
+    ebitT = g("ebit_terminal")
+    term_row = ForecastRow(
+        year_index=N + 1, fiscal_year=base.fiscal_year_end + N + 1, revenue=revT, growth=a.terminal_growth, ebit_margin=float(r["margin"][0, -1]),
+        ebit=ebitT, taxes=max(ebitT, 0) * a.tax_rate, nopat=ebitT - max(ebitT, 0) * a.tax_rate, da=g("da_terminal"),
+        capex=max(a.capex_pct_rev_end, a.da_pct_rev_end) * revT, delta_nwc=a.nwc_pct_delta_rev * (revT - float(r["rev"][0, -1])),
+        sbc_addback=a.sbc_pct_rev * revT if a.sbc_treatment == "addback" else 0.0, fcff=g("fcff_terminal"), discount_period=float(N),
+        discount_factor=float((1 + a.wacc) ** -N), pv_fcff=0.0)
+    vps, eq, ev = g("value_per_share"), g("equity"), g("ev")
+    tvg = g("tv_gordon")
+    warnings = list(base.warnings)
+    share = g("tv_share")
+    if share > 0.75:
+        warnings.append(f"Terminal value is {share:.0%} of enterprise value (>75%): the result leans on terminal assumptions")
+    if g("fcff_terminal") <= 0:
+        warnings.append("Terminal-year FCFF is not positive; Gordon terminal value is not meaningful")
+    if eq <= 0:
+        warnings.append("Equity value is not positive")
+    if base.price is None:
+        warnings.append("No market price available")
+    if a.terminal_method == "exit_multiple":
+        if a.wacc - a.terminal_growth < MIN_SPREAD:
+            warnings.append("WACC is within 0.5 pt of terminal growth (only used for the implied-growth cross-check)")
+        if a.terminal_growth > a.risk_free:
+            warnings.append("terminal_growth exceeds the risk-free rate (cross-check only)")
+    if a.wacc < 0.06 and a.wacc_override is None:
+        warnings.append("Computed WACC is below 6%; consider a higher discount rate")
+    price = base.price
+    res = ValuationResult(
+        ticker=base.ticker, as_of=as_of or date.today(), wacc=a.wacc, terminal_growth=a.terminal_growth, terminal_method=a.terminal_method,
+        forecast=rows, forecast_terminal=term_row, sum_pv_fcff=g("sum_pv"),
+        terminal=TerminalInfo(method=a.terminal_method, tv_gordon=None if np.isnan(tvg) else tvg, tv_exit=g("tv_exit"), tv_used=g("tv_used"),
+                              implied_exit_multiple=None if np.isnan(g("implied_exit_multiple")) else g("implied_exit_multiple"),
+                              implied_growth=None if np.isnan(g("implied_growth")) else g("implied_growth"),
+                              pv_tv=g("pv_tv"), tv_share_of_ev=share if ev else None),
+        enterprise_value=ev,
+        bridge=Bridge(debt=base.debt, leases=base.leases, minorities=base.minorities, preferred=base.preferred,
+                      cash_and_investments=base.cash, net_adjustments=eq - ev),
+        equity_value=eq, diluted_shares=base.diluted_shares, value_per_share=vps, price=price,
+        upside=(vps / price - 1) if price else None, margin_of_safety=(1 - price / vps) if price and vps > 0 else None,
+        warnings=warnings)
+    if reverse and price:
+        res.reverse = solve_all(base, a)
+    return res

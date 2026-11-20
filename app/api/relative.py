@@ -1,0 +1,84 @@
+"""Relative valuation endpoints. Thin: gathers data, calls app.engine.relative."""
+import time
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel
+
+from app.api import routes
+from app.data import multiples, peers, prices, service
+from app.data.errors import DataError
+from app.engine import relative
+from app.engine.inputs import base_from_fundamentals, ttm_metrics
+
+router = APIRouter(prefix="/api")
+TTL = 3600
+_cache: dict[str, tuple[float, dict]] = {}  # per-ticker everything except the dcf_weight blend
+
+
+class PeersBody(BaseModel):
+    tickers: list[str] | None = None  # None/[] -> reset to default
+
+
+def _hist_key(k: str) -> str:
+    return "ev_fcff" if k == "ev_fcf" else k
+
+
+def _build(ticker: str) -> dict:
+    f = service.get_fundamentals(ticker)
+    px = prices.get_prices(ticker)
+    base = base_from_fundamentals(f, px.last_price)
+    metrics = ttm_metrics(f)
+    cur = relative.current_multiples(metrics, base, px.last_price)
+    pr = peers.resolve(ticker)
+    pst = relative.peer_stats(pr["rows"])
+    series = [{"date": p.date.isoformat(), **{k: getattr(p, _hist_key(k)) for k in relative.MULTIPLES}} for p in multiples.historical_multiples(f, px)]
+    hst = relative.history_stats(series, cur)
+    p_imp, h_imp = relative.implied_all(pst, metrics, base), relative.implied_all(hst, metrics, base)
+    cutoff = px.last_date.replace(year=px.last_date.year - 1)
+    yr = [b for b in px.bars if b.date >= cutoff]
+    return {"base": base, "px": px, "metrics": metrics, "p_imp": p_imp, "h_imp": h_imp, "week52": (min(b.low for b in yr), max(b.high for b in yr)) if yr else None,
+            "payload": {"ticker": ticker, "price": px.last_price, "as_of": px.last_date.isoformat(), "metrics": metrics, "multiples": cur,
+                        "peers": {**pr, "stats": pst}, "history": {"series": series, "stats": hst},
+                        "implied": {"peers": p_imp, "history": h_imp}, "relative_value": relative.composite(p_imp),
+                        "warnings": list(base.warnings)}}
+
+
+@router.get("/companies/{ticker}/relative")
+def relative_view(ticker: str, dcf_weight: float = Query(0.5, ge=0, le=1)):
+    t = ticker.upper()
+    ctx = routes._get(t)  # also gives the unsupported-sector payload and the DCF scenario values
+    if ctx.payload["status"] != "ready":
+        return {k: ctx.payload[k] for k in ("status", "reason", "ticker", "name", "sector_model")}
+    hit = _cache.get(t)
+    if hit is None or time.time() - hit[0] > TTL:
+        try:
+            hit = _cache[t] = (time.time(), _build(t))
+        except DataError as e:
+            raise routes._http(e) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+    d = hit[1]
+    sv = ctx.payload["scenario_values"]
+    dcf = {"low": sv["bear"], "mid": sv["base"], "high": sv["bull"]}
+    rel = d["payload"]["relative_value"]
+    bl = relative.blend(dcf, rel, dcf_weight)
+    ff = relative.football_field(dcf, d["p_imp"], d["h_imp"], d["week52"], d["px"].last_price, bl)
+    return {"status": "ready", **d["payload"], "dcf": dcf, "football_field": ff, "blended": {**bl, "dcf_weight": bl["dcf_weight"], "relative": rel}}
+
+
+@router.get("/companies/{ticker}/peers")
+def get_peers(ticker: str):
+    t = ticker.upper()
+    r = peers.resolve(t)
+    return {"source": r["source"], "tickers": [x["ticker"] for x in r["rows"]], "skipped": r["skipped"], "override": peers.get_override(t)}
+
+
+@router.put("/companies/{ticker}/peers")
+def put_peers(ticker: str, body: PeersBody):
+    t = ticker.upper()
+    try:
+        saved = peers.set_override(t, body.tickers)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    _cache.pop(t, None)
+    return {"source": "custom" if saved else "default", "override": saved}

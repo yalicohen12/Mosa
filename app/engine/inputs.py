@@ -1,0 +1,56 @@
+"""The only engine module that reads Fundamentals. Converts USD -> USD millions, shares -> millions."""
+from dataclasses import dataclass
+
+from app.data.models import Fundamentals
+
+
+@dataclass(frozen=True)
+class BaseInputs:  # $M / M shares
+    revenue_ttm: float
+    fiscal_year_end: int  # calendar year of the last reported FY end
+    debt: float
+    leases: float
+    minorities: float
+    preferred: float
+    cash: float
+    diluted_shares: float
+    price: float | None = None
+    ticker: str = ""
+    warnings: tuple[str, ...] = ()
+
+
+def base_from_fundamentals(f: Fundamentals, price: float | None) -> BaseInputs:
+    ttm = f.ttm or (f.annual[-1] if f.annual else None)
+    if ttm is None or ttm.income.revenue is None:
+        raise ValueError(f"{f.ticker}: no TTM/annual revenue")
+    b = ttm.balance
+    warn = []
+    leases = b.operating_leases or 0.0
+    if b.finance_leases and not any(x.code == "finance_leases_in_debt" for x in f.quality.flags):
+        leases += b.finance_leases
+    # ADR 007: latest weighted-average diluted shares; cover-page count only as a fallback
+    sh = next((q.income.diluted_shares for q in reversed(f.quarterly) if q.income.diluted_shares), None)
+    if sh is None:
+        sh = f.shares_outstanding
+        warn.append("diluted share count unavailable; using cover-page shares outstanding")
+    if not sh:
+        raise ValueError(f"{f.ticker}: no share count")
+    for field, v in (("debt", b.total_debt), ("cash", b.cash_and_investments)):
+        if v is None:
+            warn.append(f"{field} missing; treated as 0")
+    return BaseInputs(
+        revenue_ttm=ttm.income.revenue / 1e6, fiscal_year_end=(f.annual[-1].period.end.year if f.annual else ttm.period.end.year),
+        debt=(b.total_debt or 0.0) / 1e6, leases=leases / 1e6, minorities=(b.nci or 0.0) / 1e6, preferred=0.0,
+        cash=(b.cash_and_investments or 0.0) / 1e6, diluted_shares=sh / 1e6, price=price, ticker=f.ticker, warnings=tuple(warn))
+
+
+def ttm_metrics(f: Fundamentals) -> dict[str, float | None]:
+    """TTM denominators in $M, keyed by multiple name (see engine/relative.py). Missing -> None."""
+    p = f.ttm or (f.annual[-1] if f.annual else None)
+    if p is None:
+        return {}
+    i, b, c = p.income, p.balance, p.cashflow
+    m = lambda v: v / 1e6 if v is not None else None
+    ebitda = i.ebit + i.da if i.ebit is not None and i.da is not None else None
+    return {"pe": m(i.net_income), "pb": m(b.equity), "ps": m(i.revenue), "ev_sales": m(i.revenue),
+            "ev_ebitda": m(ebitda), "ev_ebit": m(i.ebit), "ev_fcf": m(c.fcf)}

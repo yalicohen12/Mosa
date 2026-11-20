@@ -1,0 +1,141 @@
+"""Thin API layer: fetch data, call the engine, return JSON. No valuation math here."""
+import time
+from dataclasses import dataclass, field
+
+import numpy as np
+from fastapi import APIRouter, HTTPException, Query
+
+from app.data import beta as beta_mod
+from app.data import edgar, macro as macro_mod, prices, service
+from app.data.errors import DataError, EdgarUnavailable, InsufficientHistory, NoFinancials, PriceUnavailable, TickerNotFound
+from app.engine.dcf import value
+from app.engine.defaults import MacroInputs, derive_assumptions, scenarios
+from app.engine.inputs import BaseInputs, base_from_fundamentals
+from app.engine import montecarlo
+from app.engine.schemas import (LIMITS, MIN_SPREAD, Assumptions, MCConfig, MCRequest, MCResult, ScenarioSet, SensitivityGrid, SensitivityRequest,
+                                ValuationRequest, ValuationResult)
+from app.engine.sensitivity import sensitivity
+
+router = APIRouter(prefix="/api")
+CTX_TTL = 3600  # seconds
+BLEND = {"bear": 0.25, "base": 0.50, "bull": 0.25}
+
+
+@dataclass
+class Ctx:
+    base: BaseInputs
+    payload: dict
+    made: float = field(default_factory=time.time)
+
+
+_ctx: dict[str, Ctx] = {}  # ponytail: in-process cache, single user
+
+
+def _http(e: DataError) -> HTTPException:
+    code = 404 if isinstance(e, (TickerNotFound, NoFinancials)) else 503
+    return HTTPException(code, f"{e.code}: {e.message}")
+
+
+def _build(ticker: str) -> Ctx:
+    f = service.get_fundamentals(ticker)
+    px = prices.get_prices(ticker)
+    meta = {"ticker": f.ticker, "name": f.name, "sector": px.sector, "industry": px.industry, "sector_model": f.sector_model,
+            "as_of": px.last_date.isoformat(), "price": px.last_price}
+    if f.sector_model != "fcff":
+        reason = "REIT (FFO-based model not built)" if f.sector_model == "unsupported" else "Financial company: residual-income model is planned (phase 5)"
+        return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": reason, **meta})
+    base = base_from_fundamentals(f, px.last_price)
+    dq = [{"field": x.field or x.code, "severity": x.severity, "msg": x.message or x.code} for x in f.quality.flags
+          if x.severity in ("warn", "critical") and not x.code.startswith(("quarter_gap", "tag_fallback"))]
+    try:
+        mc = macro_mod.get_macro()
+        rf, erp = mc.rf_10y, mc.erp
+        dq += [{"field": x.code, "severity": x.severity, "msg": x.message or x.code} for x in mc.flags]
+    except DataError:
+        rf, erp = 0.045, 0.045
+        dq.append({"field": "risk_free", "severity": "warn", "msg": "FRED unavailable; using 4.5% risk-free"})
+    try:
+        b = beta_mod.compute_beta(ticker).adjusted
+    except (InsufficientHistory, DataError):
+        b = None
+    a, prov, ddq = derive_assumptions(f, MacroInputs(risk_free=rf, erp=erp, beta_adjusted=b), base)
+    sc = scenarios(a)
+    sv = {k: value(base, getattr(sc, k), reverse=False).value_per_share for k in BLEND}
+    sv["blended"] = sum(sv[k] * w for k, w in BLEND.items())
+    weekly = [[b.date.isoformat(), round(b.close, 2)] for b in px.bars[::5][-262:]]  # ~5y of weekly closes
+    hist = []
+    for p in list(f.annual[-5:]) + ([f.ttm] if f.ttm else []):
+        i, c = p.income, p.cashflow
+        rev = i.revenue
+        hist.append({"label": "TTM" if p is f.ttm else f"FY{p.period.fiscal_year}", "revenue": rev / 1e6 if rev else None,
+                     "ebit_margin": i.ebit / rev if rev and i.ebit is not None else None,
+                     "fcf": c.fcf / 1e6 if c.fcf is not None else None, "capex_pct": c.capex / rev if rev and c.capex is not None else None,
+                     "da_pct": i.da / rev if rev and i.da is not None else None})
+    payload = {"status": "ready", **meta, "price_history": weekly, "history": hist, "data_quality": dq + ddq,
+               "default_assumptions": sc.model_dump(), "default_provenance": prov, "scenario_values": sv,
+               "limits": {k: list(v) for k, v in LIMITS.items()}, "min_wacc_spread": MIN_SPREAD}
+    return Ctx(base, payload)
+
+
+def _get(ticker: str) -> Ctx:
+    t = ticker.upper()
+    c = _ctx.get(t)
+    if c is None or time.time() - c.made > CTX_TTL:
+        try:
+            c = _ctx[t] = _build(t)
+        except DataError as e:
+            raise _http(e) from e
+        except ValueError as e:  # e.g. no revenue / share count
+            raise HTTPException(422, str(e)) from e
+    return c
+
+
+def _ready(ticker: str) -> Ctx:
+    c = _get(ticker)
+    if c.payload["status"] != "ready":
+        raise HTTPException(422, c.payload["reason"])
+    return c
+
+
+@router.get("/tickers/search")
+def search(q: str = Query(min_length=1), limit: int = 10):
+    ql = q.lower()
+    try:
+        rows = edgar.list_tickers()
+    except EdgarUnavailable as e:
+        raise _http(e) from e
+    exact = [r for r in rows if r["ticker"].lower() == ql]
+    rest = [r for r in rows if r not in exact and (r["ticker"].lower().startswith(ql) or ql in r["name"].lower())]
+    return (exact + rest)[:limit]
+
+
+@router.get("/companies/{ticker}")
+def company(ticker: str):
+    return _get(ticker).payload
+
+
+@router.post("/companies/{ticker}/valuation", response_model=ValuationResult)
+def valuation(ticker: str, req: ValuationRequest, reverse: bool = True):
+    c = _ready(ticker)
+    return value(c.base, req.assumptions, reverse=reverse)
+
+
+@router.post("/companies/{ticker}/sensitivity", response_model=SensitivityGrid)
+def sens(ticker: str, req: SensitivityRequest):
+    return sensitivity(_ready(ticker).base, req.assumptions, req.x, req.y)
+
+
+@router.post("/companies/{ticker}/montecarlo/defaults", response_model=MCConfig)
+def mc_defaults(ticker: str, req: ValuationRequest):
+    """Default distributions + correlations centred on the given assumptions (to populate the editor)."""
+    _ready(ticker)
+    return montecarlo.default_config(req.assumptions)
+
+
+@router.post("/companies/{ticker}/montecarlo", response_model=MCResult)
+def mc(ticker: str, req: MCRequest):
+    c = _ready(ticker)
+    try:
+        return montecarlo.run(c.base, req.assumptions, req.config, req.n, req.seed)
+    except np.linalg.LinAlgError as e:
+        raise HTTPException(422, "correlation matrix is not positive definite: reduce the correlations") from e

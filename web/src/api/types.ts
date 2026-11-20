@@ -1,0 +1,234 @@
+// Hand-derived from app/engine/schemas.py. Rates are decimals, money USD millions.
+export interface Assumptions {
+  horizon_years: number
+  revenue_growth_y1: number
+  revenue_growth_end: number | null
+  growth_path: number[] | null
+  ebit_margin_start: number
+  ebit_margin_target: number
+  margin_converge_years: number
+  tax_rate: number
+  da_pct_rev_start: number
+  da_pct_rev_end: number
+  capex_pct_rev_start: number
+  capex_pct_rev_end: number
+  nwc_pct_delta_rev: number
+  sbc_pct_rev: number
+  sbc_treatment: 'expense' | 'addback'
+  wacc_override: number | null
+  risk_free: number
+  beta: number
+  equity_risk_premium: number
+  specific_premium: number
+  cost_of_debt_pretax: number
+  debt_weight: number
+  terminal_method: 'gordon' | 'exit_multiple'
+  terminal_growth: number
+  exit_ebitda_multiple: number
+  mid_year: boolean
+}
+export type Scenario = 'bear' | 'base' | 'bull'
+export type ScenarioSet = Record<Scenario, Assumptions>
+
+export interface ForecastRow {
+  year_index: number
+  fiscal_year: number
+  revenue: number
+  growth: number
+  ebit_margin: number
+  ebit: number
+  taxes: number
+  nopat: number
+  da: number
+  capex: number
+  delta_nwc: number
+  sbc_addback: number
+  fcff: number
+  discount_period: number | null
+  discount_factor: number | null
+  pv_fcff: number | null
+}
+export interface TerminalInfo {
+  method: string
+  tv_gordon: number | null
+  tv_exit: number
+  tv_used: number
+  implied_exit_multiple: number | null
+  implied_growth: number | null
+  pv_tv: number
+  tv_share_of_ev: number | null
+}
+export interface Bridge {
+  debt: number
+  leases: number
+  minorities: number
+  preferred: number
+  cash_and_investments: number
+  net_adjustments: number
+}
+export interface ReverseSolve {
+  solved: boolean
+  implied: number | null
+  current: number
+  reason: string | null
+}
+export type ReverseKey = 'revenue_growth_y1' | 'ebit_margin_target' | 'wacc' | 'terminal_growth'
+export interface ValuationResult {
+  ticker: string
+  as_of: string
+  currency: 'USD'
+  wacc: number
+  terminal_growth: number
+  terminal_method: string
+  forecast: ForecastRow[]
+  forecast_terminal: ForecastRow | null
+  sum_pv_fcff: number
+  terminal: TerminalInfo
+  enterprise_value: number
+  bridge: Bridge
+  equity_value: number
+  diluted_shares: number
+  value_per_share: number
+  price: number | null
+  upside: number | null
+  margin_of_safety: number | null
+  reverse: Partial<Record<ReverseKey, ReverseSolve>> | null
+  warnings: string[]
+}
+
+export type SensParam = 'wacc' | 'terminal_growth' | 'revenue_growth_y1' | 'ebit_margin_target' | 'exit_ebitda_multiple'
+export interface AxisSpec {
+  param: SensParam
+  center?: number | null
+  step: number
+  n: number
+}
+export interface SensitivityRequest {
+  assumptions: Assumptions
+  x?: AxisSpec
+  y?: AxisSpec
+}
+export interface SensitivityGrid {
+  x: { param: string; values: number[] }
+  y: { param: string; values: number[] }
+  values: (number | null)[][] // [y][x] $/share
+  upside: (number | null)[][]
+  price: number | null
+  base_cell: [number, number] // [y_idx, x_idx]
+}
+
+export interface HistoryRow {
+  label: string
+  revenue: number
+  ebit_margin: number
+  fcf: number
+  capex_pct: number
+  da_pct: number
+}
+export interface DataQuality {
+  field: string
+  severity: 'info' | 'warn' | 'critical'
+  msg: string
+}
+export interface CompanyReady {
+  status: 'ready'
+  ticker: string
+  name: string
+  sector: string
+  industry: string
+  sector_model: string
+  as_of: string
+  price: number
+  price_history: [string, number][]
+  history: HistoryRow[]
+  data_quality: DataQuality[]
+  default_assumptions: ScenarioSet
+  default_provenance: Record<string, string>
+  scenario_values: Record<Scenario | 'blended', number>
+  limits: Record<string, [number, number]>
+  min_wacc_spread: number
+}
+export interface CompanyUnsupported {
+  status: 'unsupported'
+  ticker: string
+  name: string
+  reason: string
+}
+export type Company = CompanyReady | CompanyUnsupported
+export interface TickerHit {
+  ticker: string
+  name: string
+}
+
+// ---- Monte Carlo (app/engine/schemas.py) ----
+export type MCVarName = 'revenue_growth_y1' | 'ebit_margin_target' | 'wacc' | 'terminal_growth' | 'exit_ebitda_multiple' | 'capex_pct_rev'
+export interface MCVariable {
+  name: MCVarName
+  dist: 'normal' | 'triangular'
+  center: number
+  sd?: number | null
+  low?: number | null
+  high?: number | null
+  min?: number | null
+  max?: number | null
+}
+export interface MCCorrelation { a: MCVarName; b: MCVarName; rho: number }
+export interface MCConfig { variables: MCVariable[]; correlations: MCCorrelation[] }
+export interface MCTornadoRow {
+  variable: MCVarName
+  low_input: number
+  high_input: number
+  low_value: number
+  high_value: number
+  spearman: number
+  variance_share: number
+}
+export interface MCResult {
+  n: number
+  seed: number
+  price: number | null
+  current_value: number
+  mean: number
+  std: number
+  percentiles: Record<'p5' | 'p10' | 'p25' | 'p50' | 'p75' | 'p90' | 'p95', number>
+  prob_above_price: number | null
+  expected_return: number | null
+  price_percentile: number | null
+  histogram: { edges: number[]; counts: number[] }
+  tornado: MCTornadoRow[]
+  rejection_rate: number
+  median_tv_share: number | null
+  breakeven: Partial<Record<MCVarName, ReverseSolve>> | null
+  config: MCConfig
+  warnings: string[]
+}
+
+// ---- Relative valuation ----
+export type MultipleKey = 'pe' | 'pb' | 'ps' | 'ev_sales' | 'ev_ebitda' | 'ev_ebit' | 'ev_fcf'
+export type Multiples = Record<MultipleKey, number | null>
+export interface MultStats { n: number; median: number; p25: number; p75: number; min: number; max: number }
+export interface HistStats extends MultStats { current?: number; percentile?: number }
+export interface Range3 { low: number; mid: number; high: number }
+export interface PeerRow { ticker: string; name: string; price: number; market_cap: number; multiples: Multiples; flags?: string[] }
+export interface SkippedPeer { ticker: string; reason: string }
+export type BarKind = 'dcf' | 'peer' | 'history' | 'range52w' | 'blend'
+export interface FieldBar extends Range3 { label: string; kind: BarKind }
+export interface RelativeReady {
+  status: 'ready'
+  ticker: string
+  price: number
+  as_of: string
+  metrics: Record<MultipleKey, number | null>
+  multiples: Multiples
+  peers: { source: 'default' | 'custom'; rows: PeerRow[]; skipped: SkippedPeer[]; stats: Record<MultipleKey, MultStats | null> }
+  history: { series: ({ date: string } & Multiples)[]; stats: Record<MultipleKey, HistStats | null> }
+  implied: { peers: Record<MultipleKey, Range3 | null>; history: Record<MultipleKey, Range3 | null> }
+  relative_value: (Range3 & { basis: MultipleKey[] }) | null
+  dcf: Range3 | null
+  football_field: { bars: FieldBar[]; price: number }
+  blended: (Range3 & { dcf_weight: number; relative: (Range3 & { basis: MultipleKey[] }) | null }) | null
+  warnings: string[]
+}
+export interface RelativeUnsupported { status: 'unsupported'; ticker: string; name: string; reason: string }
+export type Relative = RelativeReady | RelativeUnsupported
+export interface PeersPut { source: 'default' | 'custom'; override: string[] | null }

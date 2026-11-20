@@ -1,0 +1,28 @@
+import type { BarKind, FieldBar, MultipleKey } from './api/types'
+
+export const MULT: [MultipleKey, string][] = [
+  ['pe', 'P/E'], ['pb', 'P/B'], ['ps', 'P/S'], ['ev_sales', 'EV/Sales'], ['ev_ebitda', 'EV/EBITDA'], ['ev_ebit', 'EV/EBIT'], ['ev_fcf', 'EV/FCF'],
+]
+export const CORE: MultipleKey[] = ['pe', 'ev_ebitda', 'ev_ebit', 'ev_fcf']
+export const CHART_MULT: MultipleKey[] = ['pe', 'ev_ebitda', 'ps', 'pb', 'ev_fcf']
+
+export interface FieldRow { label: string; kind: BarKind; bar: FieldBar | null } // bar null = n/m
+
+/** Football-field rows in display order. Multiples with no usable range (absent from the API bars) become n/m rows. */
+export function fieldRows(bars: FieldBar[]): FieldRow[] {
+  const by = new Map(bars.map((b) => [b.label, b]))
+  const rows: FieldRow[] = []
+  const one = (kind: BarKind) => bars.filter((b) => b.kind === kind).map((b) => ({ label: b.label, kind, bar: b }))
+  rows.push(...one('dcf'))
+  for (const [kind, suffix] of [['peer', 'peers'], ['history', 'own history']] as const)
+    for (const [, l] of MULT) {
+      const label = `${l} (${suffix})`
+      rows.push({ label, kind, bar: by.get(label) ?? null })
+    }
+  rows.push(...one('range52w'), ...one('blend'))
+  return rows
+}
+
+/** "top 3% of its own history" style text from a 0..1 percentile. */
+export const pctileText = (p: number | null | undefined) =>
+  p == null ? '–' : p >= 0.995 ? 'at its 10y high' : p <= 0.005 ? 'at its 10y low' : `${Math.round(p * 100)}th pct`

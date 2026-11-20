@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { clamp } from '../bounds'
+import { clamp, outOfBounds } from '../bounds'
 
 export type Unit = 'pct' | 'num' | 'int' | 'x'
 
@@ -60,6 +60,9 @@ export function SliderField({ id, label, value, def, min, max, step, unit, prove
   const [txt, setTxt] = useState<string | null>(null)
   const capped = !!provenance && /clamped/.test(provenance)
   const changed = def != null && Math.abs(def - value) > 1e-9
+  // dynamic bounds can tighten under a value (e.g. risk-free lowered below terminal growth): say so instead of parking the thumb at the cap
+  const out = !disabled && outOfBounds(value, [min, max])
+  const near = clamp(value, [min, max])
   const commit = (s: string) => {
     setTxt(s)
     const n = parseFloat(s)
@@ -81,10 +84,16 @@ export function SliderField({ id, label, value, def, min, max, step, unit, prove
         <Button variant="ghost" size="icon" disabled={!changed || disabled} onClick={onReset} aria-label={`Reset ${label} to default`} title={def != null ? `Reset to ${show(def, unit)}` : 'Reset'}><RotateCcw className="size-3.5" aria-hidden="true" /></Button>
       </div>
       <input
-        type="range" aria-label={`${label} slider`} disabled={disabled} className="mt-1 block w-full accent-primary"
+        type="range" aria-label={`${label} slider`} disabled={disabled} className={cn('mt-1 block w-full', out ? 'accent-destructive' : 'accent-primary')} aria-invalid={out || undefined}
         min={min} max={max} step={step} value={clamp(value, [min, max])}
         onChange={(e) => { setTxt(null); onChange(parseFloat(e.target.value)) }}
       />
+      {out && (
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[.78rem] text-destructive">
+          Outside the allowed range {show(min, unit)}–{show(max, unit)}.
+          <Button variant="link" className="h-auto p-0 text-[.78rem]" onClick={() => { setTxt(null); onChange(near) }}>Clamp to {show(near, unit)}</Button>
+        </div>
+      )}
       {capped && <div className="mt-0.5 text-[.78rem] text-warn">Default hit a guardrail: {provenance}</div>}
       {error && <div className="mt-0.5 text-[.8rem] text-destructive" id={`${id}-err`} role="alert">{error}</div>}
     </div>

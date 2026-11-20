@@ -20,6 +20,8 @@ export function bounds(
 }
 
 export const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, v))
+/** The value sits outside its (possibly dynamic) bounds, so the server will reject it (#168). */
+export const outOfBounds = (v: number, [lo, hi]: [number, number]) => v < lo - 1e-9 || v > hi + 1e-9
 
 /** Slider limits for the residual-income panel (the /company response carries none for RI). */
 export const RI_LIMITS: Record<string, [number, number]> = {

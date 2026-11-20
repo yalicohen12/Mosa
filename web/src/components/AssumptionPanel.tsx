@@ -1,5 +1,5 @@
 import type { Assumptions, CompanyReady, ValuationResult } from '../api/types'
-import { bounds } from '../bounds'
+import { bounds, clamp } from '../bounds'
 import { fmtPct } from '../format'
 import { useAssumptions } from '../store'
 import { PctCell, SliderField, type Unit } from './SliderField'
@@ -92,7 +92,7 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
       </Section>
       <Section title="Discount rate">
         <div className="py-1 text-[.9rem]">WACC <strong>{fmtPct(waccOn ? a.wacc_override : result?.wacc, 2)}</strong> <Sub>{waccOn ? 'override' : 'computed'}</Sub></div>
-        <ToggleField id="wacc-override" kind="switch" checked={waccOn} onChange={(on) => set('wacc_override', on ? +(result?.wacc ?? 0.09).toFixed(4) : null)}>Override WACC</ToggleField>
+        <ToggleField id="wacc-override" kind="switch" checked={waccOn} onChange={(on) => set('wacc_override', on ? +clamp(result?.wacc ?? 0.09, [wlo, whi]).toFixed(4) : null)}>Override WACC</ToggleField>
         {waccOn
           ? <SliderField id="wacc_override" label="WACC" unit="pct" step={0.001} min={wlo} max={whi} value={a.wacc_override!} def={def.wacc_override} error={errors.wacc_override}
               onChange={(v) => set('wacc_override', v)} onReset={() => resetField('wacc_override')} />

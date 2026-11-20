@@ -1,0 +1,217 @@
+{
+ "n": 4000,
+ "seed": 42,
+ "price": 305.4,
+ "current_value": 228.93,
+ "mean": 237.0,
+ "std": 52.5,
+ "percentiles": {
+  "p5": 163.08,
+  "p10": 176.78,
+  "p25": 199.9,
+  "p50": 230.79,
+  "p75": 266.5,
+  "p90": 303.76,
+  "p95": 329.74
+ },
+ "prob_above_price": 0.0985,
+ "expected_return": -0.224,
+ "price_percentile": 0.9015,
+ "histogram": {
+  "edges": [
+   130.07,
+   139.85,
+   149.63,
+   159.41,
+   169.19,
+   178.97,
+   188.75,
+   198.54,
+   208.32,
+   218.1,
+   227.88,
+   237.66,
+   247.44,
+   257.22,
+   267.0,
+   276.78,
+   286.56,
+   296.34,
+   306.13,
+   315.91,
+   325.69,
+   335.47,
+   345.25,
+   355.03,
+   364.81,
+   374.59,
+   384.37,
+   394.15,
+   403.93,
+   413.71,
+   423.5
+  ],
+  "counts": [
+   49,
+   34,
+   77,
+   117,
+   165,
+   224,
+   283,
+   312,
+   289,
+   364,
+   292,
+   288,
+   283,
+   232,
+   203,
+   165,
+   133,
+   101,
+   83,
+   75,
+   52,
+   38,
+   30,
+   26,
+   13,
+   17,
+   16,
+   7,
+   5,
+   27
+  ]
+ },
+ "tornado": [
+  {
+   "variable": "cost_of_equity",
+   "low_input": 0.085,
+   "high_input": 0.105,
+   "low_value": 199.38,
+   "high_value": 269.15,
+   "spearman": -0.657,
+   "variance_share": 0.5331
+  },
+  {
+   "variable": "roe_end",
+   "low_input": 0.135,
+   "high_input": 0.175,
+   "low_value": 201.9,
+   "high_value": 256.83,
+   "spearman": 0.517,
+   "variance_share": 0.3304
+  },
+  {
+   "variable": "payout",
+   "low_input": 0.7,
+   "high_input": 0.9,
+   "low_value": 216.28,
+   "high_value": 243.34,
+   "spearman": 0.255,
+   "variance_share": 0.0802
+  },
+  {
+   "variable": "roe_start",
+   "low_input": 0.17,
+   "high_input": 0.21,
+   "low_value": 218.57,
+   "high_value": 239.45,
+   "spearman": 0.197,
+   "variance_share": 0.0477
+  },
+  {
+   "variable": "terminal_growth",
+   "low_input": 0.025,
+   "high_input": 0.035,
+   "low_value": 224.85,
+   "high_value": 233.69,
+   "spearman": 0.083,
+   "variance_share": 0.0086
+  }
+ ],
+ "rejection_rate": 0.0,
+ "median_tv_share": 0.2513,
+ "breakeven": {
+  "roe_end": {
+   "solved": true,
+   "implied": 0.2084,
+   "current": 0.155,
+   "reason": null
+  },
+  "cost_of_equity": {
+   "solved": false,
+   "implied": null,
+   "current": 0.095,
+   "reason": "No solution inside the allowed range"
+  }
+ },
+ "config": {
+  "variables": [
+   {
+    "name": "roe_start",
+    "dist": "normal",
+    "center": 0.19,
+    "sd": 0.02,
+    "low": null,
+    "high": null,
+    "min": -0.1,
+    "max": 0.4
+   },
+   {
+    "name": "roe_end",
+    "dist": "normal",
+    "center": 0.155,
+    "sd": 0.02,
+    "low": null,
+    "high": null,
+    "min": 0.02,
+    "max": 0.35
+   },
+   {
+    "name": "payout",
+    "dist": "triangular",
+    "center": 0.8,
+    "sd": null,
+    "low": 0.6,
+    "high": 0.95,
+    "min": 0.0,
+    "max": 0.95
+   },
+   {
+    "name": "cost_of_equity",
+    "dist": "normal",
+    "center": 0.095,
+    "sd": 0.01,
+    "low": null,
+    "high": null,
+    "min": 0.04,
+    "max": 0.2
+   },
+   {
+    "name": "terminal_growth",
+    "dist": "normal",
+    "center": 0.03,
+    "sd": 0.005,
+    "low": null,
+    "high": null,
+    "min": -0.02,
+    "max": 0.042
+   }
+  ],
+  "correlations": [
+   {
+    "a": "roe_start",
+    "b": "roe_end",
+    "rho": 0.5
+   },
+   {
+    "a": "cost_of_equity",
+    "b": "terminal_growth",
+    "rho": 0.4
+   }
+  ]
+ },
+ "warnings": []
+}

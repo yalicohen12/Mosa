@@ -1,21 +1,24 @@
 import type { BarKind, FieldBar, MultipleKey } from './api/types'
 
 export const MULT: [MultipleKey, string][] = [
-  ['pe', 'P/E'], ['pb', 'P/B'], ['ps', 'P/S'], ['ev_sales', 'EV/Sales'], ['ev_ebitda', 'EV/EBITDA'], ['ev_ebit', 'EV/EBIT'], ['ev_fcf', 'EV/FCF'],
+  ['pe', 'P/E'], ['pb', 'P/B'], ['ptbv', 'P/TBV'], ['ps', 'P/S'], ['ev_sales', 'EV/Sales'], ['ev_ebitda', 'EV/EBITDA'], ['ev_ebit', 'EV/EBIT'], ['ev_fcf', 'EV/FCF'],
 ]
 export const CORE: MultipleKey[] = ['pe', 'ev_ebitda', 'ev_ebit', 'ev_fcf']
+export const FIN_MULT: MultipleKey[] = ['pe', 'pb', 'ptbv']
+/** Multiples shown for a model; P/TBV only for financials (RI), where EV and sales multiples are meaningless. */
+export const multsFor = (ri: boolean): [MultipleKey, string][] => MULT.filter(([k]) => (ri ? FIN_MULT.includes(k) : k !== 'ptbv'))
 export const CHART_MULT: MultipleKey[] = ['pe', 'ev_ebitda', 'ps', 'pb', 'ev_fcf']
 
 export interface FieldRow { label: string; kind: BarKind; bar: FieldBar | null } // bar null = n/m
 
 /** Football-field rows in display order. Multiples with no usable range (absent from the API bars) become n/m rows. */
-export function fieldRows(bars: FieldBar[]): FieldRow[] {
+export function fieldRows(bars: FieldBar[], mults: [MultipleKey, string][] = multsFor(false)): FieldRow[] {
   const by = new Map(bars.map((b) => [b.label, b]))
   const rows: FieldRow[] = []
   const one = (kind: BarKind) => bars.filter((b) => b.kind === kind).map((b) => ({ label: b.label, kind, bar: b }))
   rows.push(...one('dcf'))
   for (const [kind, suffix] of [['peer', 'peers'], ['history', 'own history']] as const)
-    for (const [, l] of MULT) {
+    for (const [, l] of mults) {
       const label = `${l} (${suffix})`
       rows.push({ label, kind, bar: by.get(label) ?? null })
     }

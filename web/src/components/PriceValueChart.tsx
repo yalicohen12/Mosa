@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
-import type { CompanyReady } from '../api/types'
+import type { AnyReady } from '../api/types'
 import { fmtUsd } from '../format'
 import { useChartTheme, useEChart } from '../theme'
 
-export function PriceValueChart({ company, live }: { company: CompanyReady; live?: number }) {
+export function PriceValueChart({ company, live, label = 'DCF' }: { company: AnyReady; live?: number; label?: string }) {
   const t = useChartTheme()
   const sv = company.scenario_values
   const option = useMemo(() => {
@@ -12,7 +12,7 @@ export function PriceValueChart({ company, live }: { company: CompanyReady; live
       lineStyle: { color, type, width: type === 'solid' ? 1.5 : 1 },
     })
     const lines = [line(sv.bull, `Bull ${fmtUsd(sv.bull, 0)}`, t.muted, 'dashed'), line(sv.base, `Base ${fmtUsd(sv.base, 1)}`, t.muted, 'solid'), line(sv.bear, `Bear ${fmtUsd(sv.bear, 0)}`, t.muted, 'dashed')]
-    if (live != null) lines.push(line(live, `Your DCF ${fmtUsd(live, 1)}`, t.accent, 'solid', 'insideStartTop'))
+    if (live != null) lines.push(line(live, `Your ${label} ${fmtUsd(live, 1)}`, t.accent, 'solid', 'insideStartTop'))
     return {
       animation: false,
       grid: { left: 48, right: 16, top: 12, bottom: 24 },
@@ -28,7 +28,7 @@ export function PriceValueChart({ company, live }: { company: CompanyReady; live
         },
       ],
     }
-  }, [t, sv, company.price_history, live])
+  }, [t, sv, company.price_history, live, label])
   const ref = useEChart(option)
   return (
     <section className="card">

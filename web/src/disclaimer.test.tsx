@@ -17,6 +17,12 @@ describe('disclaimer', () => {
     expect(screen.getByRole('link', { name: 'Methodology' }).getAttribute('href')).toBe('/methodology')
   })
 
+  it('footer credits every data source and the Yahoo personal-use limit (docs/data/licensing.md)', () => {
+    inRouter(<Footer />)
+    const text = document.querySelector('footer')?.textContent ?? ''
+    for (const s of ['SEC EDGAR', 'Federal Reserve', 'FRED', 'Yahoo Finance', 'personal use', 'Damodaran']) expect(text).toContain(s)
+  })
+
   it('first-visit notice shows once and stays dismissed', () => {
     inRouter(<FirstVisitNotice />)
     fireEvent.click(screen.getByRole('button', { name: 'I understand' }))

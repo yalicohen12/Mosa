@@ -14,6 +14,7 @@ import { Tabs, type TabDef } from '../components/Tabs'
 import { ResultsCol } from '../components/Bits'
 import { AssumptionsLayout } from '../components/AssumptionsLayout'
 import { ScenarioChips, ScenarioStatus } from '../components/ScenarioStatus'
+import { SnapshotsCard } from '../components/Snapshots'
 import { StickyVerdictBar, SummaryTab, VerdictHero } from '../components/Summary'
 import { Loading } from '../components/Loading'
 import { Alert } from '@/components/ui/alert'
@@ -112,7 +113,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
         ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />
         : <><CompanyHeader company={company} result={val.data} notes={notes} invalid={!!val.error} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
-        {summary && <SummaryTab vm={vm} notes={notes} model="fcff" live={live} chart={<PriceValueChart company={company} live={val.data?.value_per_share} />} />}
+        {summary && <SummaryTab vm={vm} notes={notes} model="fcff" live={live} snapshots={<SnapshotsCard ticker={company.ticker} assumptions={live} />} chart={<PriceValueChart company={company} live={val.data?.value_per_share} />} />}
         {tab === 'overview' && (
           <div className="flex flex-col gap-3.5">
             <PriceValueChart company={company} live={val.data?.value_per_share} />
@@ -168,7 +169,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
         ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />
         : <><RIHeader company={company} result={val.data} notes={notes} invalid={!!val.error} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
-        {summary && <SummaryTab vm={vm} notes={notes} model="ri" live={live} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label="RI" />} />}
+        {summary && <SummaryTab vm={vm} notes={notes} model="ri" live={live} snapshots={<SnapshotsCard ticker={company.ticker} assumptions={live} />} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label="RI" />} />}
         {tab === 'overview' && <div className="flex flex-col gap-3.5"><PriceValueChart company={company} live={val.data?.value_per_share} label="RI" /><RIHistoryChart company={company} /></div>}
         <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
           {tab === 'rel' && <RelativeTab company={company} />}

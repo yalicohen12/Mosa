@@ -291,3 +291,19 @@ export interface RIValuation {
   margin_of_safety: number | null
   reverse: { roe_end?: { solved: boolean; implied: number | null; current: number }; cost_of_equity?: { solved: boolean; implied: number | null; current: number } } | null
 }
+
+/** A saved valuation: the server recomputed value_per_share from these assumptions when it was saved. */
+export interface Snapshot {
+  id: string
+  ticker: string
+  kind: 'manual' | 'auto'
+  label: string | null
+  note: string | null
+  assumptions: Assumptions | RIAssumptions
+  data_version: string
+  engine_version: string
+  price: number | null
+  price_as_of: string | null
+  value_per_share: number
+  created_at: string
+}

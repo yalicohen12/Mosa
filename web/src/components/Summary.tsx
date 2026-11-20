@@ -208,7 +208,7 @@ export function McTeaser({ vm, model, live }: { vm: SummaryVM; model: Model; liv
 }
 
 /** Landing tab content below the hero: drivers, price vs value, data quality, odds. */
-export function SummaryTab({ vm, chart, notes, model, live }: { vm: SummaryVM; chart: ReactNode; notes: Note[]; model: Model; live: object | null }) {
+export function SummaryTab({ vm, chart, notes, model, live, snapshots }: { vm: SummaryVM; chart: ReactNode; notes: Note[]; model: Model; live: object | null; snapshots?: ReactNode }) {
   const nm = vm.verdict.kind === 'nm'
   return (
     <div className="flex flex-col gap-3.5">
@@ -216,6 +216,7 @@ export function SummaryTab({ vm, chart, notes, model, live }: { vm: SummaryVM; c
       {!nm && chart}
       <WarningsPanel notes={notes} />
       {!nm && <McTeaser vm={vm} model={model} live={live} />}
+      {!nm && snapshots}
     </div>
   )
 }

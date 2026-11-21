@@ -1,6 +1,7 @@
 fastapi
 uvicorn[standard]
 pydantic
+pydantic-settings>=2.6,<3
 numpy
 pandas
 scipy

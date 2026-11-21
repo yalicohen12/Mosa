@@ -9,3 +9,5 @@ httpx
 pytest
 hypothesis
 mcp>=2.3,<3
+openpyxl
+formulas  # tests only: evaluates the exported workbook against the engine (#117)

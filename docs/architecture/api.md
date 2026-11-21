@@ -14,6 +14,7 @@ Thin layer: validate with pydantic, call data layer + engine, return JSON. Auto 
 | POST | `/api/companies/{ticker}/refresh` | Re-check SEC and prices, rebuild, return the new company payload. 429 within 10 s of the last refresh of that ticker; 503 if upstream is down (the cached data stays) |
 | GET | `/api/system/status` | Cache and upstream rate-limiter counters |
 | POST | `/api/companies/{ticker}/valuation-file` | Body: `{assumptions, montecarlo?, note?}` -> a `mosa.valuation/1` document (value recomputed on the server) |
+| POST | `/api/companies/{ticker}/export.xlsx` | Body: `{assumptions}` (DCF companies) -> an .xlsx whose Inputs, Forecast and Valuation sheets are live formulas reproducing the engine, plus a Provenance sheet. 422 `unsupported_model` for residual-income companies |
 | POST | `/api/valuation-file/import` | Body: a `mosa.valuation/1` document -> `{file, value_now, price_now, data_version_now, data_changed, engine_changed, ...}` |
 
 ## Valuation file: `mosa.valuation/1` (#23)

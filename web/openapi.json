@@ -4868,6 +4868,49 @@
         ]
       }
     },
+    "/api/companies/{ticker}/export.xlsx": {
+      "post": {
+        "description": "The DCF for these assumptions as an Excel workbook whose formulas recompute from its input cells.",
+        "operationId": "export_xlsx",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValuationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            },
+            "description": "DCF workbook with live formulas"
+          },
+          "422": {
+            "description": "invalid assumptions, or a residual-income company"
+          }
+        },
+        "summary": "Export Xlsx",
+        "tags": [
+          "export"
+        ]
+      }
+    },
     "/api/companies/{ticker}/financials": {
       "get": {
         "operationId": "financials",

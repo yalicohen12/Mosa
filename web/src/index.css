@@ -75,3 +75,26 @@
 /* one-time highlight when the verdict moves meaningfully: an overlay fading out (see motion/Flash) */
 .flash-overlay { position: absolute; inset: -2px -6px; border-radius: 6px; background: var(--primary); opacity: 0; pointer-events: none; animation: mosa-flash 900ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .flash-overlay { animation: none; } }
+
+/* Company page "instrument panel" theme (chosen from three variants): dark, dense, monospace figures, cyan accent.
+   Scoped to .co-panel by re-declaring the tokens, so every tab and shared component follows it; semantics unchanged
+   (blue = undervalued, orange = overvalued, amber = data warning, red = error only). Portals (dialogs, popovers) render outside and keep the page theme. */
+.co-panel {
+  --background:#0a0e13; --foreground:#d7dee6; --card:#10161d; --card-foreground:#d7dee6; --popover:#10161d; --popover-foreground:#d7dee6;
+  --primary:#5ad1e6; --primary-foreground:#07151a; --secondary:#16202a; --secondary-foreground:#a9b6c3; --muted:#16202a; --muted-foreground:#8a99a8;
+  --accent:#1a2632; --accent-foreground:#e8eef4; --border:#243242; --input:#5d7083; --ring:#5ad1e6; --radius:2px;
+  --undervalued:#6ea8ff; --undervalued-bg:#10233f; --overvalued:#ff9b5e; --overvalued-bg:#3a2112; --warn:#f0b44c; --warn-bg:#2f2610; --destructive:#ff7a6e; --destructive-bg:#3a1c1a;
+  --heat-under:#25446e; --heat-over:#744022; --chart-line:#8fb0cf;
+  background: var(--background); color: var(--foreground); padding: 8px 0 24px; font-size: 13.5px;
+  box-shadow: 0 0 0 100vmax var(--background); clip-path: inset(0 -100vmax); /* full-bleed ground behind the 1500px column */
+}
+.co-panel [class*='rounded-'] { border-radius: 2px !important; }
+.co-panel [class*='rounded-[10px]'] { border-color: var(--border); background: linear-gradient(180deg, #121a22, #0f151c); padding: 10px 12px; }
+.co-panel h1, .co-panel h2, .co-panel h3 { font-weight: 600; letter-spacing: .01em; }
+.co-panel h3 { text-transform: uppercase; font-size: .74rem; letter-spacing: .1em; color: var(--muted-foreground); }
+.co-panel .tabular-nums, .co-panel table, .co-panel strong { font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.co-panel [class*='text-[2.5rem]'] { font-size: 3rem; color: var(--primary); }
+.co-panel [role='tablist'] { gap: 2px; background: var(--card); border: 1px solid var(--border); padding: 2px; border-radius: 2px; }
+.co-panel [role='tab'] { border-radius: 1px; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; padding: 6px 12px; }
+.co-panel [role='tab'][data-state='active'] { background: var(--primary); color: var(--primary-foreground); }
+.co-panel tbody tr:nth-child(even) { background: rgb(255 255 255 / .025); }

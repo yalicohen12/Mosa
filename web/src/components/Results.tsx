@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import type { CompanyReady, ForecastRow, ReverseKey, ValuationResult } from '../api/types'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table'
@@ -14,8 +15,9 @@ export const TV_WARN = 0.75
 const num = (n: number | null | undefined, f: (x: number) => string = fmtM): ReactNode =>
   n == null ? '–' : f(n)
 
-export function CompanyHeader({ company, result, notes, invalid }: { company: CompanyReady; result?: ValuationResult; notes: Note[]; invalid?: boolean }) {
-  const store = useAssumptions()
+/** Memoised, and subscribed only to the scenario fields it shows: a slider drag does not re-render the header until a new result arrives (#77). */
+export const CompanyHeader = memo(function CompanyHeader({ company, result, notes, invalid }: { company: CompanyReady; result?: ValuationResult; notes: Note[]; invalid?: boolean }) {
+  const store = useAssumptions(useShallow((s) => ({ scenario: s.scenario, origin: s.origin, prev: s.prev, undo: s.undo, reset: s.reset, applyScenario: s.applyScenario })))
   const tv = result?.terminal.tv_share_of_ev
   return (
     <CompanyHeaderView
@@ -24,9 +26,10 @@ export function CompanyHeader({ company, result, notes, invalid }: { company: Co
       tvBadge={tv != null && tv > TV_WARN ? `Terminal value is ${fmtPct(tv, 0)} of EV` : null}
     />
   )
-}
+})
 
-export function ValuationSummary({ r }: { r: ValuationResult }) {
+// result cards depend only on the valuation result: memoised so the drag frames between results skip them (#77)
+export const ValuationSummary = memo(function ValuationSummary({ r }: { r: ValuationResult }) {
   const b = r.bridge, t = r.terminal
   const share = t.tv_share_of_ev ?? 0
   const rows: BridgeRow[] = [
@@ -52,11 +55,11 @@ export function ValuationSummary({ r }: { r: ValuationResult }) {
       </div>
     </Card>
   )
-}
+})
 
 type RowDef = { label: string; get: (r: ForecastRow) => ReactNode; hist?: (h: CompanyReady['history'][number]) => ReactNode }
 const STICKY = 'sticky left-0 z-[1] bg-card'
-export function ForecastTable({ r, company }: { r: ValuationResult; company: CompanyReady }) {
+export const ForecastTable = memo(function ForecastTable({ r, company }: { r: ValuationResult; company: CompanyReady }) {
   const hist = company.history.filter((h) => h.label !== 'TTM').slice(-3)
   const rows: RowDef[] = [
     { label: 'Revenue', get: (x) => num(x.revenue), hist: (h) => num(h.revenue) },
@@ -98,12 +101,12 @@ export function ForecastTable({ r, company }: { r: ValuationResult; company: Com
       </Table>
     </Card>
   )
-}
+})
 
 const REV: [ReverseKey, string][] = [
   ['revenue_growth_y1', 'Revenue growth, year 1'], ['ebit_margin_target', 'Target EBIT margin'], ['wacc', 'WACC'], ['terminal_growth', 'Terminal growth'],
 ]
-export function ReverseDcfCard({ r }: { r: ValuationResult }) {
+export const ReverseDcfCard = memo(function ReverseDcfCard({ r }: { r: ValuationResult }) {
   const rows = REV.flatMap(([k, label]) => {
     const s = r.reverse?.[k]
     if (!s) return []
@@ -116,4 +119,4 @@ export function ReverseDcfCard({ r }: { r: ValuationResult }) {
       <ReverseTable rows={rows} label="Reverse DCF" />
     </Card>
   )
-}
+})

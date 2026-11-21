@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import type { SensitivityGrid } from '../api/types'
 import { axisFmt, heatCss, heatmapOption, HEAT_RANGE, lerpGrid, naReason, naText, paramLabel } from '../charts/options'
 import { fmtSignedPct, fmtUsd } from '../format'
@@ -55,7 +55,7 @@ const naReasons = (g: SensitivityGrid) => [...new Set(g.values.flatMap((row, yi)
 
 const pct = (u: number) => `${u > 0 ? '+' : u < 0 ? '−' : ''}${Math.round(Math.abs(u) * 100)}%`
 
-export function SensitivityHeatmap({ grid, stale, error, onPick }: { grid: SensitivityGrid | undefined; stale: boolean; error?: unknown; onPick: (x: number, y: number, xp: string, yp: string) => void }) {
+export const SensitivityHeatmap = memo(function SensitivityHeatmap({ grid, stale, error, onPick }: { grid: SensitivityGrid | undefined; stale: boolean; error?: unknown; onPick: (x: number, y: number, xp: string, yp: string) => void }) {
   const t = useChartTheme()
   const compact = useCompact()
   const height = chartHeight(compact, 360, 320)
@@ -95,4 +95,4 @@ export function SensitivityHeatmap({ grid, stale, error, onPick }: { grid: Sensi
       </>}
     </ChartFrame>
   )
-}
+})

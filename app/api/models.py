@@ -78,8 +78,11 @@ class DataVersion(Strict):
     """What a company's numbers are built from; POST /companies/{t}/refresh returns a new one."""
     normalizer: int
     latest_filing: LatestFiling | None
+    accession: str | None = None  # EDGAR accession of the newest filing in the numbers
     fundamentals_as_of: str  # when SEC was last checked
     prices_as_of: str
+    rf_as_of: str | None = None  # date of the risk-free observation (FRED DGS10)
+    key: str = ""  # n{normalizer}:{accession}:{price date}:{risk-free date}; stored with snapshots
 
 
 class CompanyMeta(Strict):

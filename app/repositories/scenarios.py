@@ -1,11 +1,13 @@
 """Scenario repository (ADR 019): all SQL for the scenarios table. Returns pydantic models and re-validates the
 assumptions JSON on read, so nothing untyped leaves this module."""
+import json
 import sqlite3
 from collections.abc import Callable
 
 from pydantic import BaseModel
 
 from app.core import db
+from app.engine.assumption_upgrades import upgrade
 from app.repositories.snapshots import SnapshotAssumptions, _assumptions
 
 
@@ -83,4 +85,4 @@ class ScenarioRepository:
     @staticmethod
     def _read(r: sqlite3.Row) -> ScenarioRecord:
         d = {k: r[k] for k in _COLS if not k.endswith("_json")}
-        return ScenarioRecord(**d, assumptions=_assumptions.validate_json(r["assumptions_json"]))
+        return ScenarioRecord(**d, assumptions=_assumptions.validate_python(upgrade(json.loads(r["assumptions_json"]), r["assumptions_version"])))

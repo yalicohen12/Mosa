@@ -44,17 +44,23 @@ class Ctx:
         return self.payload.get("model") == "ri"
 
 
-def data_version(f: Fundamentals, prices_as_of: date) -> dict[str, object]:
-    """What the numbers are built from: the newest filed period (10-K or 10-Q), when fundamentals were fetched, the price date."""
+def data_version(f: Fundamentals, prices_as_of: date, rf_as_of: date | None = None) -> dict[str, object]:
+    """What the numbers are built from (#45): the newest filed period (10-K or 10-Q) and its accession, when fundamentals
+    were fetched, the price date and the risk-free date. `key` packs the parts that change a valuation,
+    n{normalizer}:{accession}:{price date}:{risk-free date}; snapshots store it and the company ETag derives from it."""
     periods = [*f.annual, *f.quarterly]
     newest = max(periods, key=lambda p: (p.period.filed, p.period.end)) if periods else None
-    filing = None
+    filing, accn = None, None
     if newest is not None:
         p = newest.period
         filing = {"form": "10-K" if p.kind == "FY" else "10-Q", "filed": p.filed.isoformat(), "period_end": p.end.isoformat(),
                   "fiscal_year": p.fiscal_year, "fiscal_quarter": p.fiscal_quarter if p.kind == "Q" else None}
-    return {"normalizer": config.NORMALIZER_VERSION, "latest_filing": filing,
-            "fundamentals_as_of": f.as_of.isoformat(), "prices_as_of": prices_as_of.isoformat()}
+        same = [s for s in newest.sources.values() if s.filed == p.filed and s.accn]
+        accn = same[0].accn if same else None
+    rf = rf_as_of.isoformat() if rf_as_of else None
+    return {"normalizer": config.NORMALIZER_VERSION, "latest_filing": filing, "accession": accn,
+            "fundamentals_as_of": f.as_of.isoformat(), "prices_as_of": prices_as_of.isoformat(), "rf_as_of": rf,
+            "key": f"n{config.NORMALIZER_VERSION}:{accn or (filing or {}).get('filed', '-')}:{prices_as_of.isoformat()}:{rf or '-'}"}
 
 
 def _unsupported(ticker: str, reason: str, **meta: object) -> Ctx:
@@ -235,6 +241,7 @@ class CompanyContextService:
             ind = industry_row(mc.industry, px.industry, f.sic)
             rf, erp = mc.rf_10y, mc.erp
             dq += [{"field": x.code, "severity": x.severity, "msg": x.message or x.code} for x in mc.flags]
+            meta["data_version"] = data_version(f, px.last_date, mc.rf_date)
         except DataError:
             rf, erp = 0.045, 0.045
             dq.append({"field": "risk_free", "severity": "warn", "msg": "FRED unavailable; using 4.5% risk-free"})

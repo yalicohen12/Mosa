@@ -9,6 +9,7 @@ const dv: DataVersion = {
   latest_filing: { form: '10-Q', filed: '2026-10-31', period_end: '2026-09-27', fiscal_year: 2026, fiscal_quarter: 3 },
   fundamentals_as_of: '2026-11-20T09:00:00Z',
   prices_as_of: '2026-11-19',
+  key: 'n15:2026-10-31:2026-11-19:-',
 }
 
 vi.mock('./api/client', () => ({ refreshCompany: vi.fn(async () => ({ status: 'ready', ticker: 'AAPL', data_version: dv })) }))

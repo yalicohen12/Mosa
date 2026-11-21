@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, TypeAdapter
 
 from app.core import db
+from app.engine.assumption_upgrades import upgrade
 from app.engine.residual_income import RIAssumptions
 from app.engine.schemas import Assumptions
 
@@ -74,5 +75,5 @@ class SnapshotRepository:
     @staticmethod
     def _read(r: sqlite3.Row) -> SnapshotRecord:
         d = {k: r[k] for k in _COLS if not k.endswith("_json")}
-        return SnapshotRecord(**d, assumptions=_assumptions.validate_json(r["assumptions_json"]),
+        return SnapshotRecord(**d, assumptions=_assumptions.validate_python(upgrade(json.loads(r["assumptions_json"]), r["assumptions_version"])),
                               inputs_digest=json.loads(r["inputs_digest_json"]))

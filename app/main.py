@@ -11,6 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import config
 from app.api import errors
+from app.api.limits import BodySizeLimit
 from app.api.relative import router as relative_router
 from app.api.routes import router
 from app.api.baserates import router as baserates_router
@@ -30,6 +31,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Mosa", lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
+app.add_middleware(BodySizeLimit)  # 413 over 64 kB (#36)
 errors.install(app)
 app.include_router(router)
 app.include_router(relative_router)

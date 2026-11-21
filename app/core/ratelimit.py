@@ -11,6 +11,7 @@ import random
 import threading
 import time
 import weakref
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypeVar
@@ -55,6 +56,19 @@ class TokenBucket:
             self.stats.max_wait_s = max(self.stats.max_wait_s, wait)
             return wait
 
+    def try_acquire(self) -> float:
+        """Non-blocking: take a token and return 0, or take nothing and return seconds until one is available."""
+        with self._lock:
+            now = self._clock()
+            self._tokens = min(self.burst, self._tokens + (now - self._last) * self.rate)
+            self._last = now
+            if self._tokens >= 1:
+                self._tokens -= 1
+                self.stats.requests += 1
+                return 0.0
+            self.stats.failures += 1  # counted as a rejection
+            return (1 - self._tokens) / self.rate
+
     def acquire(self) -> float:
         wait = self._reserve()  # reserved under the lock, slept outside it: waiters queue in order without blocking each other
         if wait > 0:
@@ -95,6 +109,31 @@ def call_with_backoff(bucket: TokenBucket, fn: Callable[[], T], *, tries: int = 
         log.debug("%s: ok in %.0f ms", bucket.name, (time.monotonic() - t0) * 1000)
         return out
     raise RuntimeError("unreachable")
+
+
+class KeyedLimiter:
+    """One non-blocking bucket per key (client address), LRU-bounded so unique keys can't grow memory without limit."""
+
+    def __init__(self, name: str, *, rate: float, burst: float, max_keys: int = 1024, clock: Callable[[], float] = time.monotonic):
+        self.name, self.rate, self.burst, self.max_keys, self._clock = name, rate, burst, max_keys, clock
+        self._buckets: OrderedDict[str, TokenBucket] = OrderedDict()
+        self._lock = threading.Lock()
+        self.rejected = 0
+
+    def check(self, key: str) -> float:
+        """0 if allowed, else seconds the caller should wait."""
+        with self._lock:
+            b = self._buckets.get(key)
+            if b is None:
+                b = self._buckets[key] = TokenBucket(f"{self.name}:{key}", rate=self.rate, burst=self.burst, clock=self._clock)
+                _buckets.pop(b.name, None)  # per-client buckets are not listed individually
+                while len(self._buckets) > self.max_keys:
+                    self._buckets.popitem(last=False)
+            self._buckets.move_to_end(key)
+        wait = b.try_acquire()
+        if wait:
+            self.rejected += 1
+        return wait
 
 
 EDGAR = TokenBucket("edgar", rate=8, burst=2)

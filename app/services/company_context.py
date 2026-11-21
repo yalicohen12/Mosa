@@ -8,7 +8,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from app.core.cache import TTLCache
-from app.core.errors import CompanyUnsupported, InvalidData, InvalidInput
+from app.core.ratelimit import TokenBucket
+from app.core.errors import CompanyUnsupported, InvalidData, InvalidInput, RateLimited
 from app.data.errors import DataError, InsufficientHistory, NoFinancials, Unsupported
 from app.data.industry_map import industry_row
 from app.data.models import Fundamentals
@@ -79,6 +80,8 @@ class CompanyContextService:
         # bounded, single-flight, stale-while-revalidate (#42); single worker per ADR 021
         self._cache: TTLCache[str, Ctx] = TTLCache("company_context", maxsize=128, soft_ttl=ttl,
                                                    hard_ttl=max(ttl, CTX_HARD_TTL), clock=clock)
+        # 10 at once, then one every 2 s: browsing is far below this, scripted ticker enumeration is not
+        self._new_companies = TokenBucket("new_companies", rate=0.5, burst=10)
 
     def clear(self, ticker: str | None = None) -> None:
         if ticker is None:
@@ -89,6 +92,10 @@ class CompanyContextService:
     def get(self, ticker: str) -> Ctx:
         """Context for any known company, including an 'unsupported' payload. Unknown ticker / upstream outage: DataError."""
         t = ticker.upper()
+        if t not in self._cache:  # a cold company means upstream fetches: cap how fast new ones can be opened (#36)
+            wait = self._new_companies.try_acquire()
+            if wait:
+                raise RateLimited("too many new companies opened at once; try again shortly", wait)
         return self._cache.get(t, lambda: self._load(t))
 
     def _load(self, t: str) -> Ctx:

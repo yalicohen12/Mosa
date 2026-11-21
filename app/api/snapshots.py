@@ -13,7 +13,8 @@ from app.services.rerun import CannotRerun, RerunService, SnapshotNotFound
 from app.services.snapshots import SnapshotService
 
 router = APIRouter(prefix="/api", tags=["snapshots"])
-Ticker = Annotated[str, Path(pattern=r"^[A-Za-z][A-Za-z0-9.\-]{0,9}$")]
+from app.api.params import Ticker  # noqa: E402
+from app.api.limits import compute_limit  # noqa: E402
 
 
 class SnapshotCreate(BaseModel):
@@ -95,7 +96,8 @@ RerunSvc = Annotated[RerunService, Depends(rerun_service)]
 SnapshotId = Annotated[str, Path(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
 
 
-@router.post("/snapshots/{snapshot_id}/rerun", response_model=RerunOut, responses={404: {}, 422: {}})
+@router.post("/snapshots/{snapshot_id}/rerun", response_model=RerunOut, responses={404: {}, 422: {}},
+             dependencies=[Depends(compute_limit)])
 def rerun_snapshot(snapshot_id: SnapshotId, svc: RerunSvc) -> RerunOut:
     try:
         r = svc.rerun(snapshot_id)

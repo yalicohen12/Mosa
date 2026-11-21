@@ -12,7 +12,7 @@ from app.repositories.snapshots import SnapshotAssumptions
 from app.services.scenarios import InvalidName, ScenarioNotFound, ScenarioService
 
 router = APIRouter(prefix="/api", tags=["scenarios"])
-Ticker = Annotated[str, Path(pattern=r"^[A-Za-z][A-Za-z0-9.\-]{0,9}$")]
+from app.api.params import Ticker  # noqa: E402
 ScenarioId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 Name = Annotated[str, Field(min_length=1, max_length=80)]
 

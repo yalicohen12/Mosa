@@ -1,8 +1,10 @@
 """Relative valuation controller (ADR 019): request/response shapes and wiring only; RelativeService does the work."""
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from app.api.deps import Relatives
+from app.api.limits import compute_limit
+from app.api.params import Ticker, TickerItem
 from app.engine import residual_income as ri_eng
 from app.engine.schemas import Assumptions
 
@@ -10,7 +12,7 @@ router = APIRouter(prefix="/api")
 
 
 class PeersBody(BaseModel):
-    tickers: list[str] | None = Field(default=None, max_length=50)  # None/[] -> reset to default; the store keeps at most 15
+    tickers: list[TickerItem] | None = Field(default=None, max_length=15)  # None/[] -> reset to default; same cap as the store
 
 
 class RelativeRequest(BaseModel):
@@ -20,23 +22,23 @@ class RelativeRequest(BaseModel):
 
 
 @router.get("/companies/{ticker}/relative")
-def relative_view(ticker: str, svc: Relatives, dcf_weight: float = Query(0.5, ge=0, le=1)):
+def relative_view(ticker: Ticker, svc: Relatives, dcf_weight: float = Query(0.5, ge=0, le=1)):
     """Defaults only: the DCF side is the default bear/base/bull scenario values. POST uses the user's live assumptions."""
     return svc.view(ticker, dcf_weight)
 
 
-@router.post("/companies/{ticker}/relative")
-def relative_live(ticker: str, req: RelativeRequest, svc: Relatives):
+@router.post("/companies/{ticker}/relative", dependencies=[Depends(compute_limit)])
+def relative_live(ticker: Ticker, req: RelativeRequest, svc: Relatives):
     """Same view, with the DCF (or RI) side valued from the user's live assumptions. Peers and history stay cached;
     only one valuation runs per request."""
     return svc.live(ticker, req.assumptions, req.dcf_weight)
 
 
 @router.get("/companies/{ticker}/peers")
-def get_peers(ticker: str, svc: Relatives):
+def get_peers(ticker: Ticker, svc: Relatives):
     return svc.peers_view(ticker)
 
 
 @router.put("/companies/{ticker}/peers")
-def put_peers(ticker: str, body: PeersBody, svc: Relatives):
+def put_peers(ticker: Ticker, body: PeersBody, svc: Relatives):
     return svc.set_peers(ticker, body.tickers)

@@ -13,7 +13,7 @@ from app.services.company_adapters import CompanyQuoter
 from app.services.watchlists import ListFull, NotWatched, QuoteError, WatchlistService, WatchRow
 
 router = APIRouter(prefix="/api", tags=["watchlist"])
-Ticker = Annotated[str, Path(pattern=r"^[A-Za-z][A-Za-z0-9.\-]{0,9}$")]
+from app.api.params import Ticker  # noqa: E402
 
 
 class WatchRowOut(BaseModel):

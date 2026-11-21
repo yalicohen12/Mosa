@@ -44,7 +44,40 @@ export const valueColor = (value: number, price: number | null | undefined, t: C
   return b === 'under' ? t.under : b === 'over' ? t.over : t.muted
 }
 
-export const axisText = (t: ChartTheme, fontSize = 11) => ({ color: t.muted, fontSize, fontFamily: FONT })
+// ---- colour contrast (WCAG 2.x relative luminance) --------------------------------------------------------------------
+
+const parseHex = (c: string): [number, number, number] | null => {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim())
+  if (!m) return null
+  const h = m[1].length === 3 ? [...m[1]].map((x) => x + x).join('') : m[1]
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number]
+}
+const toHex = (rgb: number[]) => `#${rgb.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`
+const lum = ([r, g, b]: [number, number, number]) => {
+  const f = (v: number) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 }
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+}
+/** WCAG contrast ratio of two hex colours (1..21); 1 when either is not a hex colour. */
+export function contrast(a: string, b: string): number {
+  const x = parseHex(a), y = parseHex(b)
+  if (!x || !y) return 1
+  const [hi, lo] = [lum(x), lum(y)].sort((p, q) => q - p)
+  return (hi + 0.05) / (lo + 0.05)
+}
+/** Linear RGB mix of two hex colours (k = 0 -> a, 1 -> b), as ECharts interpolates a visualMap colour ramp. */
+export function mixHex(a: string, b: string, k: number): string {
+  const x = parseHex(a), y = parseHex(b)
+  if (!x || !y) return b
+  return toHex(x.map((v, i) => v + (y[i] - v) * k))
+}
+/** Text colour for a label drawn on `bg` (#78): the preferred text colour when it reaches `min` contrast (4.5:1 for
+ *  normal text), otherwise black or white, whichever contrasts more. Keeps heatmap labels legible on any ramp colour. */
+export function onColor(bg: string, preferred: string, min = 4.5): string {
+  if (!parseHex(bg) || contrast(bg, preferred) >= min) return preferred
+  return contrast(bg, '#000000') >= contrast(bg, '#ffffff') ? '#000000' : '#ffffff'
+}
+
+export const axisText = (t: ChartTheme, fontSize = 12) => ({ color: t.muted, fontSize, fontFamily: FONT })
 export const valueAxis = (t: ChartTheme, formatter: (v: number) => string, o: object = {}) => ({
   type: 'value', splitNumber: 4, axisLine: { show: false }, axisTick: { show: false },
   axisLabel: { ...axisText(t), formatter }, splitLine: { lineStyle: { color: t.border, opacity: 0.45, width: 1 } }, ...o,

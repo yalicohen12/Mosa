@@ -37,7 +37,11 @@ const UPDATE = { replaceMerge: ['series'] }
 /** Mounts an ECharts instance on the returned ref (lazy chunk) and applies `option` as an animated merge-mode update (plan 06 6). */
 export function useEChart(option0: EChartsCoreOption, onClick?: (p: { value?: unknown }) => void) {
   const reduce = usePrefersReducedMotion()
-  const option = useMemo(() => ({ ...chartMotion(reduce), ...option0 }), [option0, reduce])
+  // high contrast / forced colours: ECharts decal patterns on bars and areas, so series differ by more than colour (#60).
+  // The text alternative is our own aria-label and table, so ECharts' generated aria label stays off.
+  const moreContrast = useMedia('(prefers-contrast: more)'), forced = useMedia('(forced-colors: active)') // both hooks always run
+  const patterns = moreContrast || forced
+  const option = useMemo(() => ({ ...chartMotion(reduce), aria: { enabled: patterns, label: { enabled: false }, decal: { show: patterns } }, ...option0 }), [option0, reduce, patterns])
   const el = useRef<HTMLDivElement>(null)
   const chart = useRef<ECharts | null>(null)
   const opt = useRef(option)

@@ -153,6 +153,11 @@ function Histogram({ r }: { r: MCResult }) {
       chartRef={ref} option={option} height={chartHeight(compact)} status={r.histogram.counts.some((c) => c > 0) ? 'ready' : 'empty'} message="No draws to show."
       title="Histogram" sub={`${r.n.toLocaleString()} draws · blue = value above the price, orange = below · dashed median${beyond ? ` · price ${fmtUsd(r.price, 0)} lies beyond the right edge (P99)` : ''}`}
       aria={`Histogram of ${r.n} simulated values per share: median ${fmtUsd(r.percentiles.p50, 0)}, ${fmtPct(r.prob_above_price, 0)} of draws above the price${r.price != null ? ` of ${fmtUsd(r.price, 0)}` : ''}, DCF value ${fmtUsd(r.current_value, 0)}`}
+      summary={<>Median {fmtUsd(r.percentiles.p50, 0)}; 90% of draws between {fmtUsd(r.percentiles.p5, 0)} and {fmtUsd(r.percentiles.p95, 0)}{r.prob_above_price != null && <>; {fmtPct(r.prob_above_price, 0)} above the price</>}.</>}
+      table={{
+        caption: 'Simulated value per share by bin', head: ['Value per share', 'Draws', 'Share of draws'],
+        rows: r.histogram.counts.map((c, i) => [`${fmtUsd(r.histogram.edges[i], 0)} – ${fmtUsd(r.histogram.edges[i + 1], 0)}`, c.toLocaleString('en-US'), fmtPct(c / r.n, 1)]),
+      }}
     />
   )
 }
@@ -171,6 +176,11 @@ function Tornado({ r }: { r: MCResult }) {
       chartRef={ref} option={option} height={chartHeight(compact)} status={rows.length ? 'ready' : 'empty'} message="No input swings to show."
       title="Tornado" sub="value swing per input at ±1 sd (or low/high), others at centre · % = share of variance"
       aria={`Tornado chart of value sensitivity per input; largest swing: ${rows[0]?.label ?? 'none'}`}
+      summary={rows[0] && <>Largest swing: {rows[0].label}, {fmtUsd(Math.min(rows[0].low_value, rows[0].high_value), 0)} to {fmtUsd(Math.max(rows[0].low_value, rows[0].high_value), 0)} per share.</>}
+      table={{
+        caption: 'Value swing per input', head: ['Input', 'Low input', 'Value at low', 'High input', 'Value at high', 'Share of variance'],
+        rows: rows.map((x) => [x.label, x.low_input, fmtUsd(x.low_value, 0), x.high_input, fmtUsd(x.high_value, 0), fmtPct(x.variance_share, 0)]),
+      }}
     />
   )
 }

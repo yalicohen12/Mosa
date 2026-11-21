@@ -198,8 +198,8 @@ function HistChart({ k, r }: { k: MultipleKey; r: RelativeReady }) {
     return {
       grid: { left: 40, right: 44, top: 22, bottom: 22 },
       tooltip: tooltip(t, { trigger: 'axis', valueFormatter: (v: number) => fmtX(v) }),
-      xAxis: { type: 'time', splitNumber: 4, axisLabel: { ...axisText(t, 10), hideOverlap: true, formatter: '{yyyy}' }, axisLine: { lineStyle: { color: t.border } }, axisTick: { show: false }, splitLine: { show: false } },
-      yAxis: valueAxis(t, (v) => `${v}x`, { scale: true, axisLabel: { ...axisText(t, 10), formatter: (v: number) => `${v}x` } }),
+      xAxis: { type: 'time', splitNumber: 4, axisLabel: { ...axisText(t), hideOverlap: true, formatter: '{yyyy}' }, axisLine: { lineStyle: { color: t.border } }, axisTick: { show: false }, splitLine: { show: false } },
+      yAxis: valueAxis(t, (v) => `${v}x`, { scale: true, axisLabel: { ...axisText(t), formatter: (v: number) => `${v}x` } }),
       series: [
         {
           id: 'hist', type: 'line', name: LBL[k], showSymbol: false, data, lineStyle: { color: t['chart-line'], width: 1.5 }, itemStyle: { color: t['chart-line'] },
@@ -217,6 +217,8 @@ function HistChart({ k, r }: { k: MultipleKey; r: RelativeReady }) {
       message={<>{NM} not enough positive history for {LBL[k]}.</>} name={`${LBL[k]} vs own history`}
       title={LBL[k]} sub={st ? pctileText(st.percentile) : ''}
       aria={`${LBL[k]} history for ${r.ticker}${st ? `, now ${fmtX(st.current)}, median ${fmtX(st.median)}` : ''}`}
+      summary={st && <>Now {fmtX(st.current)}; median {fmtX(st.median)}, middle half {fmtX(st.p25)} to {fmtX(st.p75)}.</>}
+      table={{ caption: `${LBL[k]} history for ${r.ticker}`, head: ['Quarter end', LBL[k]], rows: r.history.series.filter((p) => p[k] != null).map((p) => [p.date, fmtX(p[k])]) }}
     />
   )
 }
@@ -313,6 +315,8 @@ function MultChart({ r, k, large, onFocus }: { r: RelativeReady; k: MultipleKey;
       title={large ? `${LBL[k]}: ${r.ticker} vs peers` : onFocus ? <button type="button" className="cursor-pointer underline-offset-2 hover:underline" onClick={onFocus} aria-label={`Show ${LBL[k]} in the large chart`}>{LBL[k]}</button> : LBL[k]}
       sub={me == null ? 'target n/m' : <>{r.ticker} {fmtX(me)}{vs != null && <> · <span style={{ color: targetColor(me, st?.median, t) }}>{fmtSignedPct(vs, 0)} vs median</span></>}</>}
       aria={`${LBL[k]} for ${r.ticker}${me != null ? ` ${fmtX(me)}` : ' not meaningful'} against ${bars.filter((b) => !b.target).length} peers${st ? `, peer median ${fmtX(st.median)}, 25th to 75th ${fmtX(st.p25)} to ${fmtX(st.p75)}` : ''}`}
+      summary={large && st ? <>{r.ticker} {me == null ? 'n/m' : fmtX(me)} against a peer median of {fmtX(st.median)} ({bars.filter((b) => !b.target).length} peers).</> : undefined}
+      table={{ caption: `${LBL[k]}: ${r.ticker} vs peers`, head: ['Company', LBL[k]], rows: bars.map((b) => [b.target ? `${b.ticker} (this company)` : b.ticker, fmtX(b.v)]) }}
     />
   )
 }

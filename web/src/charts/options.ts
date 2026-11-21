@@ -216,8 +216,9 @@ export function tornadoOption({ t, rows: raw, current, compact }: { t: ChartThem
   const { min, max, step } = niceBounds(lo - (hi - lo) * 0.06, hi + (hi - lo) * 0.06, 4)
   return {
     textStyle: { fontFamily: FONT },
-    grid: { left: compact ? 112 : 196, right: 20, top: 30, bottom: 24 },
-    legend: { top: 0, right: 8, itemWidth: 12, itemHeight: 8, textStyle: axisText(t), data: ['Input low', 'Input high'] },
+    grid: { left: compact ? 112 : 196, right: 20, top: compact ? 40 : 30, bottom: 24 },
+    // compact: the legend moves left and the plot down, so the "DCF $x" marker label above the plot never overlaps it
+    legend: { top: 0, ...(compact ? { left: 8 } : { right: 8 }), itemWidth: 12, itemHeight: 8, textStyle: axisText(t), data: ['Input low', 'Input high'] },
     tooltip: tooltip(t, {
       trigger: 'item',
       formatter: (p: { dataIndex: number }) => {

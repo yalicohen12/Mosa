@@ -320,3 +320,14 @@ def test_normalized_margin_is_median_of_recent_years():
     assert base_from_fundamentals(f, 50.0).norm_margin == pytest.approx(0.22)
     f.annual = f.annual[-2:]
     assert normalized_margin(f) is None  # fewer than 3 years
+
+
+def test_damodaran_provenance_names_table_and_date():
+    f = company(0.04, 0.22)
+    m = MacroInputs(risk_free=0.045, erp=0.0423, industry_beta=0.9, industry_ev_ebitda=14, damodaran_asof="2026-01-01")
+    _, prov, _, _ = derive_assumptions(f, m, base_from_fundamentals(f, 50.0))
+    assert prov["equity_risk_premium"].startswith("damodaran:erp:2026-01-01")
+    assert prov["exit_ebitda_multiple"].startswith("damodaran:ev_ebitda:2026-01-01")
+    assert prov["beta"].startswith("damodaran:industry_beta:2026-01-01")
+    _, prov, _, _ = derive_assumptions(f, MacroInputs(risk_free=0.045, erp=0.045, beta_adjusted=1.0), base_from_fundamentals(f, 50.0))
+    assert "no Damodaran file" in prov["equity_risk_premium"] and "default 12x" in prov["exit_ebitda_multiple"]

@@ -112,11 +112,21 @@ class SPAFiles(StaticFiles):
     Other misses stay 404: after a redeploy, a stale tab's removed lazy chunk must get a 404, not index.html as JS."""
     async def get_response(self, path, scope):
         try:
-            return await super().get_response(path, scope)
+            r = await super().get_response(path, scope)
         except StarletteHTTPException as e:
             if e.status_code == 404 and is_client_route(path):
-                return await super().get_response("index.html", scope)
+                r = await super().get_response("index.html", scope)
+                r.headers["Cache-Control"] = NO_CACHE
+                return r
             raise
+        r.headers["Cache-Control"] = IMMUTABLE if path.lstrip("/").startswith("assets/") else NO_CACHE
+        return r
+
+
+# Vite puts a content hash in every /assets/ file name, so a name never changes meaning: cache it for a year.
+# Everything else (index.html, which points at the current hashes) must be revalidated, or a redeploy goes unseen.
+IMMUTABLE = "public, max-age=31536000, immutable"
+NO_CACHE = "no-cache"
 
 
 # Production: serve the built frontend. In dev, Vite serves it and proxies /api here.

@@ -6534,6 +6534,83 @@
         "title": "ValuationResult",
         "type": "object"
       },
+      "ValueHistoryOut": {
+        "properties": {
+          "method": {
+            "default": "Each point re-runs Mosa's default assumptions at that quarter-end using only SEC filings filed, prices, beta and interest rates known then. It is not a record of what Mosa published; industry benchmarks are not point-in-time.",
+            "title": "Method",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ValuePointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "points",
+          "reason"
+        ],
+        "title": "ValueHistoryOut",
+        "type": "object"
+      },
+      "ValuePointOut": {
+        "properties": {
+          "base": {
+            "title": "Base",
+            "type": "number"
+          },
+          "bear": {
+            "title": "Bear",
+            "type": "number"
+          },
+          "blended": {
+            "title": "Blended",
+            "type": "number"
+          },
+          "bull": {
+            "title": "Bull",
+            "type": "number"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "price",
+          "bear",
+          "base",
+          "bull",
+          "blended"
+        ],
+        "title": "ValuePointOut",
+        "type": "object"
+      },
       "VerdictThresholds": {
         "additionalProperties": false,
         "description": "MoS at or above `mos_undervalued` reads Undervalued; at or below `mos_overvalued`, Overvalued; Fair between.",
@@ -8076,6 +8153,50 @@
         "summary": "Export Valuation File",
         "tags": [
           "valuation-file"
+        ]
+      }
+    },
+    "/api/companies/{ticker}/value-history": {
+      "get": {
+        "description": "Data errors (unknown ticker, SEC outage) propagate to the global handler: 404 / 503.",
+        "operationId": "value_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValueHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Value History",
+        "tags": [
+          "value-history"
         ]
       }
     },

@@ -13,6 +13,7 @@ import csv
 import io
 import logging
 import re
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -42,10 +43,14 @@ def _dir() -> Path:
     return d
 
 
-def load_prices(ticker: str) -> PriceSeries | None:
-    """Daily bars since 2008 from yfinance, cached as CSV (date, close, adj_close, split)."""
+def _stale(p: Path, max_age_days: int | None) -> bool:
+    return not p.exists() or (max_age_days is not None and time.time() - p.stat().st_mtime > max_age_days * 86400)
+
+
+def load_prices(ticker: str, max_age_days: int | None = None) -> PriceSeries | None:
+    """Daily bars since 2008 from yfinance, cached as CSV (date, close, adj_close, split); re-downloaded when older than `max_age_days`."""
     p = _dir() / "prices" / f"{ticker}.csv"
-    if not p.exists():
+    if _stale(p, max_age_days):
         import yfinance as yf
 
         from app.data import yahoo
@@ -67,9 +72,9 @@ def load_prices(ticker: str) -> PriceSeries | None:
                        splits=[(date.fromisoformat(r["date"]), float(r["split"])) for r in rows if float(r["split"] or 0) > 0])
 
 
-def load_rf() -> list[tuple[date, float]]:
+def load_rf(max_age_days: int | None = None) -> list[tuple[date, float]]:
     p = _dir() / "dgs10.csv"
-    if not p.exists():
+    if _stale(p, max_age_days):
         r = httpx.get(FRED_HISTORY, timeout=60, follow_redirects=True)
         r.raise_for_status()
         p.write_text(r.text)

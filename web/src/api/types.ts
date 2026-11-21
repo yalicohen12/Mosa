@@ -98,6 +98,9 @@ export type StatementLine = G.LineOut
 export type StatementColumn = G.ColumnOut
 export type StatementNote = G.NoteOut
 export type Financials = G.FinancialsOut
+/** What the default assumptions would have said at each past quarter-end (GET /api/companies/{t}/value-history, ADR 029). */
+export type ValueHistory = G.ValueHistoryOut
+export type ValuePoint = G.ValuePointOut
 /** Altman Z / Z'', Beneish M and Piotroski F with every component (#105). */
 export type QualityReport = G.QualityReport
 export type QualityScore = G.Score

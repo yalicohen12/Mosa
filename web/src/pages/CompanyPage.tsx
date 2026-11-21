@@ -6,7 +6,7 @@ import type { CompanyReady, CompanyRI } from '../api/types'
 import { AssumptionPanel } from '../components/AssumptionPanel'
 import { ReliabilityBanner, WarningsPanel } from '../components/Notes'
 import { PriceValueChart } from '../components/PriceValueChart'
-import { CompanyHeader, ForecastTable, ReverseDcfCard, ValuationSummary } from '../components/Results'
+import { ForecastTable, ReverseDcfCard, ValuationSummary } from '../components/Results'
 import { RIForecastTable, RIHeader, RIHistoryChart, RIPanel, RIReverseCard, RISummary } from '../components/RI'
 import { SensitivityHeatmap } from '../components/SensitivityHeatmap'
 import { Footer } from '../components/Shell'
@@ -27,6 +27,7 @@ import { fmtUsd } from '../format'
 import { useAssumptions, useRI, type ScenarioName } from '../store'
 import { buildVM, DEFAULT_TAB, fcffDrivers, fcffImplied, resolveTab, riDrivers, riImplied, type Tab } from '../summary'
 import { parseSearch, type Origin } from '../urlstate'
+import { Workspace } from './Workspace'
 
 // Heavy tabs load on demand (plan 07 4, #76); the default DCF tab stays in the route chunk.
 const MonteCarloTab = lazy(() => import('../components/MonteCarlo').then((m) => ({ default: m.MonteCarloTab })))
@@ -74,7 +75,7 @@ export default function CompanyPage() {
         {co.data?.status === 'unsupported' && <div className="flex flex-col items-center gap-4 px-4 py-12 text-center"><h1 className="text-2xl font-semibold">{co.data.name} ({T})</h1><Alert variant="warn">Not supported yet: {co.data.reason}</Alert></div>}
         {co.data?.status === 'ready' && (co.data.model === 'ri'
           ? <RICompany company={co.data} tab={active} tabs={tabs} />
-          : <ReadyCompany company={co.data} tab={active} tabs={tabs} />)}
+          : <ReadyCompany company={co.data} tab={active} />)}
       </div>
       <Footer />
       <NotifyHost />
@@ -82,7 +83,7 @@ export default function CompanyPage() {
   )
 }
 
-function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab; tabs: TabDef[] }) {
+function ReadyCompany({ company, tab }: { company: CompanyReady; tab: Tab }) {
   const { search } = useLocation()
   const store = useAssumptions()
   const { init, ticker, defaults, assumptions, origin, set } = store
@@ -91,12 +92,11 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
   const live = ticker === company.ticker && defaults === company.default_assumptions ? assumptions : null
   useUrlSync(origin, live, defaults?.[origin])
   const val = useValuation(company.ticker, live)
-  const sens = useSensitivity(company.ticker, tab === 'dcf' ? live : null)
+  const sens = useSensitivity(company.ticker, tab !== 'mc' && tab !== 'rel' ? live : null)
   const errs = val.error instanceof ApiError ? val.error.fieldErrors() : val.error ? { _: val.error.message } : {}
   const notes = useMemo(() => toNotes(company.data_quality, val.data?.warnings), [company.data_quality, val.data?.warnings])
 
   const vm = buildVM(company, store.scenario, { value: val.data?.value_per_share, reverse: fcffImplied(val.data?.reverse) }, fcffDrivers(live, val.data?.wacc, company.default_provenance))
-  const summary = tab === 'summary'
 
   const pick = (x: number, y: number, xp: string, yp: string) => {
     if (xp !== 'wacc' || yp !== 'terminal_growth') return
@@ -105,40 +105,30 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
     set('terminal_growth', clamp(y, L.terminal_growth ?? [-0.02, 0.06]))
   }
 
+  const heroControls = <HeroControls store={store} sv={company.scenario_values} />
+  const alerts = val.error ? <Alert variant="critical" role="alert">Input rejected, showing last valid result. {errs._ ?? Object.entries(errs).map(([k, m]) => `${k}: ${m}`).join('; ')}</Alert> : null
+  const heatmap = <><SensitivityHeatmap grid={sens.data} stale={sens.stale} error={sens.error} onPick={pick} />{sens.error && <Alert variant="warn" role="alert">Sensitivity unavailable for these inputs.</Alert>}</>
+
   return (
-    <main>
-      <StickyVerdictBar key={tab} vm={vm} />
-      {summary
-        ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />
-        : <><CompanyHeader company={company} result={val.data} notes={notes} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
-      <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<CopyLink />}>
-        {summary && <SummaryTab vm={vm} notes={notes} model="fcff" live={live} chart={<PriceValueChart company={company} live={val.data?.value_per_share} />} />}
-        {tab === 'overview' && (
-          <div className="flex flex-col gap-3.5">
-            <PriceValueChart company={company} live={val.data?.value_per_share} />
-          </div>
-        )}
-        <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
-          {tab === 'rel' && <RelativeTab company={company} />}
-          {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} />}
-        </Suspense>
-        {tab === 'dcf' && (
-          <AssumptionsLayout vm={vm} panel={<AssumptionPanel company={company} result={val.data} errors={errs} />}>
-            <ResultsCol stale={val.stale}>
-              {val.error && <Alert variant="critical" role="alert">Input rejected, showing last valid result. {errs._ ?? Object.entries(errs).map(([k, m]) => `${k}: ${m}`).join('; ')}</Alert>}
-              <PriceValueChart company={company} live={val.data?.value_per_share} />
-              {!val.data && !val.error && <Loading>Computing…</Loading>}
-              {val.data && <>
-                <ValuationSummary r={val.data} />
-                <ForecastTable r={val.data} company={company} />
-                <ReverseDcfCard r={val.data} />
-              </>}
-              <SensitivityHeatmap grid={sens.data} stale={sens.stale} error={sens.error} onPick={pick} />
-              {sens.error && <Alert variant="warn" role="alert">Sensitivity unavailable for these inputs.</Alert>}
-            </ResultsCol>
-          </AssumptionsLayout>
-        )}
-      </Tabs>
+    <main className="co-panel">
+      <Workspace
+        ticker={company.ticker} tab={tab} vm={vm} notes={notes} model="fcff" live={live}
+        panel={<AssumptionPanel company={company} result={val.data} errors={errs} />}
+        heroControls={heroControls} notesPanel={<WarningsPanel notes={notes} />}
+        chart={<PriceValueChart company={company} live={val.data?.value_per_share} />}
+        alerts={alerts}
+        valuation={val.data ? <ValuationSummary r={val.data} /> : !val.error ? <Loading>Computing…</Loading> : null}
+        reverse={val.data ? <ReverseDcfCard r={val.data} /> : null}
+        forecast={val.data ? <ForecastTable r={val.data} company={company} /> : null}
+        heatmap={heatmap}
+        resultsCol={(c) => <ResultsCol stale={val.stale}>{c}</ResultsCol>}
+        heavyView={
+          <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
+            {tab === 'rel' && <RelativeTab company={company} />}
+            {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} />}
+          </Suspense>
+        }
+      />
     </main>
   )
 }
@@ -162,7 +152,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
     set('roe_end', clamp(y, RI_LIMITS.roe_end))
   }
   return (
-    <main>
+    <main className="co-panel">
       <StickyVerdictBar key={tab} vm={vm} />
       {summary
         ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />

@@ -1,0 +1,239 @@
+{
+ "schemaVersion": 2,
+ "generatedAt": "2026-11-21T09:42:53.219585Z",
+ "title": "Design System: Mosa",
+ "extensions": {
+  "colorMeta": {
+   "primary": {
+    "role": "primary",
+    "displayName": "Ledger Teal",
+    "canonical": "#0f6b5c",
+    "tonalRamp": [
+     "#073029",
+     "#0a463c",
+     "#0d5b4e",
+     "#0f6b5c",
+     "#4b9085",
+     "#87b5ae",
+     "#c3dad6",
+     "#e7f0ef"
+    ]
+   },
+   "undervalued": {
+    "role": "secondary",
+    "displayName": "Undervalued Blue",
+    "canonical": "#1c5fb8",
+    "tonalRamp": [
+     "#0d2b53",
+     "#123e78",
+     "#18519c",
+     "#1c5fb8",
+     "#5587ca",
+     "#8eafdc",
+     "#c6d7ed",
+     "#e8eff8"
+    ]
+   },
+   "overvalued": {
+    "role": "tertiary",
+    "displayName": "Overvalued Orange",
+    "canonical": "#b4470c",
+    "tonalRamp": [
+     "#512005",
+     "#752e08",
+     "#993c0a",
+     "#b4470c",
+     "#c77549",
+     "#daa386",
+     "#ecd1c2",
+     "#f8ede7"
+    ]
+   },
+   "warn": {
+    "role": "neutral",
+    "displayName": "Data-Warning Amber",
+    "canonical": "#8a5a00",
+    "tonalRamp": [
+     "#3e2800",
+     "#5a3a00",
+     "#754c00",
+     "#8a5a00",
+     "#a78340",
+     "#c4ac80",
+     "#e2d6bf",
+     "#f3eee6"
+    ]
+   },
+   "destructive": {
+    "role": "neutral",
+    "displayName": "Error Red",
+    "canonical": "#b42318",
+    "tonalRamp": [
+     "#51100b",
+     "#751710",
+     "#991e14",
+     "#b42318",
+     "#c75a52",
+     "#da918c",
+     "#ecc8c5",
+     "#f8e9e8"
+    ]
+   },
+   "background": {
+    "role": "neutral",
+    "displayName": "Warm Paper",
+    "canonical": "#f7f7f4",
+    "tonalRamp": [
+     "#6f6f6e",
+     "#a1a19f",
+     "#d2d2cf",
+     "#f7f7f4",
+     "#f9f9f7",
+     "#fbfbfa",
+     "#fdfdfc",
+     "#fefefe"
+    ]
+   },
+   "foreground": {
+    "role": "neutral",
+    "displayName": "Ink",
+    "canonical": "#16191c",
+    "tonalRamp": [
+     "#0a0b0d",
+     "#0e1012",
+     "#131518",
+     "#16191c",
+     "#505255",
+     "#8a8c8e",
+     "#c5c6c6",
+     "#e8e8e8"
+    ]
+   },
+   "muted-foreground": {
+    "role": "neutral",
+    "displayName": "Pencil Grey",
+    "canonical": "#61676e",
+    "tonalRamp": [
+     "#2c2e31",
+     "#3f4348",
+     "#52585e",
+     "#61676e",
+     "#888d92",
+     "#b0b3b6",
+     "#d8d9db",
+     "#eff0f0"
+    ]
+   },
+   "border": {
+    "role": "neutral",
+    "displayName": "Ledger Rule",
+    "canonical": "#e2e0d8",
+    "tonalRamp": [
+     "#666561",
+     "#93928c",
+     "#c0beb8",
+     "#e2e0d8",
+     "#e9e8e2",
+     "#f0f0ec",
+     "#f8f7f5",
+     "#fcfcfb"
+    ]
+   }
+  },
+  "typographyMeta": {
+   "body": {
+    "displayName": "Body",
+    "purpose": "All UI text; system sans at 15px."
+   },
+   "figure": {
+    "displayName": "Figure",
+    "purpose": "Numbers use tabular-nums throughout."
+   }
+  },
+  "shadows": [
+   {
+    "name": "tooltip",
+    "value": "0 4px 16px rgb(0 0 0 / .14)",
+    "purpose": "Chart tooltips only; surfaces are otherwise flat."
+   }
+  ],
+  "motion": [
+   {
+    "name": "dur-fast",
+    "value": "120ms",
+    "purpose": "Press and colour feedback."
+   },
+   {
+    "name": "dur-base",
+    "value": "220ms",
+    "purpose": "Panel and state changes."
+   },
+   {
+    "name": "ease-out",
+    "value": "cubic-bezier(.2,.8,.2,1)",
+    "purpose": "Default easing; opacity/transform only; collapses under reduced motion."
+   }
+  ],
+  "breakpoints": [
+   {
+    "name": "page-max",
+    "value": "1500px"
+   }
+  ]
+ },
+ "components": [
+  {
+   "name": "Primary Button",
+   "kind": "button",
+   "refersTo": "button-primary",
+   "description": "The one filled action on a screen.",
+   "html": "<button class=\"ds-btn ds-btn-primary\">Run valuation</button>",
+   "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;border-radius:6px;font:600 13px system-ui;cursor:pointer;} .ds-btn:focus-visible{outline:2px solid #0f6b5c;outline-offset:2px;}.ds-btn-primary{background:#0f6b5c;color:#fff;border:0;} .ds-btn-primary:hover{background:#0f6b5ce6;} .ds-btn-primary:active{transform:scale(.97);}"
+  },
+  {
+   "name": "Outline Button",
+   "kind": "button",
+   "refersTo": "button-outline",
+   "description": "Default secondary control.",
+   "html": "<button class=\"ds-btn ds-btn-outline\">Expand</button>",
+   "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;border-radius:6px;font:600 13px system-ui;cursor:pointer;} .ds-btn:focus-visible{outline:2px solid #0f6b5c;outline-offset:2px;}.ds-btn-outline{background:#fff;color:#16191c;border:1px solid #80868d;font-weight:500;} .ds-btn-outline:hover{background:#f1f1ec;}"
+  },
+  {
+   "name": "Reliability Badge (warn)",
+   "kind": "chip",
+   "refersTo": "badge-warn",
+   "description": "Data-quality caveat pill.",
+   "html": "<span class=\"ds-badge-warn\">Low reliability</span>",
+   "css": ".ds-badge-warn{display:inline-flex;padding:1px 8px;border-radius:999px;border:1px solid #8a5a00;background:#fbf0d9;color:#8a5a00;font:12px system-ui;}"
+  },
+  {
+   "name": "Card",
+   "kind": "card",
+   "refersTo": "card",
+   "description": "Flat white surface with a 1px rule.",
+   "html": "<section class=\"ds-card\"><h3>Assumptions</h3><p>Revenue growth 13.4%</p></section>",
+   "css": ".ds-card{background:#fff;border:1px solid #e2e0d8;border-radius:10px;padding:14px 16px;color:#16191c;font:15px/1.45 system-ui;} .ds-card h3{margin:0 0 10px;font-size:.95rem;font-weight:600;} .ds-card p{margin:0;font-variant-numeric:tabular-nums;}"
+  },
+  {
+   "name": "Verdict chip (undervalued)",
+   "kind": "custom",
+   "refersTo": "badge-undervalued",
+   "description": "Blue means cheap against the base value; orange means dear. Never red/green.",
+   "html": "<span class=\"ds-verdict\">Undervalued +24%</span>",
+   "css": ".ds-verdict{display:inline-flex;padding:2px 10px;border-radius:999px;background:#e6eef9;color:#1c5fb8;font:600 13px system-ui;font-variant-numeric:tabular-nums;}"
+  }
+ ],
+ "narrative": {
+  "northStar": "The Analyst's Ledger",
+  "overview": "Calm, precise, paper-and-ink. Warm off-white ground, hairline rules, system type with tabular figures. Colour is reserved for valuation meaning.",
+  "keyCharacteristics": [
+   "Flat and bordered, no resting shadows",
+   "Blue = undervalued, orange = overvalued, amber = data warning, red = error only",
+   "Tabular figures everywhere numbers sit",
+   "Light and dark themes from one token set"
+  ],
+  "rules": [],
+  "dos": [],
+  "donts": []
+ }
+}

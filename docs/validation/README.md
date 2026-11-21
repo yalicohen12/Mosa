@@ -18,3 +18,6 @@ RUN_NETWORK=1 pytest tests/universe
 Crashes, NaN/inf, unsupported; negative base for profitable companies; `|log(base/price)| > ln 3` outliers; bear/base/bull ordering violations; base/price median and IQR per sector and per model (BIASED if median outside [0.6, 1.6], n >= 3); share of tickers with a critical data_quality flag; terminal-value share extremes (>90%, <30%).
 
 Reports: see the dated files in this folder.
+
+## Point-in-time backtest
+The harness above checks today's values. [backtest-method.md](backtest-method.md) checks the past: it values the 2013 largest US filers at each year-end 2014–2020 with only the filings, prices and rates available then, and compares the values with the price and the next 1/3/5 years' returns versus SPY (`python -m app.jobs.backtest`). Results: `backtest-<date>.md`.

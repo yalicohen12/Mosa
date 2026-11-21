@@ -23,6 +23,7 @@ import { ChartFrame, chartHeight } from './ChartFrame'
 import { AssumptionsLayout } from './AssumptionsLayout'
 import type { SummaryVM } from '../summary'
 import { IntInput } from './IntInput'
+import { ChangeMyMind } from './ChangeMyMind'
 import { Loading } from './Loading'
 import { ResultsCol, Split, Sub } from './Bits'
 import { ShareCard } from './ShareCard'
@@ -195,18 +196,14 @@ function Tornado({ r }: { r: MCResult }) {
 
 function Breakeven({ r }: { r: MCResult }) {
   if (!r.breakeven) return null
-  const rows = Object.entries(r.breakeven) as [MCVarName, ReverseSolve][]
+  const rows = (Object.entries(r.breakeven) as [MCVarName, ReverseSolve][]).map(([k, s]) => ({
+    key: k, label: MC_VARS[k].label, unit: MC_VARS[k].unit, implied: s.solved ? s.implied ?? null : null, current: s.current,
+  }))
+  if (r.price == null) return null
   return (
     <Card>
       <CardTitle>How wrong can I be? <Sub>what the market price implies, one assumption at a time</Sub></CardTitle>
-      <ul className="m-0 grid list-disc gap-1 pl-5">
-        {rows.map(([k, s]) => {
-          const m = MC_VARS[k], u = m.unit
-          return <li key={k}>{s.solved && s.implied != null
-            ? <>Price implies {m.phrase} of <strong>{fmtU(s.implied, u)}</strong> <Sub>(yours {fmtU(s.current, u)})</Sub></>
-            : <>{m.label}: no solution <Sub>(yours {fmtU(s.current, u)}){s.reason ? ` - ${s.reason}` : ''}</Sub></>}</li>
-        })}
-      </ul>
+      <ChangeMyMind price={r.price} rows={rows} />
     </Card>
   )
 }

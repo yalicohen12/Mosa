@@ -2,7 +2,6 @@ from fastapi.testclient import TestClient
 
 import pytest
 
-from app.api import relative as rapi
 from app.data import errors as de
 from app.main import app
 from tests.fakes import FakeMarketData, injected
@@ -13,7 +12,6 @@ client = TestClient(app, raise_server_exceptions=False)
 @pytest.fixture(autouse=True)
 def market():
     m = FakeMarketData(lambda t: (_ for _ in ()).throw(de.TickerNotFound(t)), lambda t: (_ for _ in ()).throw(de.PriceUnavailable(t)))
-    rapi._cache.clear()
     with injected(app, m):
         yield m
 

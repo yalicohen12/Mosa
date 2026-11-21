@@ -1,7 +1,7 @@
 """#10: POST /relative values the DCF side from the user's live assumptions."""
 import pytest
 
-from app.api import relative as rapi
+from app.services import relative as rapi
 from tests.test_relative_api import client, fake_data  # noqa: F401  (autouse fixture with stubbed data)
 
 

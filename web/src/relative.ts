@@ -70,7 +70,7 @@ export function multBars(ticker: string, target: number | null | undefined, peer
   return bars.sort((a, b) => b.v - a.v)
 }
 /** Inline-chart height for a bar list: compact rows in the overview grid, roomy rows when large. */
-export const multHeight = (n: number, large: boolean) => Math.max(large ? 220 : 110, n * (large ? 28 : 15) + (large ? 44 : 34))
+export const multHeight = (n: number, large: boolean) => Math.max(large ? 220 : 110, n * (large ? 28 : 17) + (large ? 44 : 34)) // 17 px rows fit 12 px ticker labels
 
 /** Tickers the peer editor starts from: the resolved rows, plus, for a saved custom set, the tickers the server
  *  skipped (no data yet), so applying an edit keeps them unless the user removes them. */

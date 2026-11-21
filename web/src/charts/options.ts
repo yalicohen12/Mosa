@@ -4,7 +4,7 @@
 import type { MCResult, MultStats, SensitivityGrid } from '../api/types'
 import { fmtPct, fmtSignedPct, fmtUsd, fmtX } from '../format'
 import type { ChartTheme } from '../theme'
-import { axisText, categoryAxis, fmtAxisUsd, FONT, niceBounds, refLine, spreadLabels, tooltip, valueAxis, valueColor } from './kit'
+import { axisText, categoryAxis, fmtAxisUsd, FONT, mixHex, niceBounds, onColor, refLine, spreadLabels, tooltip, valueAxis, valueColor } from './kit'
 
 type Grid2 = (number | null)[][]
 
@@ -95,6 +95,12 @@ export const naText = (code: string | null | undefined) => NA_TEXT[code ?? 'inva
 export const naReason = (grid: SensitivityGrid, yi: number, xi: number) => naText(grid.na_reason?.[yi]?.[xi])
 
 type Cell = [number, number, number | null, number | null]
+
+/** The colour the visual map paints for an upside: the over -> surface -> under ramp, clamped at +/- HEAT_RANGE. */
+export function heatFill(t: ChartTheme, u: number): string {
+  const k = Math.max(-1, Math.min(1, u / HEAT_RANGE))
+  return k >= 0 ? mixHex(t.surface, t['heat-under'], k) : mixHex(t.surface, t['heat-over'], -k)
+}
 export interface HeatmapInput { t: ChartTheme; grid: SensitivityGrid; values: Grid2; upside: Grid2; compact: boolean }
 
 export function heatmapOption({ t, grid, values, upside, compact }: HeatmapInput) {
@@ -102,7 +108,10 @@ export function heatmapOption({ t, grid, values, upside, compact }: HeatmapInput
   const cells = values.flatMap((row, yi) => row.map((v, xi) => {
     const itemStyle: Record<string, unknown> = {}
     if (yi === by && xi === bx) { itemStyle.borderColor = t.text; itemStyle.borderWidth = 3 }
-    return { value: [xi, yi, v, upside[yi]?.[xi] ?? null] as Cell, itemStyle }
+    const u = upside[yi]?.[xi] ?? null
+    // label colour checked against the cell's own ramp colour (#78), so text stays >= 4.5:1 at both ends of the scale
+    const label = u == null ? undefined : { color: onColor(heatFill(t, u), t.text) }
+    return { value: [xi, yi, v, u] as Cell, itemStyle, label }
   }))
   // infeasible cells: their own series (outside the visual map) so they render as hatched "n/a" instead of a blank gap
   const data = cells.filter((c) => c.value[2] != null)
@@ -244,15 +253,15 @@ export const targetColor = (v: number, median: number | undefined, t: ChartTheme
 
 export function multipleOption(i: MultipleInput) {
   const { t, label, bars, stats, large, compact } = i
-  const fs = large ? 12 : 10
+  const fs = large ? 12 : 10 // in-plot value labels; axis text is 12 px everywhere (#60)
   return {
     grid: { left: large && !compact ? 64 : 52, right: large ? 52 : 40, top: large ? 22 : 6, bottom: 22 },
     tooltip: tooltip(t, {
       trigger: 'item',
       formatter: (p: { dataIndex: number }) => `<strong>${bars[p.dataIndex].ticker}</strong>${bars[p.dataIndex].target ? ' (target)' : ''}<br/>${label} <b>${fmtX(bars[p.dataIndex].v)}</b>${stats ? `<br/>Peer median ${fmtX(stats.median)}` : ''}`,
     }),
-    xAxis: valueAxis(t, (v) => `${v}x`, { min: 0, axisLabel: { ...axisText(t, fs), hideOverlap: true, formatter: (v: number) => `${v}x` } }),
-    yAxis: categoryAxis(t, bars.map((b) => b.ticker), { inverse: true, axisLabel: { ...axisText(t, fs), interval: 0, color: (_v: string, k: number) => (bars[k]?.target ? t.text : t.muted), fontWeight: 'normal' } }),
+    xAxis: valueAxis(t, (v) => `${v}x`, { min: 0, axisLabel: { ...axisText(t), hideOverlap: true, formatter: (v: number) => `${v}x` } }),
+    yAxis: categoryAxis(t, bars.map((b) => b.ticker), { inverse: true, axisLabel: { ...axisText(t), interval: 0, color: (_v: string, k: number) => (bars[k]?.target ? t.text : t.muted), fontWeight: 'normal' } }),
     series: [{
       id: 'mult', type: 'bar', barCategoryGap: large ? '30%' : '25%',
       data: bars.map((b) => ({ value: b.v, itemStyle: { color: b.target ? targetColor(b.v, stats?.median, t) : t.muted, opacity: b.target ? 1 : 0.5, borderColor: b.target ? t.text : 'transparent', borderWidth: b.target ? 1.5 : 0 } })),

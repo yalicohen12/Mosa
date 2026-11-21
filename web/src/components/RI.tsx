@@ -146,6 +146,10 @@ export function RIHistoryChart({ company }: { company: CompanyRI }) {
       chartRef={ref} option={option} height={chartHeight(compact)} status={s.labels.length ? 'ready' : 'empty'} message="No book-value history."
       title="Book value, ROE and payout" sub="fiscal years; solid = $/share (left), dashed = % (right)"
       aria={`Book value per share, ROE, ROTCE and payout history for ${company.ticker}`}
+      table={{
+        caption: `Book value, ROE and payout history for ${company.ticker}`, head: ['Fiscal year', 'Book value / sh', 'Tangible BV / sh', 'ROE', 'ROTCE', 'Payout'],
+        rows: s.labels.map((l, i) => [l, fmtUsd(s.bv[i]), fmtUsd(s.tbv[i]), fmtPct(s.roe[i]), fmtPct(s.rotce[i]), fmtPct(s.payout[i])]),
+      }}
     />
   )
 }

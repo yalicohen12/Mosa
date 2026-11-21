@@ -6,7 +6,7 @@ from fastapi import FastAPI
 
 from app.container import Container, build_container, get_container
 from app.data.errors import DataError
-from app.data.models import Fundamentals, Macro, PriceHistory
+from app.data.models import Fundamentals, Macro, PriceHistory, Rates
 
 
 def _unavailable() -> Macro:
@@ -37,6 +37,9 @@ class FakeMarketData:
 
     def macro(self) -> Macro:
         return self._m()
+
+    def rates(self) -> Rates:
+        return getattr(self, "rates_value", Rates())  # no market rates unless a test sets rates_value
 
     def beta(self, ticker: str) -> float | None:
         if self._b is None:

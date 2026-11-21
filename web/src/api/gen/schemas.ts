@@ -101,6 +101,10 @@ export const ReverseSolve = z.object({ "solved": z.boolean(), "implied": z.optio
 export type ReverseSolve = z.infer<typeof ReverseSolve>
 export const MCResult = z.object({ "n": z.int(), "seed": z.int(), "price": z.nullable(z.number()), "current_value": z.number(), "mean": z.number(), "std": z.number(), "percentiles": z.record(z.string(), z.number()), "prob_above_price": z.nullable(z.number()), "expected_return": z.nullable(z.number()), "price_percentile": z.nullable(z.number()), "histogram": MCHistogram, "tornado": z.array(MCTornadoRow), "rejection_rate": z.number(), "median_tv_share": z.nullable(z.number()), "breakeven": z.nullable(z.record(z.string(), ReverseSolve)), "config": MCConfig, "warnings": z.array(z.string()) })
 export type MCResult = z.infer<typeof MCResult>
+export const RatePointOut = z.object({ "value": z.number(), "as_of": z.string(), "source": z.string() })
+export type RatePointOut = z.infer<typeof RatePointOut>
+export const MarketRates = z.object({ "curve": z.record(z.string(), RatePointOut), "breakeven_10y": z.nullable(RatePointOut), "baa_spread": z.nullable(RatePointOut), "notes": z.array(z.string()) })
+export type MarketRates = z.infer<typeof MarketRates>
 export const SeriesPoint = z.object({ "date": z.string(), "pe": z.optional(z.nullable(z.number())), "pb": z.optional(z.nullable(z.number())), "ptbv": z.optional(z.nullable(z.number())), "ps": z.optional(z.nullable(z.number())), "ev_sales": z.optional(z.nullable(z.number())), "ev_ebitda": z.optional(z.nullable(z.number())), "ev_ebit": z.optional(z.nullable(z.number())), "ev_fcf": z.optional(z.nullable(z.number())) })
 export type SeriesPoint = z.infer<typeof SeriesPoint>
 export const MultipleHistory = z.object({ "series": z.array(SeriesPoint), "stats": z.record(z.string(), z.nullable(HistoryStats)) })
@@ -232,6 +236,9 @@ export type UpdateScenarioResponse = z.infer<typeof updateScenarioResponse>
 /** POST /api/snapshots/{snapshot_id}/rerun */
 export const rerunSnapshotResponse = RerunOut
 export type RerunSnapshotResponse = z.infer<typeof rerunSnapshotResponse>
+/** GET /api/system/rates */
+export const ratesResponse = MarketRates
+export type RatesResponse = z.infer<typeof ratesResponse>
 /** GET /api/system/status */
 export const statusResponse = SystemStatus
 export type StatusResponse = z.infer<typeof statusResponse>

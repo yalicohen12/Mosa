@@ -280,6 +280,20 @@ class Health(Strict):
     ok: bool
 
 
+class RatePointOut(Strict):
+    value: float   # decimal: 0.0425 = 4.25%
+    as_of: str     # ISO date of the observation
+    source: str    # series and provider, e.g. "FRED DGS30"
+
+
+class MarketRates(Strict):
+    """Treasury curve by tenor, 10y breakeven inflation and the Baa spread (#109); a missing series is null."""
+    curve: dict[str, RatePointOut]
+    breakeven_10y: RatePointOut | None
+    baa_spread: RatePointOut | None
+    notes: list[str]
+
+
 class SystemStatus(Strict):
     normalizer_version: int
     caches: dict[str, dict[str, int | float]]  # per cache: size, maxsize, TTLs, in_flight and hit/miss counters

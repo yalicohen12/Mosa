@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 import yfinance as yf
 
 from app import config
+from app.data import yahoo
 
 log = logging.getLogger(__name__)
 CAND_TTL = timedelta(days=30)
@@ -24,7 +25,7 @@ def _save(name: str, d: dict) -> None:
 
 
 def _top(kind, key) -> list[str]:
-    tc = kind(key).top_companies
+    tc = yahoo.call(lambda: kind(key).top_companies)
     return list(tc.index) if tc is not None else []
 
 
@@ -34,7 +35,7 @@ def candidates(ticker: str) -> list[str]:
     if c and datetime.fromisoformat(c["at"]) > datetime.now(timezone.utc) - CAND_TTL:
         return c["tickers"]
     try:
-        i = yf.Ticker(ticker).info
+        i = yahoo.call(lambda: yf.Ticker(ticker).info)
         out = []
         for kind, key in ((yf.Industry, i.get("industryKey")), (yf.Sector, i.get("sectorKey"))):
             if key:

@@ -47,7 +47,9 @@ def load_prices(ticker: str) -> PriceSeries | None:
     p = _dir() / "prices" / f"{ticker}.csv"
     if not p.exists():
         import yfinance as yf
-        df = yf.Ticker(ticker).history(start="2008-01-01", auto_adjust=False, actions=True)
+
+        from app.data import yahoo
+        df = yahoo.call(lambda: yf.Ticker(ticker).history(start="2008-01-01", auto_adjust=False, actions=True))
         if df is None or df.empty:
             p.write_text("date,close,adj_close,split\n")
             return None

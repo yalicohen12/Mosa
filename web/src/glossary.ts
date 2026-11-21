@@ -115,6 +115,12 @@ export const GLOSSARY = {
     short: 'The growth rate assumed forever after the forecast. Mosa keeps it at or below the risk-free rate.',
     why: 'Small changes move the terminal value a lot, especially when WACC is close to g.',
   },
+  epv: {
+    term: 'Earnings-power value (EPV)',
+    short: 'What the company is worth if today\'s normalised operating earnings continue forever with no growth.',
+    why: 'It splits the price into what you pay for earnings you can see now and what you pay for growth, which is the riskier part.',
+    formula: 'EPV = revenue × median EBIT margin × (1 − tax rate) ÷ WACC, then the same debt and cash bridge as the DCF',
+  },
   ronic: {
     term: 'Return on new capital (terminal ROIC)',
     short: 'The return the company earns on the money it reinvests to keep growing after the forecast.',

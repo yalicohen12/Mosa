@@ -141,3 +141,29 @@ def test_implied_ronic_legacy_terminal_and_free_growth_warning():
     assert free.terminal.implied_ronic is None and any("growth is free" in w for w in free.warnings)
     exit_m = value(BASE, A(terminal_method="exit_multiple"), reverse=False)
     assert exit_m.terminal.implied_ronic is None
+
+
+def test_earnings_power_value_golden():
+    from dataclasses import replace
+
+    from app.engine.dcf import value
+    base = replace(BASE, norm_margin=0.20, leases=0.0)
+    r = value(base, A(), reverse=False)
+    # hand calc: NOPAT = revenue x 20% x (1 - 25%); EPV firm = NOPAT / 10%; equity via the same bridge
+    nopat = base.revenue_ttm * 0.20 * 0.75
+    firm = nopat / 0.10
+    eps = (firm + (r.equity_value - r.enterprise_value)) / base.diluted_shares
+    assert r.epv is not None
+    assert r.epv.nopat_norm == pytest.approx(nopat) and r.epv.epv_firm == pytest.approx(firm)
+    assert r.epv.epv_per_share == pytest.approx(eps)
+    assert r.epv.growth_value_per_share == pytest.approx(r.value_per_share - eps)
+    if base.price:
+        assert r.epv.price_growth_share == pytest.approx((base.price - eps) / base.price)
+
+
+def test_earnings_power_absent_without_history_or_earnings():
+    from dataclasses import replace
+
+    from app.engine.dcf import value
+    assert value(BASE, A(), reverse=False).epv is None  # no normalised margin
+    assert value(replace(BASE, norm_margin=-0.05), A(), reverse=False).epv is None  # loss-maker: EPV not meaningful

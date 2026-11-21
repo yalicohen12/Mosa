@@ -1146,6 +1146,52 @@
         "title": "DataVersion",
         "type": "object"
       },
+      "EarningsPower": {
+        "description": "No-growth anchor (Greenwald EPV, #87): what today's normalised earnings are worth if they never grow.",
+        "properties": {
+          "epv_firm": {
+            "title": "Epv Firm",
+            "type": "number"
+          },
+          "epv_per_share": {
+            "title": "Epv Per Share",
+            "type": "number"
+          },
+          "growth_value_per_share": {
+            "title": "Growth Value Per Share",
+            "type": "number"
+          },
+          "nopat_norm": {
+            "title": "Nopat Norm",
+            "type": "number"
+          },
+          "norm_margin": {
+            "title": "Norm Margin",
+            "type": "number"
+          },
+          "price_growth_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Growth Share"
+          }
+        },
+        "required": [
+          "norm_margin",
+          "nopat_norm",
+          "epv_firm",
+          "epv_per_share",
+          "growth_value_per_share",
+          "price_growth_share"
+        ],
+        "title": "EarningsPower",
+        "type": "object"
+      },
       "EventOut": {
         "properties": {
           "accn": {
@@ -5176,6 +5222,16 @@
           "enterprise_value": {
             "title": "Enterprise Value",
             "type": "number"
+          },
+          "epv": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EarningsPower"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "equity_value": {
             "title": "Equity Value",

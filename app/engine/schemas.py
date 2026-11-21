@@ -117,6 +117,16 @@ class TerminalInfo(BaseModel):
     implied_ronic: float | None = None
 
 
+class EarningsPower(BaseModel):
+    """No-growth anchor (Greenwald EPV, #87): what today's normalised earnings are worth if they never grow."""
+    norm_margin: float            # median EBIT margin, last 7 fiscal years
+    nopat_norm: float             # $M: TTM revenue x norm_margin (+ lease interest add-back) x (1 - tax)
+    epv_firm: float               # $M: nopat_norm / WACC
+    epv_per_share: float          # through the same bridge as the DCF
+    growth_value_per_share: float  # DCF value per share - EPV per share: what the forecast adds for growth
+    price_growth_share: float | None  # share of the price paid for growth: (price - EPV) / price; None without a price
+
+
 class Bridge(BaseModel):
     debt: float
     leases: float
@@ -159,6 +169,7 @@ class ValuationResult(BaseModel):
     # wacc_override; a client estimates V0 + g*dx + 0.5*c*dx^2 while a slider moves. None where not finite.
     gradient: dict[str, float | None] | None = None
     curvature: dict[str, float | None] | None = None
+    epv: EarningsPower | None = None  # None without 3 years of margins or when normalised NOPAT is not positive
     warnings: list[str] = []
 
 

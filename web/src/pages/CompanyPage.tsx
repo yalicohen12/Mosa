@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import type { Scenario } from '../api/types'
 import { ApiError } from '../api/client'
+import { EarningsPowerCard } from '../components/EarningsPower'
 import type { CompanyReady, CompanyRI } from '../api/types'
 import { AssumptionPanel } from '../components/AssumptionPanel'
 import { ReliabilityBanner, WarningsPanel } from '../components/Notes'
@@ -134,6 +135,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
         {tab === 'overview' && (
           <div className="flex flex-col gap-3.5">
             <PriceValueChart company={company} live={val.data?.value_per_share} />
+            <EarningsPowerCard result={val.data} />
           </div>
         )}
         <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>

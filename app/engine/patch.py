@@ -7,7 +7,7 @@ through the Assumptions model so cross-field rules (WACC above terminal growth, 
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
@@ -21,6 +21,7 @@ PatchField = Literal[
     "cost_of_debt_pretax", "debt_weight", "terminal_growth", "exit_ebitda_multiple", "growth_hold_years",
     "terminal_wacc_delta", "growth_path",
 ]
+PATCH_FIELDS: frozenset[str] = frozenset(get_args(PatchField))
 PatchOpName = Literal["set", "add", "mul", "path_add", "path_set"]
 PatchSource = Literal["user", "stress", "scenario", "agent", "import"]
 
@@ -141,7 +142,7 @@ def changes(before: Assumptions, after: Assumptions) -> list[FieldChange]:
     out = []
     b, a = before.model_dump(), after.model_dump()
     for k in a:
-        if b[k] != a[k] and k in PatchField.__args__:
+        if b[k] != a[k] and k in PATCH_FIELDS:
             out.append(FieldChange(field=k, before=b[k], after=a[k]))
     return out
 

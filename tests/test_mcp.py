@@ -21,7 +21,7 @@ F = company(0.06, 0.2)
 BARS = [Bar(date=date.fromordinal(date(2021, 1, 1).toordinal() + i), open=50, high=50, low=50, close=50 + i * 0.01,
             adj_close=50, volume=1) for i in range(1500)]
 PX = PriceHistory(ticker="T", bars=BARS, last_price=60.0, last_date=BARS[-1].date, sector="Tech", industry="Software")
-TOOLS = {"search", "company", "value", "reverse", "sensitivity", "montecarlo", "relative", "baserates"}
+TOOLS = {"search", "company", "value", "reverse", "sensitivity", "montecarlo", "relative", "baserates", "stress"}
 
 
 @pytest.fixture
@@ -66,7 +66,10 @@ def test_every_tool_answers_compactly(tools):
         "montecarlo": _call(tools, "montecarlo", {"ticker": "T", "n": 1000}),
         "baserates": _call(tools, "baserates", {"ticker": "T"}),
         "relative": _call(tools, "relative", {"ticker": "T"}),
+        "stress": _call(tools, "stress", {"ticker": "T", "templates": ["gfc_2008", "rates_2022"]}),
     }
+    assert [x["template"] for x in outs["stress"]["scenarios"]] == ["gfc_2008", "rates_2022"]
+    assert all(x["value"] <= outs["stress"]["value_unstressed"] and x["sources"] for x in outs["stress"]["scenarios"])
     assert outs["reverse"]["market_implied"] and len(outs["sensitivity"]["values_per_share"]) == 3
     assert outs["montecarlo"]["draws"] == 1000 and 0 <= outs["montecarlo"]["prob_value_above_price"] <= 1
     assert outs["baserates"] == {"ticker": "T", "available": False, "reason": "universe_not_built"}

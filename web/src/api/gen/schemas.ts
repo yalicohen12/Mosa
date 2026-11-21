@@ -171,6 +171,14 @@ export const SnapshotCreate = z.object({ "assumptions": z.union([Assumptions, RI
 export type SnapshotCreate = z.infer<typeof SnapshotCreate>
 export const SnapshotOut = z.object({ "id": z.string(), "ticker": z.string(), "kind": z.string(), "label": z.nullable(z.string()), "note": z.nullable(z.string()), "assumptions": z.union([Assumptions, RIAssumptions]), "data_version": z.string(), "engine_version": z.string(), "price": z.nullable(z.number()), "price_as_of": z.nullable(z.string()), "value_per_share": z.number(), "created_at": z.string() })
 export type SnapshotOut = z.infer<typeof SnapshotOut>
+export const StressPlan = z.object({ "template": z.enum(["gfc_2008", "rates_2022", "covid_2020"]), "label": z.string(), "description": z.string(), "basis": z.enum(["own_history", "generic", "market_only"]), "revenue_change": z.nullable(z.number()), "recovery_path": z.array(z.number()), "margin_change": z.nullable(z.number()), "notes": z.array(z.string()), "sources": z.array(z.string()), "patch": AssumptionPatch })
+export type StressPlan = z.infer<typeof StressPlan>
+export const StressResult = z.object({ "plan": StressPlan, "warnings": z.array(z.string()), "assumptions": Assumptions, "value": z.number(), "value_change_pct": z.nullable(z.number()), "prob_above_price": z.nullable(z.number()), "p10": z.number(), "p50": z.number(), "p90": z.number() })
+export type StressResult = z.infer<typeof StressResult>
+export const StressReport = z.object({ "ticker": z.string(), "price": z.nullable(z.number()), "base_value": z.number(), "base_prob_above_price": z.nullable(z.number()), "n": z.int(), "results": z.array(StressResult) })
+export type StressReport = z.infer<typeof StressReport>
+export const StressRequest = z.object({ "assumptions": Assumptions, "templates": z.optional(z.nullable(z.array(z.enum(["gfc_2008", "rates_2022", "covid_2020"])))) })
+export type StressRequest = z.infer<typeof StressRequest>
 export const SystemStatus = z.object({ "normalizer_version": z.int(), "caches": z.record(z.string(), z.record(z.string(), z.union([z.int(), z.number()]))), "upstream": z.record(z.string(), z.record(z.string(), z.union([z.int(), z.number()]))) })
 export type SystemStatus = z.infer<typeof SystemStatus>
 export const TickerHit = z.object({ "ticker": z.string(), "name": z.string() })
@@ -236,6 +244,9 @@ export type ListSnapshotsResponse = z.infer<typeof listSnapshotsResponse>
 /** POST /api/companies/{ticker}/snapshots */
 export const createSnapshotResponse = SnapshotOut
 export type CreateSnapshotResponse = z.infer<typeof createSnapshotResponse>
+/** POST /api/companies/{ticker}/stress */
+export const stressResponse = StressReport
+export type StressResponse = z.infer<typeof stressResponse>
 /** POST /api/companies/{ticker}/valuation */
 export const valuationResponse = z.union([ValuationResult, RIResult])
 export type ValuationResponse = z.infer<typeof valuationResponse>

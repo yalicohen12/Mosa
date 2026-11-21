@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from app.core.errors import DomainError
 from app.data.errors import DataError
+from app.engine.stress import StressId
 from app.services.tools import Json, Scenario, ToolService
 
 T = TypeVar("T")
@@ -86,6 +87,13 @@ def build_server(tools: ToolService) -> MCPServer:
     def baserates(ticker: str) -> Json:
         """How often companies of the same size and industry achieved given growth, margins and capex (outside view)."""
         return _run(lambda: tools.baserates(ticker))
+
+    @mcp.tool(annotations=FETCH)
+    def stress(ticker: str, templates: list[StressId] | None = None, scenario: Scenario = "base",
+               overrides: dict[str, float] | None = None) -> Json:
+        """Value under historical stress episodes: gfc_2008, rates_2022, covid_2020 (default: all). Each replays the episode's
+        market shocks (ERP, credit spread, risk-free) and the company's own revenue and margin hit from its filings; DCF only."""
+        return _run(lambda: tools.stress(ticker, templates, scenario, overrides))
 
     return mcp
 

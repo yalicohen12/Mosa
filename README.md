@@ -67,7 +67,7 @@ CI runs lint, types, the offline tests and the web build on every PR. The live-d
 ```bash
 mosa value AAPL                                   # summary
 mosa value AAPL --set ebit_margin_target=30% --json   # full engine result
-mosa reverse MSFT · mosa mc KO --n 10000 · mosa relative AVGO · mosa baserates AAPL
+mosa reverse MSFT · mosa mc KO --n 10000 · mosa relative AVGO · mosa baserates AAPL · mosa stress CAT
 mosa export AAPL --out aapl.json                  # assumptions, result and data version
 mosa refresh AAPL                                 # re-check SEC filings and prices
 ```

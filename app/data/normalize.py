@@ -8,7 +8,7 @@ from typing import NamedTuple
 from app.data.errors import NoFinancials
 from app.data.models import (BalanceSheet, CashFlow, FactSource, FinPeriod, Financials, Flag, Fundamentals, IncomeStmt, Period, PeriodData,
                               Quality)
-from app.engine.fundamentals import build_ttm  # noqa: F401  (re-exported: app.data.multiples)
+from app.engine.fundamentals import AnnualFigure, build_ttm  # noqa: F401  (build_ttm re-exported: app.data.multiples)
 
 FORMS = {"10-K", "10-K/A", "10-Q", "10-Q/A"}
 FORM_RANK = {"10-K/A": 3, "10-K": 2, "10-Q/A": 1, "10-Q": 0}
@@ -514,7 +514,7 @@ def build_annual(ctx: _Ctx, fys) -> list[PeriodData]:
         out.append(PeriodData(period=Period(start=s, end=e, kind="FY", fiscal_year=_fiscal_label(e), filed=max(filed),
                                             first_filed=ctx.first_known(e) or max(first), shares_filed=sh_filed), income=inc, balance=bal, cashflow=cf,
                               sources={**_flow_sources(rows, inc, cf), **bsrc}))
-    return out[-10:]
+    return out  # every year; the caller keeps the last 10 as `annual` and the rest only as long_history
 
 
 def build_quarterly(ctx: _Ctx, fys) -> list[PeriodData]:
@@ -705,7 +705,9 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
     if "Assets" not in ctx.idx and not any(t in ctx.idx for t in DUR["revenue"]):
         flags.append(Flag(code="cik_no_financials", severity="critical", message="CIK has no Assets/Revenue facts"))
     fys = _fy_list(ctx)
-    annual = build_annual(ctx, fys)
+    annual_all = build_annual(ctx, fys)
+    annual = annual_all[-10:]
+    long_history = [AnnualFigure(fiscal_year=p.period.fiscal_year, revenue=p.income.revenue, ebit=p.income.ebit) for p in annual_all]
     quarterly = build_quarterly(ctx, fys)
     split_adjust(annual + quarterly, split_events(facts), flags)
     carry_forward_debt(annual, quarterly, flags)
@@ -804,7 +806,7 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
                               message=f"diluted shares {v:g} look like units of {k:g}; rescaled using the cover-page count"))
     fy_month = latest_fy.period.end.month if latest_fy else None
     anti = ctx.dur("antidilutive", latest_fy.period.end, "FY", latest_fy.period.start) if latest_fy else None
-    return Fundamentals(antidilutive_excluded=anti.val if anti else None, ticker=ticker.upper(), cik=cik, name=name, fiscal_year_end_month=fy_month, sic=sic, sector_model=sm,
+    return Fundamentals(long_history=long_history, antidilutive_excluded=anti.val if anti else None, ticker=ticker.upper(), cik=cik, name=name, fiscal_year_end_month=fy_month, sic=sic, sector_model=sm,
                         annual=annual, quarterly=quarterly, ttm=ttm, financials=fin, shares_outstanding=shares, shares_outstanding_date=shares_date,
                         latest_filing=latest_filing, quality=Quality(flags=flags, tags_used=ctx.tags_used),
                         as_of=datetime.now(timezone.utc))

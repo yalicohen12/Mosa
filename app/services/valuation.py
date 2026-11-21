@@ -5,6 +5,7 @@ import numpy as np
 from app.core.errors import InvalidInput
 from app.engine import montecarlo, ri_montecarlo
 from app.engine import residual_income as ri_eng
+from app.engine import stress as stress_eng
 from app.engine.dcf import value
 from app.engine.patch import AssumptionPatch, PatchError, PatchResult, apply_patch, changes
 from app.engine.schemas import Assumptions, AxisSpec, MCConfig, MCResult, SensitivityGrid, ValuationResult
@@ -12,6 +13,7 @@ from app.engine.sensitivity import sensitivity
 from app.services.company_context import CompanyContextService, ri_assumptions
 
 AnyAssumptions = Assumptions | ri_eng.RIAssumptions
+STRESS_DRAWS = 4000  # per scenario: P(value > price) to about +/-1.5 pt, all three templates well under a second
 
 
 class ValuationService:
@@ -62,3 +64,29 @@ class ValuationService:
         pct = None if delta is None or not before else delta / abs(before)
         return PatchResult(label=p.label, source=p.source, assumptions=pa, warnings=warnings, changes=changes(a, pa),
                            value_before=before, value_after=after, delta=delta, delta_pct=pct, result=res)
+
+    def stress(self, ticker: str, a: AnyAssumptions, templates: list[stress_eng.StressId] | None = None,
+               n: int = STRESS_DRAWS, seed: int = 42) -> stress_eng.StressReport:
+        """Value the company under each macro stress template (#108). Every stressed case is an AssumptionPatch run through
+        the same value() and montecarlo.run() as any other edit; history for the company's own shocks is its long_history."""
+        c = self.companies.ready(ticker)
+        if c.is_ri or not isinstance(a, Assumptions):
+            raise InvalidInput("stress templates apply to DCF (FCFF) assumptions only", code="stress_unsupported")
+        f = self.companies.market.fundamentals(ticker)
+        history = {h.fiscal_year: (h.revenue, h.ebit) for h in f.long_history}
+        base_mc = montecarlo.run(c.base, a, None, n, seed, breakeven=False)
+        out = []
+        for tid in templates or list(stress_eng.TEMPLATES):
+            plan = stress_eng.build(tid, a, history)
+            try:
+                sa, warnings = apply_patch(a, plan.patch)
+            except PatchError as e:
+                raise InvalidInput(f"{plan.label}: {e}", code="invalid_patch") from e
+            mc = montecarlo.run(c.base, sa, None, n, seed, breakeven=False)
+            v = mc.current_value
+            chg = None if not base_mc.current_value else v / base_mc.current_value - 1
+            out.append(stress_eng.StressResult(plan=plan, warnings=warnings, assumptions=sa, value=v, value_change_pct=chg,
+                                               prob_above_price=mc.prob_above_price, p10=mc.percentiles["p10"],
+                                               p50=mc.percentiles["p50"], p90=mc.percentiles["p90"]))
+        return stress_eng.StressReport(ticker=ticker.upper(), price=c.base.price, base_value=base_mc.current_value,
+                                       base_prob_above_price=base_mc.prob_above_price, n=n, results=out)

@@ -7,6 +7,7 @@ from typing import Literal
 
 from app.core.errors import InvalidInput
 from app.engine import residual_income as ri_eng
+from app.engine import stress as stress_eng
 from app.engine.schemas import Assumptions, AxisSpec, MCResult, ValuationResult
 from app.services.baserates import BaseRateService
 from app.services.company_context import CompanyContextService, Ctx
@@ -151,6 +152,25 @@ class ToolService:
                                 "percentiles": {k: _r(v) for k, v in (x.summary.percentiles or {}).items()}}
                             for m, x in r.rates.items()},
                 "note": "Outside view from SEC XBRL frames (survivors and acquisitions included), not a forecast."}
+
+    def stress(self, ticker: str, templates: list[stress_eng.StressId] | None = None, scenario: Scenario = "base",
+               overrides: dict[str, float] | None = None) -> Json:
+        """Value under the macro stress templates (2008 crisis, 2022 rates, 2020 pandemic); DCF companies only."""
+        bad = [t for t in templates or [] if t not in stress_eng.TEMPLATES]  # the CLI passes plain strings
+        if bad:
+            raise InvalidInput(f"unknown stress template {bad[0]!r}; one of {list(stress_eng.TEMPLATES)}")
+        a = self.assumptions(ticker, scenario, overrides)
+        r = self._valuation.stress(ticker, a, templates or None)
+        return {**self._head(self._ctx(ticker)), "scenario": scenario, "value_unstressed": _r(r.base_value, 2),
+                "prob_value_above_price_unstressed": _r(r.base_prob_above_price), "draws_per_scenario": r.n,
+                "scenarios": [{"template": x.plan.template, "label": x.plan.label, "basis": x.plan.basis,
+                               "value": _r(x.value, 2), "value_change": _r(x.value_change_pct),
+                               "prob_value_above_price": _r(x.prob_above_price),
+                               "p10_p50_p90": [_r(x.p10, 2), _r(x.p50, 2), _r(x.p90, 2)],
+                               "revenue_shock": _r(x.plan.revenue_change), "margin_shock_pt": _r(None if x.plan.margin_change is None else x.plan.margin_change * 100, 2),
+                               "notes": x.plan.notes, "sources": x.plan.sources} for x in r.results],
+                "note": "Each scenario replays a historical episode's market shocks and, where Mosa has the filings, the company's "
+                        "own operating hit; a scenario, not a forecast. " + DISCLAIMER}
 
     def refresh(self, ticker: str) -> Json:
         """Re-check SEC and prices for one company (the only tool that fetches; still read-only for user data)."""

@@ -10,6 +10,7 @@ from app.api.params import Ticker
 from app.engine import residual_income as ri_eng
 from app.engine.patch import PatchRequest, PatchResult
 from app.engine.schemas import Assumptions, MCConfig, MCRequest, MCResult, SensitivityGrid, SensitivityRequest, ValuationRequest, ValuationResult
+from app.engine.stress import StressReport, StressRequest
 
 router = APIRouter(prefix="/api")
 
@@ -70,3 +71,9 @@ def mc(ticker: Ticker, req: MCRequest, svc: Valuations):
 def patch_assumptions(ticker: Ticker, req: PatchRequest, svc: Valuations, reverse: bool = False):
     """Apply an AssumptionPatch (set / add / mul / path ops, clamped to the limits) and value it next to the input."""
     return svc.patch(ticker, req.assumptions, req.patch, reverse=reverse)
+
+
+@router.post("/companies/{ticker}/stress", response_model=StressReport, dependencies=[Depends(compute_limit)])
+def stress(ticker: Ticker, req: StressRequest, svc: Valuations):
+    """Value the company under macro stress templates (2008 crisis, 2022 rates, 2020 pandemic) as AssumptionPatches (#108)."""
+    return svc.stress(ticker, req.assumptions, req.templates)

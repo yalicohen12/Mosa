@@ -271,3 +271,43 @@ def test_sign_flip_in_revenue_history_does_not_crash():
     a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
     assert isinstance(a.revenue_growth_y1, float)
     assert any("CAGR undefined" in d["msg"] for d in dq)
+
+
+def test_synthetic_rating_table_bounds():
+    from app.engine.credit import synthetic_rating
+    assert synthetic_rating(20.0) == ("AAA", 0.0040)
+    assert synthetic_rating(8.5) == ("AAA", 0.0040) and synthetic_rating(8.49)[0] == "AA"
+    assert synthetic_rating(2.7) == ("BBB", 0.0111)
+    assert synthetic_rating(1.0)[0] == "CCC"
+    assert synthetic_rating(-3.0) == ("D", 0.19)  # negative EBIT
+
+
+def test_cost_of_debt_is_risk_free_plus_synthetic_spread():
+    # company(): interest = 0.5% of revenue, EBIT margin 22% -> coverage 44x -> AAA, Kd = rf + 0.40%
+    a, prov = _derive(0.04, 0.22, 1.0)
+    assert a.cost_of_debt_pretax == pytest.approx(0.045 + 0.0040)
+    assert "synthetic AAA" in prov["cost_of_debt_pretax"] and "historical interest / debt" in prov["cost_of_debt_pretax"]
+    # thin coverage: margin 1.4% -> coverage 2.8x -> BBB
+    a2, prov2 = _derive(0.04, 0.014, 1.0)
+    assert a2.cost_of_debt_pretax == pytest.approx(0.045 + 0.0111) and "synthetic BBB" in prov2["cost_of_debt_pretax"]
+
+
+def test_cost_of_debt_uses_last_tagged_interest_when_ttm_has_none():
+    f = company(0.04, 0.22)
+    f.ttm.income.interest_expense = None  # AAPL-style: interest no longer tagged
+    a, prov = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))[:2]
+    assert "FY2025 interest" in prov["cost_of_debt_pretax"] and a.cost_of_debt_pretax == pytest.approx(0.045 + 0.0040)
+
+
+def test_stale_interest_is_not_used_for_coverage():
+    f = company(0.04, 0.22)
+    f.ttm.income.interest_expense = None
+    for p in f.annual[-2:]:
+        p.income.interest_expense = None  # only FY2020-2023 tagged: too old
+    a, prov = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))[:2]
+    assert "BBB spread, assumed" in prov["cost_of_debt_pretax"] and a.cost_of_debt_pretax == pytest.approx(0.045 + 0.0111)
+
+
+def test_loss_maker_gets_assumed_b_spread_not_default():
+    a, prov = _derive(0.10, -0.08, 1.2)
+    assert a.cost_of_debt_pretax == pytest.approx(0.045 + 0.0321) and "not meaningful" in prov["cost_of_debt_pretax"]

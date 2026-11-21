@@ -8,7 +8,7 @@
 - **SBC is treated as a real cost** (not added back) by default; toggle available.
 
 ## Discounting
-- WACC = E/V·Ke + D/V·Kd(1−t). Ke = rf + β·ERP (+ optional size/specific premium). Defaults: rf from FRED, ERP from Damodaran, β regression vs SPY (shrunk toward 1 or industry beta). User can override WACC directly.
+- WACC = E/V·Ke + D/V·Kd(1−t). Ke = rf + β·ERP (+ optional size/specific premium). Defaults: rf from FRED, ERP from Damodaran, β regression vs SPY (shrunk toward 1 or industry beta), Kd = rf + default spread of the synthetic rating implied by interest coverage (ADR 026). User can override WACC directly.
 - Mid-year convention toggle.
 
 ## Terminal value

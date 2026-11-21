@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import type { Scenario } from '../api/types'
 import { ApiError } from '../api/client'
 import { EarningsPowerCard } from '../components/EarningsPower'
+import { RoicCard } from '../components/RoicCard'
 import type { CompanyReady, CompanyRI } from '../api/types'
 import { AssumptionPanel } from '../components/AssumptionPanel'
 import { ReliabilityBanner, WarningsPanel } from '../components/Notes'
@@ -143,6 +144,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
             <PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />
             <ImpliedStory r={val.data} history={company.history} />
             <EarningsPowerCard result={val.data} />
+            <RoicCard ticker={company.ticker} assumptions={live} />
           </div>
         )}
         <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>

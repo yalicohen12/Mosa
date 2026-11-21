@@ -13,9 +13,11 @@ from app.api.params import Ticker
 from app.engine import residual_income as ri_eng
 from app.engine.patch import PatchRequest, PatchResult
 from app.engine.quality import QualityReport
+from app.engine.roic import RoicTree
 from app.engine.schemas import Assumptions, MCConfig, MCRequest, MCResult, SensitivityGrid, SensitivityRequest, ValuationRequest, ValuationResult
 from app.engine.stress import StressReport, StressRequest
 from app.services.quality import QualityService
+from app.services.roic import RoicService
 
 router = APIRouter(prefix="/api")
 
@@ -100,3 +102,10 @@ def stress(ticker: Ticker, req: StressRequest, svc: Valuations):
 def quality(ticker: Ticker, svc: Companies):
     """Altman Z / Z'', Beneish M and Piotroski F for the latest fiscal year, every component with its formula (#105)."""
     return QualityService(svc).report(ticker)
+
+
+@router.get("/companies/{ticker}/roic", response_model=RoicTree)
+def roic(ticker: Ticker, svc: Companies):
+    """ROIC = NOPAT margin x capital turnover per fiscal year, reinvestment rate, return on new capital and the
+    implied sustainable growth (3-year reinvestment rate x ROIC) (#118)."""
+    return RoicService(svc).tree(ticker)

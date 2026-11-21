@@ -97,6 +97,9 @@ export type Financials = G.FinancialsOut
 export type QualityReport = G.QualityReport
 export type QualityScore = G.Score
 export type QualityComponent = G.Component
+/** ROIC tree, reinvestment and implied sustainable growth (#118). */
+export type RoicTree = G.RoicTree
+export type RoicYear = G.RoicYear
 
 // ---- Portable valuation files (mosa.valuation/1, #23)
 export type ValuationFile = G.MosaValuationFile

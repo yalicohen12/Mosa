@@ -177,6 +177,10 @@ export const StepOut = z.object({ "group": z.string(), "label": z.string(), "val
 export type StepOut = z.infer<typeof StepOut>
 export const RerunOut = z.object({ "snapshot_id": z.string(), "ticker": z.string(), "created_at": z.string(), "then": RerunPoint, "now": RerunPoint, "steps": z.array(StepOut), "mos_value_effect": z.nullable(z.number()), "mos_price_effect": z.nullable(z.number()), "defaults_value_now": z.number(), "notes": z.array(z.string()) })
 export type RerunOut = z.infer<typeof RerunOut>
+export const RoicYear = z.object({ "fiscal_year": z.int(), "revenue": z.nullable(z.number()), "ebit": z.nullable(z.number()), "tax_rate": z.number(), "nopat": z.nullable(z.number()), "invested_capital": z.nullable(z.number()), "ic_method": z.string(), "avg_invested_capital": z.nullable(z.number()), "nopat_margin": z.nullable(z.number()), "capital_turnover": z.nullable(z.number()), "roic": z.nullable(z.number()), "reinvestment": z.nullable(z.number()), "reinvestment_rate": z.nullable(z.number()) })
+export type RoicYear = z.infer<typeof RoicYear>
+export const RoicTree = z.object({ "ticker": z.string(), "years": z.array(RoicYear), "latest_year": z.nullable(z.int()), "roic": z.nullable(z.number()), "nopat_margin": z.nullable(z.number()), "ebit_margin": z.nullable(z.number()), "tax_rate": z.nullable(z.number()), "capital_turnover": z.nullable(z.number()), "reinvestment_rate_3y": z.nullable(z.number()), "roiic": z.nullable(z.number()), "roiic_years": z.nullable(z.int()), "sustainable_growth": z.nullable(z.number()), "notes": z.array(z.string()) })
+export type RoicTree = z.infer<typeof RoicTree>
 export const ScenarioCreate = z.object({ "name": z.string(), "assumptions": z.union([Assumptions, RIAssumptions]) })
 export type ScenarioCreate = z.infer<typeof ScenarioCreate>
 export const ScenarioOut = z.object({ "id": z.string(), "ticker": z.string(), "name": z.string(), "assumptions": z.union([Assumptions, RIAssumptions]), "created_at": z.string(), "updated_at": z.string() })
@@ -261,6 +265,9 @@ export type RelativeViewResponse = z.infer<typeof relativeViewResponse>
 /** POST /api/companies/{ticker}/relative */
 export const relativeLiveResponse = z.union([RelativeReady, RelativeNotReady])
 export type RelativeLiveResponse = z.infer<typeof relativeLiveResponse>
+/** GET /api/companies/{ticker}/roic */
+export const roicResponse = RoicTree
+export type RoicResponse = z.infer<typeof roicResponse>
 /** GET /api/companies/{ticker}/scenarios */
 export const listScenariosResponse = z.array(ScenarioOut)
 export type ListScenariosResponse = z.infer<typeof listScenariosResponse>

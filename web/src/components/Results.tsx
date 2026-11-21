@@ -13,6 +13,7 @@ import { METHOD } from '../methodAnchors'
 import { HowLink } from './HowLink'
 import { Term } from './Term'
 import { reverseStory } from '../narrative'
+import { ChangeMyMind } from './ChangeMyMind'
 import type { TermId } from '../glossary'
 import { CompanyHeaderView } from './Header'
 
@@ -125,6 +126,7 @@ export const ReverseDcfCard = memo(function ReverseDcfCard({ r }: { r: Valuation
       <CardTitle>Reverse DCF <Sub>what the {fmtUsd(r.price)} price implies, one variable at a time</Sub><HowLink to={METHOD.reverse} what="the reverse DCF" /></CardTitle>
       {r.price != null && <p className="mb-2 mt-1">{reverseStory(r.price, rows)}</p>}
       <ReverseTable rows={rows} label="Reverse DCF" />
+      <ChangeMyMind className="mt-3" price={r.price} rows={rows.map((x) => ({ key: x.key, label: x.label, unit: 'pct' as const, implied: x.implied, current: x.current }))} />
     </Card>
   )
 })

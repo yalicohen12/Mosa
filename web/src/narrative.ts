@@ -39,3 +39,34 @@ export function mcStory(r: MCStoryInput): string | null {
     : `In a bad case (the 10th percentile) value is ${fmtUsd(p10)}, ${fmtPct(-gap, 0)} below the price.`
   return `${first} ${second}`
 }
+
+/** One reverse solve, as the Monte Carlo breakevens and the reverse DCF both return it. */
+export interface Breakeven { key: string; label: string; unit: 'pct' | 'x'; implied: number | null; current: number }
+
+/** Width of each assumption's slider (server LIMITS / RI_LIMITS): distances are compared as a share of it, so a 1 pt
+ *  move in WACC (range 22 pt) counts for more than a 1 pt move in year-1 growth (range 90 pt). */
+const SPAN: Record<string, number> = {
+  revenue_growth_y1: 0.9, ebit_margin_target: 1.8, wacc: 0.22, terminal_growth: 0.08, exit_ebitda_multiple: 38, capex_pct_rev: 0.4,
+  roe_start: 1.1, roe_end: 0.7, payout: 0.95, cost_of_equity: 0.22,
+}
+const fmtB = (v: number, u: 'pct' | 'x') => (u === 'x' ? `${v.toFixed(1)}x` : fmtPct(v))
+
+/** "What would change my mind" (#99): for each assumption, the level at which the value equals the price, as a sentence,
+ *  closest first (the smallest move as a share of the slider range is the most fragile assumption). Assumptions that
+ *  cannot close the gap on their own are named together in one last sentence. Empty when there is no price. */
+export function changeMyMind(price: number | null, rows: Breakeven[]): string[] {
+  if (price == null || !rows.length) return []
+  const p = fmtUsd(price)
+  const solved = rows.flatMap((r) => (r.implied == null ? [] : [{ r, implied: r.implied, d: Math.abs(r.implied - r.current) / (SPAN[r.key] ?? 1) }]))
+    .sort((a, b) => a.d - b.d)
+  const out = solved.map(({ r, implied }) => {
+    const move = implied - r.current
+    if (Math.abs(move) < (r.unit === 'x' ? 0.05 : 0.0005)) return `${r.label} is already at the level the ${p} price implies (${fmtB(implied, r.unit)}).`
+    const dir = move > 0 ? 'rose' : 'fell'
+    const by = r.unit === 'x' ? `${Math.abs(move).toFixed(1)}x` : `${(Math.abs(move) * 100).toFixed(1)} pt`
+    return `The value would match the ${p} price if ${lower(r.label)} ${dir} from your ${fmtB(r.current, r.unit)} to ${fmtB(implied, r.unit)} (${by}).`
+  })
+  const none = rows.filter((r) => r.implied == null).map((r) => lower(r.label))
+  if (none.length) out.push(`No change in ${none.length > 1 ? `${none.slice(0, -1).join(', ')} or ${none[none.length - 1]}` : none[0]} alone, within its allowed range, closes the gap.`)
+  return out
+}

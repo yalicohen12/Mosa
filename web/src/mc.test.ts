@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import fixture from './fixtures/company.json'
 import cfgFix from './fixtures/mc-config.json'
+import resultFix from './fixtures/mc-result.json'
 import type { CompanyReady, MCConfig } from './api/types'
 import { addPair, isEdited, isStale, mcKey, mcReset, mcResetAction, mcRun, patchVar, removePair, setRho, switchDist } from './mc'
 import { useAssumptions, useMC } from './store'
@@ -40,7 +41,7 @@ describe('config editing', () => {
 
 describe('reset / run flow (fixture API)', () => {
   beforeEach(() => {
-    const json = async (url: string) => (url.endsWith('/defaults') ? cfg : { n: 10000, config: cfg })
+    const json = async (url: string) => (url.endsWith('/defaults') ? cfg : { ...resultFix, config: cfg }) // a full MC result: responses are validated
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: () => json(String(url)) })))
     useAssumptions.getState().init('AAPL', co.default_assumptions)
     useMC.getState().start('AAPL')

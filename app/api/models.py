@@ -189,8 +189,22 @@ class PeerSet(Strict):
     stats: dict[str, MultipleStats | None]
 
 
+class SeriesPoint(Strict):
+    """One point of a company's own multiple history; a multiple is null when not meaningful, absent when not computed
+    for this model (financials carry only P/E, P/B and P/TBV)."""
+    date: str
+    pe: float | None = None
+    pb: float | None = None
+    ptbv: float | None = None
+    ps: float | None = None
+    ev_sales: float | None = None
+    ev_ebitda: float | None = None
+    ev_ebit: float | None = None
+    ev_fcf: float | None = None
+
+
 class MultipleHistory(Strict):
-    series: list[dict[str, float | str | None]]  # [{date, <multiple>: value | null}]
+    series: list[SeriesPoint]
     stats: dict[str, HistoryStats | None]
 
 

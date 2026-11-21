@@ -2074,20 +2074,7 @@
         "properties": {
           "series": {
             "items": {
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "type": "object"
+              "$ref": "#/components/schemas/SeriesPoint"
             },
             "title": "Series",
             "type": "array"
@@ -3558,6 +3545,109 @@
         "title": "SensitivityRequest",
         "type": "object"
       },
+      "SeriesPoint": {
+        "additionalProperties": false,
+        "description": "One point of a company's own multiple history; a multiple is null when not meaningful, absent when not computed\nfor this model (financials carry only P/E, P/B and P/TBV).",
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "ev_ebit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ev Ebit"
+          },
+          "ev_ebitda": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ev Ebitda"
+          },
+          "ev_fcf": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ev Fcf"
+          },
+          "ev_sales": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ev Sales"
+          },
+          "pb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pb"
+          },
+          "pe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pe"
+          },
+          "ps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ps"
+          },
+          "ptbv": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ptbv"
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "title": "SeriesPoint",
+        "type": "object"
+      },
       "SkippedPeer": {
         "additionalProperties": false,
         "properties": {
@@ -4695,7 +4785,7 @@
     "/api/companies/{ticker}/refresh": {
       "post": {
         "description": "Re-check SEC (one small request if nothing new was filed) and prices, rebuild, and return the new company payload.",
-        "operationId": "refresh_api_companies__ticker__refresh_post",
+        "operationId": "refresh",
         "parameters": [
           {
             "in": "path",
@@ -4724,7 +4814,7 @@
                       "$ref": "#/components/schemas/CompanyUnsupported"
                     }
                   ],
-                  "title": "Response Refresh Api Companies  Ticker  Refresh Post"
+                  "title": "Response Refresh"
                 }
               }
             },

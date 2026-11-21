@@ -223,7 +223,9 @@
   "minorities": 0,
   "preferred": 0,
   "cash_and_investments": 132000,
-  "net_adjustments": 22000
+  "net_adjustments": 22000,
+  "equity_investments": 0.0,
+  "pension_deficit_after_tax": 0.0
  },
  "equity_value": 2193405.705805,
  "diluted_shares": 14900,

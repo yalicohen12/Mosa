@@ -1,5 +1,7 @@
 import type { Assumptions, Company, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
 
+import * as S from './gen/schemas'
+
 const FIX = import.meta.env.VITE_USE_FIXTURES === '1'
 
 /** Codes the API sends in every error body (app/api/errors.py). Status-based fallbacks cover older or proxy responses. */
@@ -37,7 +39,22 @@ export class ApiError extends Error {
   }
 }
 
-async function req<T>(path: string, init?: RequestInit): Promise<T> {
+/** Any generated validator: parses an unknown JSON body into its type, or reports why it doesn't fit. */
+interface Validator<T> {
+  safeParse(data: unknown): { success: true; data: T } | { success: false; error: { issues: readonly { path: readonly PropertyKey[]; message: string }[] } }
+}
+
+/** Response bodies (and fixtures) are untrusted `unknown` until they pass the schema generated from the server's models
+ *  (ADR 020). A mismatch is a contract bug, not bad input, so it surfaces as a non-retryable `invalid_response`. */
+export function check<T>(schema: Validator<T>, body: unknown, what: string): T {
+  const r = schema.safeParse(body)
+  if (r.success) return r.data
+  const first = r.error.issues[0]
+  const where = first ? `${first.path.map(String).join('.') || '(root)'}: ${first.message}` : 'unknown mismatch'
+  throw new ApiError(0, `Unexpected response from ${what} (${where})`, { code: 'invalid_response', retryable: false })
+}
+
+async function req<T>(path: string, schema: Validator<T>, init?: RequestInit): Promise<T> {
   let r: Response
   try {
     r = await fetch(path, init)
@@ -50,7 +67,9 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     try { body = (await r.json()) as ErrorBody } catch { /* non-JSON body (proxy page, empty 502) */ }
     throw new ApiError(r.status, body.detail ?? r.statusText, body)
   }
-  return r.json()
+  let body: unknown
+  try { body = await r.json() } catch { throw new ApiError(r.status, 'The server sent a response that is not JSON', { code: 'invalid_response', retryable: false }) }
+  return check(schema, body, path.split('?')[0])
 }
 const post = (body: unknown, signal?: AbortSignal): RequestInit => ({
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
@@ -60,7 +79,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export async function searchTickers(q: string, signal?: AbortSignal): Promise<TickerHit[]> {
   if (FIX) return [{ ticker: 'AAPL', name: 'Apple Inc.' }, { ticker: 'AMZN', name: 'Amazon.com Inc.' }, { ticker: 'MSFT', name: 'Microsoft Corp.' }, { ticker: 'JPM', name: 'JPMorgan Chase & Co.' }, { ticker: 'SOFI', name: 'SoFi Technologies, Inc.' }]
     .filter((t) => (t.ticker + t.name).toLowerCase().includes(q.toLowerCase()))
-  return req(`/api/tickers/search?q=${encodeURIComponent(q)}`, { signal })
+  return req(`/api/tickers/search?q=${encodeURIComponent(q)}`, S.searchResponse, { signal })
 }
 
 export async function getCompany(ticker: string, signal?: AbortSignal): Promise<Company> {
@@ -70,11 +89,11 @@ export async function getCompany(ticker: string, signal?: AbortSignal): Promise<
     if (ticker === 'NOPE') throw new ApiError(404, `Unknown ticker ${ticker}`, { code: 'ticker_not_found', retryable: false })
     if (ticker === 'SPY') throw new ApiError(404, 'no_financials: no financial statements', { code: 'no_financials', retryable: false })
     if (ticker === 'DOWN') throw new ApiError(503, 'edgar_unavailable: SEC EDGAR did not respond', { code: 'edgar_unavailable', retryable: true })
-    if (ticker === 'JPM') return (await import('../fixtures/company-ri.json')).default as unknown as Company
-    if (ticker === 'SOFI') return (await import('../fixtures/company-ri-sofi.json')).default as unknown as Company
-    return { ...((await import('../fixtures/company.json')).default as unknown as Company), ticker } as Company
+    if (ticker === 'JPM') return check(S.companyResponse, (await import('../fixtures/company-ri.json')).default, 'fixture company-ri.json')
+    if (ticker === 'SOFI') return check(S.companyResponse, (await import('../fixtures/company-ri-sofi.json')).default, 'fixture company-ri-sofi.json')
+    return check(S.companyResponse, { ...(await import('../fixtures/company.json')).default, ticker }, 'fixture company.json')
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}`, { signal })
+  return req(`/api/companies/${encodeURIComponent(ticker)}`, S.companyResponse, { signal })
 }
 
 /** Re-check SEC and prices for one company and rebuild it; resolves to the new company payload. */
@@ -84,7 +103,7 @@ export async function refreshCompany(ticker: string): Promise<Company> {
     const c = await getCompany(ticker)
     return c.status === 'ready' && c.data_version ? { ...c, data_version: { ...c.data_version, fundamentals_as_of: new Date().toISOString() } } : c
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/refresh`, { method: 'POST' })
+  return req(`/api/companies/${encodeURIComponent(ticker)}/refresh`, S.refreshResponse, { method: 'POST' })
 }
 
 export async function getValuation(ticker: string, assumptions: Assumptions, signal?: AbortSignal): Promise<ValuationResult> {
@@ -92,9 +111,9 @@ export async function getValuation(ticker: string, assumptions: Assumptions, sig
     await sleep(120)
     if (assumptions.terminal_growth > assumptions.risk_free && assumptions.terminal_method === 'gordon')
       throw new ApiError(422, [{ loc: ['body', 'assumptions'], msg: 'terminal_growth must not exceed the risk-free rate' }])
-    return (await import('../fixtures/valuation.json')).default as unknown as ValuationResult
+    return check(S.ValuationResult, (await import('../fixtures/valuation.json')).default, 'fixture valuation.json')
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?reverse=true`, post({ assumptions }, signal))
+  return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?reverse=true`, S.ValuationResult, post({ assumptions }, signal))
 }
 
 export async function getRIValuation(ticker: string, assumptions: RIAssumptions, signal?: AbortSignal): Promise<RIValuation> {
@@ -102,36 +121,36 @@ export async function getRIValuation(ticker: string, assumptions: RIAssumptions,
     await sleep(120)
     if (assumptions.terminal_growth > assumptions.risk_free || assumptions.cost_of_equity - assumptions.terminal_growth < 0.01)
       throw new ApiError(422, [{ loc: ['body', 'assumptions', 'terminal_growth'], msg: 'terminal_growth must be <= risk-free and at least 1pt below cost of equity' }])
-    return (await import('../fixtures/valuation-ri.json')).default as unknown as RIValuation
+    return check(S.RIResult, (await import('../fixtures/valuation-ri.json')).default, 'fixture valuation-ri.json')
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?reverse=true`, post({ assumptions }, signal))
+  return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?reverse=true`, S.RIResult, post({ assumptions }, signal))
 }
 
 export async function getSensitivity(ticker: string, body: SensitivityRequest, signal?: AbortSignal): Promise<SensitivityGrid> {
   if (FIX) {
     await sleep(150)
-    if (body.model === 'ri') return (await import('../fixtures/sensitivity-ri.json')).default as unknown as SensitivityGrid
-    return (await import('../fixtures/sensitivity.json')).default as unknown as SensitivityGrid
+    if (body.model === 'ri') return check(S.SensitivityGrid, (await import('../fixtures/sensitivity-ri.json')).default, 'fixture sensitivity-ri.json')
+    return check(S.SensitivityGrid, (await import('../fixtures/sensitivity.json')).default, 'fixture sensitivity.json')
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/sensitivity`, post(body, signal))
+  return req(`/api/companies/${encodeURIComponent(ticker)}/sensitivity`, S.sensResponse, post(body, signal))
 }
 
 export async function getMCDefaults(ticker: string, assumptions: Assumptions | RIAssumptions, model: Model = 'fcff', signal?: AbortSignal): Promise<MCConfig> {
   if (FIX) {
     await sleep(100)
-    if (model === 'ri') return (await import('../fixtures/mc-config-ri.json')).default as unknown as MCConfig
-    return (await import('../fixtures/mc-config.json')).default as unknown as MCConfig
+    if (model === 'ri') return check(S.MCConfig, (await import('../fixtures/mc-config-ri.json')).default, 'fixture mc-config-ri.json')
+    return check(S.MCConfig, (await import('../fixtures/mc-config.json')).default, 'fixture mc-config.json')
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/montecarlo/defaults`, post({ assumptions, ...(model === 'ri' && { model }) }, signal))
+  return req(`/api/companies/${encodeURIComponent(ticker)}/montecarlo/defaults`, S.mcDefaultsResponse, post({ assumptions, ...(model === 'ri' && { model }) }, signal))
 }
 
 export async function runMC(ticker: string, body: { model?: Model; assumptions: Assumptions | RIAssumptions; config: MCConfig; n: number; seed: number }, signal?: AbortSignal): Promise<MCResult> {
   if (FIX) {
     await sleep(500)
-    const r = (await import(body.model === 'ri' ? '../fixtures/mc-result-ri.json' : '../fixtures/mc-result.json')).default as unknown as MCResult
+    const r = check(S.MCResult, (await import(body.model === 'ri' ? '../fixtures/mc-result-ri.json' : '../fixtures/mc-result.json')).default, 'fixture mc-result.json')
     return { ...r, n: body.n, seed: body.seed, config: body.config }
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/montecarlo`, post(body, signal))
+  return req(`/api/companies/${encodeURIComponent(ticker)}/montecarlo`, S.mcResponse, post(body, signal))
 }
 
 /** With `assumptions` (the user's live DCF or RI inputs) the DCF side of the blend is valued from them (POST, #10);
@@ -139,16 +158,16 @@ export async function runMC(ticker: string, body: { model?: Model; assumptions: 
 export async function getRelative(ticker: string, dcfWeight: number, signal?: AbortSignal, assumptions?: Assumptions | RIAssumptions | null): Promise<Relative> {
   if (FIX) {
     await sleep(600)
-    if (ticker === 'JPM' || ticker === 'SOFI') return { ...((await import('../fixtures/relative-ri.json')).default as unknown as Relative), ticker } as Relative
-    return { ...((await import('../fixtures/relative.json')).default as unknown as Relative), ticker } as Relative
+    if (ticker === 'JPM' || ticker === 'SOFI') return check(S.relativeViewResponse, { ...(await import('../fixtures/relative-ri.json')).default, ticker }, 'fixture relative-ri.json')
+    return check(S.relativeViewResponse, { ...(await import('../fixtures/relative.json')).default, ticker }, 'fixture relative.json')
   }
-  if (assumptions) return req(`/api/companies/${encodeURIComponent(ticker)}/relative`, post({ assumptions, dcf_weight: dcfWeight }, signal))
-  return req(`/api/companies/${encodeURIComponent(ticker)}/relative?dcf_weight=${dcfWeight}`, { signal })
+  if (assumptions) return req(`/api/companies/${encodeURIComponent(ticker)}/relative`, S.relativeLiveResponse, post({ assumptions, dcf_weight: dcfWeight }, signal))
+  return req(`/api/companies/${encodeURIComponent(ticker)}/relative?dcf_weight=${dcfWeight}`, S.relativeViewResponse, { signal })
 }
 
 export async function putPeers(ticker: string, tickers: string[] | null): Promise<PeersPut> {
   if (FIX) { await sleep(800); return { source: tickers?.length ? 'custom' : 'default', override: tickers?.length ? tickers : null } }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/peers`, {
+  return req(`/api/companies/${encodeURIComponent(ticker)}/peers`, S.putPeersResponse, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tickers }),
   })
 }
@@ -157,7 +176,7 @@ const fixtureSnapshots: Snapshot[] = []
 
 export async function listSnapshots(ticker: string, signal?: AbortSignal): Promise<Snapshot[]> {
   if (FIX) { await sleep(150); return fixtureSnapshots.filter((s) => s.ticker === ticker) }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/snapshots?limit=20`, { signal })
+  return req(`/api/companies/${encodeURIComponent(ticker)}/snapshots?limit=20`, S.listSnapshotsResponse, { signal })
 }
 
 /** The server recomputes the value from the assumptions; the client never sends a value. */
@@ -169,7 +188,7 @@ export async function createSnapshot(ticker: string, assumptions: Assumptions | 
     fixtureSnapshots.unshift(s)
     return s
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/snapshots`, post({ assumptions, ...(label && { label }) }))
+  return req(`/api/companies/${encodeURIComponent(ticker)}/snapshots`, S.createSnapshotResponse, post({ assumptions, ...(label && { label }) }))
 }
 
 /** Re-run a snapshot's assumptions on today's data and attribute the change. */
@@ -188,7 +207,7 @@ export async function rerunSnapshot(id: string): Promise<Rerun> {
       mos_value_effect: s.price ? (1 - s.price / now) - (1 - s.price / a) : null, mos_price_effect: s.price ? (1 - 190 / now) - (1 - s.price / now) : null,
       defaults_value_now: now * 0.97, notes: [] }
   }
-  return req(`/api/snapshots/${encodeURIComponent(id)}/rerun`, { method: 'POST' })
+  return req(`/api/snapshots/${encodeURIComponent(id)}/rerun`, S.rerunSnapshotResponse, { method: 'POST' })
 }
 
 // ---- watchlist (one list per install) ----
@@ -196,7 +215,7 @@ const fixtureWatch: WatchRow[] = []
 
 export async function getWatchlist(signal?: AbortSignal): Promise<Watchlist> {
   if (FIX) { await sleep(150); return { rows: [...fixtureWatch], theses: 0, kept_current: 0 } }
-  return req('/api/watchlist', { signal })
+  return req('/api/watchlist', S.getWatchlistResponse, { signal })
 }
 
 /** Idempotent: adding a watched ticker returns its row unchanged. */
@@ -210,7 +229,7 @@ export async function watch(ticker: string): Promise<WatchRow> {
     fixtureWatch.push(r)
     return r
   }
-  return req(`/api/watchlist/${encodeURIComponent(ticker)}`, { method: 'PUT' })
+  return req(`/api/watchlist/${encodeURIComponent(ticker)}`, S.addToWatchlistResponse, { method: 'PUT' })
 }
 
 /** Removing a ticker that is not watched is not an error. */
@@ -228,7 +247,7 @@ export async function markSeen(ticker: string): Promise<WatchRow> {
     Object.assign(r, { seen_filing: r.latest_filing, new_filing: false })
     return r
   }
-  return req(`/api/watchlist/${encodeURIComponent(ticker)}/seen`, { method: 'POST' })
+  return req(`/api/watchlist/${encodeURIComponent(ticker)}/seen`, S.markWatchlistSeenResponse, { method: 'POST' })
 }
 
 // ---- named scenarios (saved assumption sets) ----
@@ -238,7 +257,7 @@ const dupMsg = (name: string) => `a scenario named '${name}' already exists for 
 
 export async function listScenarios(ticker: string, signal?: AbortSignal): Promise<SavedScenario[]> {
   if (FIX) { await sleep(120); return fixtureScenarios.filter((s) => s.ticker === ticker) }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/scenarios`, { signal })
+  return req(`/api/companies/${encodeURIComponent(ticker)}/scenarios`, S.listScenariosResponse, { signal })
 }
 
 /** Throws ApiError with status 409 when the name is already used for this company. */
@@ -251,7 +270,7 @@ export async function createScenario(ticker: string, name: string, assumptions: 
     fixtureScenarios.unshift(s)
     return s
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/scenarios`, post({ name, assumptions }))
+  return req(`/api/companies/${encodeURIComponent(ticker)}/scenarios`, S.createScenarioResponse, post({ name, assumptions }))
 }
 
 export async function updateScenario(id: string, patch: { name?: string; assumptions?: Assumptions | RIAssumptions }): Promise<SavedScenario> {
@@ -263,7 +282,7 @@ export async function updateScenario(id: string, patch: { name?: string; assumpt
     Object.assign(s, patch, { updated_at: new Date().toISOString() })
     return { ...s }
   }
-  return req(`/api/scenarios/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
+  return req(`/api/scenarios/${encodeURIComponent(id)}`, S.updateScenarioResponse, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
 }
 
 /** Deleting an already-deleted scenario is not an error. */
@@ -279,11 +298,11 @@ export async function deleteScenario(id: string): Promise<void> {
 }
 
 export async function getBaseRates(ticker: string, signal?: AbortSignal): Promise<CompanyBaseRates> {
-  if (FIX) return (await import('../fixtures/baserates.json')).default as unknown as CompanyBaseRates
-  return req(`/api/companies/${encodeURIComponent(ticker)}/baserates`, { signal })
+  if (FIX) return check(S.CompanyBaseRatesOut, (await import('../fixtures/baserates.json')).default, 'fixture baserates.json')
+  return req(`/api/companies/${encodeURIComponent(ticker)}/baserates`, S.companyBaseratesResponse, { signal })
 }
 
 export async function getFinancials(ticker: string, signal?: AbortSignal): Promise<Financials> {
-  if (FIX) return { ...((await import('../fixtures/financials.json')).default as unknown as Financials), ticker }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/financials`, { signal })
+  if (FIX) return check(S.FinancialsOut, { ...(await import('../fixtures/financials.json')).default, ticker }, 'fixture financials.json')
+  return req(`/api/companies/${encodeURIComponent(ticker)}/financials`, S.financialsResponse, { signal })
 }

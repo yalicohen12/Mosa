@@ -14,7 +14,7 @@ import { DataQualityBadge } from './Notes'
 import { ScenarioChips, ScenarioStatus } from './ScenarioStatus'
 
 interface Props {
-  company: { ticker: string; name: string; sector: string; industry: string; as_of: string; price: number; reliability?: Reliability | null; scenario_values: Record<Origin | 'blended', number> }
+  company: { ticker: string; name: string; sector: string | null; industry: string | null; as_of: string; price: number; reliability?: Reliability | null; scenario_values: Record<Origin | 'blended', number> }
   notes: Note[]
   /** "DCF value" / "RI value" */
   valueLabel: string
@@ -39,7 +39,7 @@ export function CompanyHeaderView({ company, notes, valueLabel, value, upside, m
     <header id="verdict-anchor" className="grid grid-cols-[1fr_auto_auto] items-center gap-x-7 gap-y-3 rounded-[10px] border border-border bg-card px-[18px] py-3.5 max-[1099px]:grid-cols-1">
       <div>
         <h1 className="text-2xl font-semibold">{company.ticker} <span className="text-base font-normal text-muted-foreground">{company.name}</span></h1>
-        <div className="mt-0.5 text-[.85rem] text-muted-foreground">{company.sector} · {company.industry} · as of {company.as_of} <DataQualityBadge notes={notes} reliability={company.reliability} /></div>
+        <div className="mt-0.5 text-[.85rem] text-muted-foreground">{[company.sector, company.industry, `as of ${company.as_of}`].filter(Boolean).join(' · ')} <DataQualityBadge notes={notes} reliability={company.reliability} /></div>
       </div>
       <Stat label="Price"><strong className="text-[1.15rem] tabular-nums">{fmtUsd(company.price)}</strong></Stat>
       <div className="flex flex-wrap items-center justify-end gap-1.5 max-[1099px]:justify-start">

@@ -5,7 +5,7 @@ import { axisName, fieldAxisMin, fieldRows, multBars, multHeight, multsFor, pcti
 describe('peer editor draft', () => {
   const peers = (source: 'default' | 'custom') => ({
     source, stats: {} as never,
-    rows: [{ ticker: 'MSFT', name: 'MSFT', price: 1, market_cap: 1, multiples: {} as never }],
+    rows: [{ ticker: 'MSFT', name: 'MSFT', price: 1, market_cap: 1, multiples: {} as never, flags: [] }],
     skipped: [{ ticker: 'NEWCO', reason: 'no TTM/annual revenue' }],
   })
   it('keeps skipped tickers of a saved custom set, so the next Apply does not drop them', () => {
@@ -15,7 +15,7 @@ describe('peer editor draft', () => {
 })
 
 describe('multBars', () => {
-  const row = (ticker: string, pe: number | null) => ({ ticker, name: ticker, price: 1, market_cap: 1, multiples: { pe } as never })
+  const row = (ticker: string, pe: number | null) => ({ ticker, name: ticker, price: 1, market_cap: 1, multiples: { pe } as never, flags: [] })
   it('sorts high to low, drops n/m peers and a non-positive target', () => {
     const bars = multBars('X', 20, [row('A', 10), row('B', null), row('C', 30), row('D', -4)], 'pe')
     expect(bars.map((b) => b.ticker)).toEqual(['C', 'X', 'A'])

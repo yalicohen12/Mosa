@@ -29,6 +29,8 @@ interface Props {
   tvBadge?: ReactNode
   /** The current inputs were rejected: the numbers are from the last valid inputs. */
   invalid?: boolean
+  /** a first-frame estimate while a WACC / terminal-growth drag waits for the server (#69); shown with "≈" */
+  estimate?: number | null
   store: { scenario: ScenarioName; origin: Origin; prev: unknown; undo: () => void; reset: () => void; applyScenario: (s: Origin) => void }
 }
 
@@ -36,12 +38,13 @@ const Stat = ({ label, children }: { label: ReactNode; children: ReactNode }) =>
 const FlashStat = ({ label, value, children }: { label: ReactNode; value?: number | null; children: ReactNode }) => <Flash value={value} className="flex flex-col"><Sub>{label}</Sub>{children}</Flash>
 
 /** Company header shared by both valuation models: identity, price, scenario switch, headline numbers. */
-export function CompanyHeaderView({ company, notes, model, value, upside, mos, tvBadge, invalid, store }: Props) {
+export function CompanyHeaderView({ company, notes, model, value, upside, mos, tvBadge, invalid, store, estimate }: Props) {
   const sv = company.scenario_values
   const nm = company.reliability?.level === 'unusable' // no colour that reads as a verdict
   const tone = (n: number | null | undefined) => (nm ? '' : upsideClass(n))
   const label = valueName(store.scenario)
   const [weights, setWeights] = useWeights(company.ticker)
+  const est = estimate != null && !invalid
   return (
     <header id="verdict-anchor" className="grid grid-cols-[1fr_auto_auto] items-center gap-x-7 gap-y-3 rounded-[10px] border border-border bg-card px-[18px] py-3.5 max-[1099px]:grid-cols-1">
       <div>
@@ -59,7 +62,8 @@ export function CompanyHeaderView({ company, notes, model, value, upside, mos, t
       <ScenarioStatus scenario={store.scenario} origin={store.origin} canUndo={!!store.prev} onUndo={store.undo} onResetScenario={store.reset} />
       <div className={cn('col-span-full flex flex-wrap items-center gap-x-[22px] gap-y-2 border-t border-border pt-2.5', invalid && '[&>:not([data-keep])]:opacity-50')}>
         {invalid && <Badge variant="warn" data-keep="">Last valid inputs</Badge>}
-        <FlashStat label={<>{label} <span className="font-normal opacity-80">· {MODEL_NAME[model]}</span><HowLink to={model === 'ri' ? METHOD.ri : METHOD.dcf} what={`the ${label.toLowerCase()}`} /></>} value={value}><strong className="text-[1.7rem] tabular-nums"><AnimatedNumber value={value} format={fmtUsd} spring={SPRING.track} /></strong></FlashStat>
+        <FlashStat label={<>{label} <span className="font-normal opacity-80">· {MODEL_NAME[model]}</span><HowLink to={model === 'ri' ? METHOD.ri : METHOD.dcf} what={`the ${label.toLowerCase()}`} /></>} value={value}><strong className="text-[1.7rem] tabular-nums">{est && <span aria-hidden="true">≈</span>}<AnimatedNumber value={est ? estimate : value} format={fmtUsd} spring={SPRING.track} /></strong></FlashStat>
+        {est && <Badge data-keep="" title="Read off the sensitivity grid until the server's value arrives">Estimate<span className="sr-only"> from the sensitivity grid, confirming</span></Badge>}
         <Stat label="Upside"><strong className={cn('text-[1.15rem] tabular-nums', tone(upside))}><AnimatedNumber value={upside} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></strong></Stat>
         <Stat label={<>Margin of safety<HowLink to={METHOD.verdict} what="the margin of safety" /></>}><strong className={cn('text-[1.15rem] tabular-nums', tone(mos))}><AnimatedNumber value={mos} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></strong></Stat>
         {tvBadge && <Badge variant="warn">{tvBadge}</Badge>}

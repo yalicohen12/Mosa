@@ -1,4 +1,6 @@
 import { InlineDisclaimer } from './Disclaimer'
+import { METHOD } from '../methodAnchors'
+import { HowLink } from './HowLink'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, putPeers } from '../api/client'
@@ -132,7 +134,7 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
   const ref = useEChart(option)
   return (
     <ChartFrame
-      chartRef={ref} option={option} title="Football field" sub="per-share value; tick = median / base" height={rows.length * 34 + 64}
+      chartRef={ref} option={option} title="Football field" sub={<>per-share value; tick = median / base<HowLink to={METHOD.relative} what="the football field" /></>} height={rows.length * 34 + 64}
       aria={`Football field of value ranges for ${r.ticker} against price ${fmtUsd(r.price)}`}
     >
       <div className="mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-[.78rem] text-muted-foreground">

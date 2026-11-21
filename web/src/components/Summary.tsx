@@ -14,6 +14,8 @@ import type { SummaryVM } from '../summary'
 import { VERDICT_LABEL, type VerdictKind } from '../verdict'
 import { MOS_OVERVALUED, MOS_UNDERVALUED } from '../verdictConfig'
 import { Sub } from './Bits'
+import { METHOD } from '../methodAnchors'
+import { HowLink } from './HowLink'
 import { DataQualityBadge, WarningsPanel } from './Notes'
 import { Num } from './Num'
 
@@ -56,7 +58,7 @@ export function RangeBar({ vm }: { vm: SummaryVM }) {
   )
 }
 
-const Stat = ({ label, children }: { label: string; children: ReactNode }) => <div className="flex flex-col"><Sub>{label}</Sub>{children}</div>
+const Stat = ({ label, children }: { label: ReactNode; children: ReactNode }) => <div className="flex flex-col"><Sub>{label}</Sub>{children}</div>
 
 /** The verdict first: identity, headline value with its verdict, the range, one sentence, the caveat. */
 export function VerdictHero({ vm, notes, controls }: { vm: SummaryVM; notes: Note[]; controls?: ReactNode }) {
@@ -76,12 +78,12 @@ export function VerdictHero({ vm, notes, controls }: { vm: SummaryVM; notes: Not
         <>
           <div className="mt-4 flex flex-wrap items-end gap-x-7 gap-y-3">
             <div className="flex flex-col items-start gap-1">
-              <Sub>{vm.valueName} <span className="sr-only">per share</span></Sub>
+              <Sub>{vm.valueName} <span className="sr-only">per share</span><HowLink to={vm.model === 'ri' ? METHOD.ri : METHOD.dcf} what={`the ${vm.valueName.toLowerCase()}`} /></Sub>
               <Num value={vm.value} className="text-[2.5rem] font-semibold leading-none tabular-nums" />
             </div>
             <VerdictChip kind={v.kind} className="mb-1 px-3.5 py-1.5 text-base" />
             <Stat label="Price"><strong className="text-[1.15rem] tabular-nums">{fmtUsd(vm.price)}</strong></Stat>
-            <Stat label="Margin of safety"><strong className="text-[1.15rem] tabular-nums">{fmtSignedPct(v.mos, 0)}</strong></Stat>
+            <Stat label={<>Margin of safety<HowLink to={METHOD.verdict} what="the margin of safety" /></>}><strong className="text-[1.15rem] tabular-nums">{fmtSignedPct(v.mos, 0)}</strong></Stat>
             <Stat label="Upside"><strong className="text-[1.15rem] tabular-nums">{fmtSignedPct(v.upside, 0)}</strong></Stat>
           </div>
           {v.low && (

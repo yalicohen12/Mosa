@@ -10,6 +10,8 @@ import type { Origin } from '../urlstate'
 import { AnimatedNumber, SPRING } from '../motion'
 import { Flash } from '../motion/Flash'
 import { Sub } from './Bits'
+import { METHOD } from '../methodAnchors'
+import { HowLink } from './HowLink'
 import { DataQualityBadge } from './Notes'
 import { ScenarioChips, ScenarioStatus } from './ScenarioStatus'
 
@@ -27,8 +29,8 @@ interface Props {
   store: { scenario: ScenarioName; origin: Origin; prev: unknown; undo: () => void; reset: () => void; applyScenario: (s: Origin) => void }
 }
 
-const Stat = ({ label, children }: { label: string; children: ReactNode }) => <div className="flex flex-col"><Sub>{label}</Sub>{children}</div>
-const FlashStat = ({ label, value, children }: { label: string; value?: number | null; children: ReactNode }) => <Flash value={value} className="flex flex-col"><Sub>{label}</Sub>{children}</Flash>
+const Stat = ({ label, children }: { label: ReactNode; children: ReactNode }) => <div className="flex flex-col"><Sub>{label}</Sub>{children}</div>
+const FlashStat = ({ label, value, children }: { label: ReactNode; value?: number | null; children: ReactNode }) => <Flash value={value} className="flex flex-col"><Sub>{label}</Sub>{children}</Flash>
 
 /** Company header shared by both valuation models: identity, price, scenario switch, headline numbers. */
 export function CompanyHeaderView({ company, notes, valueLabel, value, upside, mos, tvBadge, invalid, store }: Props) {
@@ -52,9 +54,9 @@ export function CompanyHeaderView({ company, notes, valueLabel, value, upside, m
       <ScenarioStatus scenario={store.scenario} origin={store.origin} canUndo={!!store.prev} onUndo={store.undo} onResetScenario={store.reset} />
       <div className={cn('col-span-full flex flex-wrap items-center gap-x-[22px] gap-y-2 border-t border-border pt-2.5', invalid && '[&>:not([data-keep])]:opacity-50')}>
         {invalid && <Badge variant="warn" data-keep="">Last valid inputs</Badge>}
-        <FlashStat label={valueLabel} value={value}><strong className="text-[1.7rem] tabular-nums"><AnimatedNumber value={value} format={fmtUsd} spring={SPRING.track} /></strong></FlashStat>
+        <FlashStat label={<>{valueLabel}<HowLink to={valueLabel.startsWith('RI') ? METHOD.ri : METHOD.dcf} what={`the ${valueLabel}`} /></>} value={value}><strong className="text-[1.7rem] tabular-nums"><AnimatedNumber value={value} format={fmtUsd} spring={SPRING.track} /></strong></FlashStat>
         <Stat label="Upside"><strong className={cn('text-[1.15rem] tabular-nums', tone(upside))}><AnimatedNumber value={upside} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></strong></Stat>
-        <Stat label="Margin of safety"><strong className={cn('text-[1.15rem] tabular-nums', tone(mos))}><AnimatedNumber value={mos} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></strong></Stat>
+        <Stat label={<>Margin of safety<HowLink to={METHOD.verdict} what="the margin of safety" /></>}><strong className={cn('text-[1.15rem] tabular-nums', tone(mos))}><AnimatedNumber value={mos} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></strong></Stat>
         {tvBadge && <Badge variant="warn">{tvBadge}</Badge>}
       </div>
     </header>

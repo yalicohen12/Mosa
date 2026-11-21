@@ -5,10 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel
 
-from app.api.errors import from_data_error
-from app.data import service as data_service
-from app.data.errors import DataError
-from app.data.models import Fundamentals
+from app.api.deps import ContainerDep
 from app.services.financials import LINES, Column, FinancialsService
 
 router = APIRouter(prefix="/api", tags=["financials"])
@@ -56,15 +53,9 @@ class FinancialsOut(BaseModel):
     notes: list[NoteOut]
 
 
-def _load(ticker: str) -> Fundamentals:
-    try:
-        return data_service.get_fundamentals(ticker.upper())
-    except DataError as e:
-        raise from_data_error(e) from e
-
-
-def financials_service() -> FinancialsService:
-    return FinancialsService(_load)
+def financials_service(c: ContainerDep) -> FinancialsService:
+    """Data errors (unknown ticker, SEC outage) propagate to the global handler: 404 / 503."""
+    return FinancialsService(lambda t: c.market.fundamentals(t.upper()))
 
 
 Service = Annotated[FinancialsService, Depends(financials_service)]

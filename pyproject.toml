@@ -1,0 +1,33 @@
+[project]
+name = "mosa"
+version = "0.1.0"
+description = "Self-hosted margin-of-safety stock valuation: scenario DCF, relative valuation and Monte Carlo on free data"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runtime dependencies. Versions are pinned in uv.lock (`uv sync`); requirements.txt is exported from it for pip.
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.6,<3",
+    "numpy",
+    "pandas",
+    "scipy",
+    "yfinance",
+    "httpx",
+    "mcp>=2.3,<3",
+    "openpyxl",
+]
+
+[dependency-groups]
+# Installed by default with `uv sync`; Docker uses `--no-dev`.
+dev = [
+    "pytest",
+    "hypothesis",
+    "formulas",  # evaluates the exported workbook against the engine (#117)
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+]
+
+[tool.uv]
+package = false  # an application, not a library: no build step, `app` runs from the repo root

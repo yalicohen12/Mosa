@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from mcp.server.transport_security import TransportSecuritySettings
@@ -21,7 +22,8 @@ from app.api.events import router as events_router
 from app.api.export import router as export_router
 from app.api.financials import router as financials_router
 from app.api.limits import BodySizeLimit
-from app.api.models import Health
+from app.api.models import Health, Readiness
+from app.api.observability import RequestContext
 from app.api.relative import router as relative_router
 from app.api.routes import router
 from app.api.scenarios import router as scenarios_router
@@ -29,7 +31,9 @@ from app.api.snapshots import router as snapshots_router
 from app.api.system import router as system_router
 from app.api.valuation_file import router as valuation_file_router
 from app.api.watchlist import router as watchlist_router
-from app.core import db
+from app.core import db, readiness
+from app.core.observability import configure_logging
+from app.core.settings import get_settings
 from app.mcp_server.server import build_server, default_tools
 
 
@@ -78,9 +82,11 @@ def _operation_id(route: APIRoute) -> str:
     return route.name
 
 
+configure_logging(get_settings().log_level, get_settings().log_format)
 app = FastAPI(title="Mosa", lifespan=lifespan, generate_unique_id_function=_operation_id)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
 app.add_middleware(BodySizeLimit)  # 413 over 64 kB (#36)
+app.add_middleware(RequestContext)  # outermost: X-Request-ID and Server-Timing even on 400/413 from the guards above (#43)
 errors.install(app)
 app.include_router(router)
 app.include_router(relative_router)
@@ -98,7 +104,16 @@ app.mount("/mcp", mcp_mount)
 
 @app.get("/api/health", response_model=Health)
 def health():
+    """Liveness: the process is up. Use /api/ready to know whether it can serve requests."""
     return {"ok": True}
+
+
+@app.get("/api/ready", response_model=Readiness, responses={503: {"model": Readiness, "description": "a required check failed"}})
+def ready():
+    """Readiness: DATA_DIR writable and mosa.db migrated (required); SEC identity (advisory). 503 with reasons if not ready."""
+    cs = readiness.checks()
+    body = {"ready": readiness.is_ready(cs), "checks": [vars(c) for c in cs]}
+    return body if body["ready"] else JSONResponse(Readiness.model_validate(body).model_dump(), status_code=503)
 
 
 # static file types: a miss on one of these is a real 404 (tickers such as BRK.B contain dots, so "has a dot" is not enough)

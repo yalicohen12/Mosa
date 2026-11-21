@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 
 import httpx
 
+from app.core import observability as obs
 from app.data import cache
 from app.data.models import Flag, RatePoint, Rates
 
@@ -54,7 +55,8 @@ def parse_treasury(text: str) -> dict[str, tuple[date, float]]:
 
 
 def fetch_fred() -> dict[str, tuple[date, float]]:
-    r = httpx.get(FRED_URL, timeout=30, follow_redirects=True)  # FRED stalls on custom User-Agents; httpx default works
+    with obs.timed_upstream("fred") as up:
+        r = up.done(httpx.get(FRED_URL, timeout=30, follow_redirects=True))  # FRED stalls on custom User-Agents; httpx default works
     r.raise_for_status()
     return parse_fred_multi(r.text)
 
@@ -62,7 +64,8 @@ def fetch_fred() -> dict[str, tuple[date, float]]:
 def fetch_treasury(today: date | None = None) -> dict[str, tuple[date, float]]:
     today = today or date.today()
     for d in (today, today.replace(day=1) - timedelta(days=1)):  # early in a month the current file can be empty
-        r = httpx.get(TREASURY_URL.format(ym=d.strftime("%Y%m")), timeout=30, follow_redirects=True)
+        with obs.timed_upstream("treasury") as up:
+            r = up.done(httpx.get(TREASURY_URL.format(ym=d.strftime("%Y%m")), timeout=30, follow_redirects=True))
         r.raise_for_status()
         if got := parse_treasury(r.text):
             return got

@@ -159,6 +159,10 @@ export const RIRow = z.object({ "year": z.int(), "roe": z.number(), "bv_open": z
 export type RIRow = z.infer<typeof RIRow>
 export const RIResult = z.object({ "value_per_share": z.number(), "bv0": z.number(), "tv_pv": z.number(), "tv_share": z.nullable(z.number()), "rows": z.array(RIRow), "price": z.optional(z.nullable(z.number())), "upside": z.optional(z.nullable(z.number())), "margin_of_safety": z.optional(z.nullable(z.number())), "reverse": z.optional(z.nullable(z.record(z.string(), ReverseSolve))), "warnings": z.array(z.string()) })
 export type RIResult = z.infer<typeof RIResult>
+export const ReadinessCheck = z.object({ "name": z.string(), "ok": z.boolean(), "required": z.boolean(), "detail": z.string() })
+export type ReadinessCheck = z.infer<typeof ReadinessCheck>
+export const Readiness = z.object({ "ready": z.boolean(), "checks": z.array(ReadinessCheck) })
+export type Readiness = z.infer<typeof Readiness>
 export const RedFlagOut = z.object({ "filed": z.string(), "title": z.string(), "url": z.string() })
 export type RedFlagOut = z.infer<typeof RedFlagOut>
 export const RelativeNotReady = z.object({ "status": z.literal("unsupported"), "reason": z.string(), "ticker": z.string(), "name": z.optional(z.nullable(z.string())), "sector_model": z.optional(z.nullable(z.string())) })
@@ -280,6 +284,9 @@ export type ExportValuationFileResponse = z.infer<typeof exportValuationFileResp
 /** GET /api/health */
 export const healthResponse = Health
 export type HealthResponse = z.infer<typeof healthResponse>
+/** GET /api/ready */
+export const readyResponse = Readiness
+export type ReadyResponse = z.infer<typeof readyResponse>
 /** PUT /api/scenarios/{scenario_id} */
 export const updateScenarioResponse = ScenarioOut
 export type UpdateScenarioResponse = z.infer<typeof updateScenarioResponse>

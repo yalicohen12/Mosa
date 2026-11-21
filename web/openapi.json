@@ -3796,6 +3796,57 @@
         "title": "RatePointOut",
         "type": "object"
       },
+      "Readiness": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ReadinessCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready",
+          "checks"
+        ],
+        "title": "Readiness",
+        "type": "object"
+      },
+      "ReadinessCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "ok",
+          "required",
+          "detail"
+        ],
+        "title": "ReadinessCheck",
+        "type": "object"
+      },
       "RedFlagOut": {
         "properties": {
           "filed": {
@@ -7143,6 +7194,7 @@
     },
     "/api/health": {
       "get": {
+        "description": "Liveness: the process is up. Use /api/ready to know whether it can serve requests.",
         "operationId": "health",
         "responses": {
           "200": {
@@ -7157,6 +7209,35 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/ready": {
+      "get": {
+        "description": "Readiness: DATA_DIR writable and mosa.db migrated (required); SEC identity (advisory). 503 with reasons if not ready.",
+        "operationId": "ready",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            },
+            "description": "a required check failed"
+          }
+        },
+        "summary": "Ready"
       }
     },
     "/api/scenarios/{scenario_id}": {

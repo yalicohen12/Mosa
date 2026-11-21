@@ -283,6 +283,18 @@ class Health(Strict):
     ok: bool
 
 
+class ReadinessCheck(Strict):
+    name: str
+    ok: bool
+    required: bool  # a failed required check makes the process not ready (503); advisory checks only inform
+    detail: str
+
+
+class Readiness(Strict):
+    ready: bool
+    checks: list[ReadinessCheck]
+
+
 class RatePointOut(Strict):
     value: float   # decimal: 0.0425 = 4.25%
     as_of: str     # ISO date of the observation

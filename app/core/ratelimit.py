@@ -16,6 +16,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypeVar
 
+from app.core import observability as obs
+
 T = TypeVar("T")
 log = logging.getLogger("app.upstream")
 _buckets: weakref.WeakValueDictionary[str, TokenBucket] = weakref.WeakValueDictionary()
@@ -97,6 +99,7 @@ def call_with_backoff(bucket: TokenBucket, fn: Callable[[], T], *, tries: int = 
         try:
             out = fn()
         except Retryable as e:
+            obs.log_upstream(bucket.name, (time.monotonic() - t0) * 1000, error=str(e)[:200])
             if attempt == tries - 1:
                 bucket.stats.failures += 1
                 log.warning("%s: giving up after %d tries: %s", bucket.name, tries, e)
@@ -106,7 +109,10 @@ def call_with_backoff(bucket: TokenBucket, fn: Callable[[], T], *, tries: int = 
             log.info("%s: retry %d in %.1fs: %s", bucket.name, attempt + 1, delay, e)
             (sleep or time.sleep)(min(cap, delay))
             continue
-        log.debug("%s: ok in %.0f ms", bucket.name, (time.monotonic() - t0) * 1000)
+        status = getattr(out, "status_code", None)  # httpx responses; yfinance results have none
+        body = getattr(out, "content", None)
+        obs.log_upstream(bucket.name, (time.monotonic() - t0) * 1000, status=status if isinstance(status, int) else None,
+                         size=len(body) if isinstance(body, bytes) else None)
         return out
     raise RuntimeError("unreachable")
 

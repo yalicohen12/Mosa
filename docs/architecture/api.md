@@ -7,6 +7,7 @@ Thin layer: validate with pydantic, call data layer + engine, return JSON. Auto 
 | GET | `/api/tickers/search?q=` | Ticker/name lookup |
 | GET | `/api/companies/{ticker}` | Fundamentals, price history, data-quality flags, default assumptions, `data_version` |
 | POST | `/api/companies/{ticker}/valuation` | Body: `Assumptions` -> `ValuationResult` |
+| POST | `/api/companies/{ticker}/patch` | Body: `{assumptions, patch}` where `patch = {label, source, rationale?, ops: [{field, op: set\|add\|mul\|path_add\|path_set, value, years?}]}` -> `{assumptions, warnings, changes, value_before, value_after, delta, delta_pct, result}`. Values are clamped to the slider limits with a warning; a result that breaks a cross-field rule is 422 `invalid_patch`; residual-income companies 422 `patch_unsupported`. `?reverse=true` adds the reverse DCF to `result` (#98) |
 | POST | `/api/companies/{ticker}/sensitivity` | Body: assumptions + two params/ranges -> grid |
 | POST | `/api/companies/{ticker}/montecarlo` | Body: assumptions + distributions + n -> histogram, percentiles, P(value>price), tornado |
 | GET | `/api/companies/{ticker}/relative` | Multiples, history, peer comparison; DCF side from the default scenarios |

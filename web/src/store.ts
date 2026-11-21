@@ -67,6 +67,8 @@ interface AState<A, D extends Record<Origin, A>> {
   fromUrl: (url: UrlInit | null) => void
   /** Load a saved assumption set as custom edits on Base (undoable like a scenario click). */
   load: (a: A) => void
+  /** Take the result of an AssumptionPatch (#98) as custom edits on the current scenario; always undoable. */
+  applyPatch: (a: A) => void
   undo: () => void
   resetField: (field: keyof A) => void
   reset: () => void
@@ -124,6 +126,12 @@ function makeStore<A extends object, D extends Record<Origin, A>>(model: string,
         // fields added to the schema after the scenario was saved take today's Base default
         const a = { ...s.defaults.base, ...saved }
         put({ origin: 'base', scenario: modified(a, s.defaults.base) ? 'custom' : 'base', assumptions: a, prev: lost })
+      },
+      applyPatch: (patched) => {
+        const s = get()
+        if (!s.defaults || !s.assumptions) return
+        const prev = { scenario: s.scenario, origin: s.origin, assumptions: s.assumptions }
+        put({ scenario: modified(patched, s.defaults[s.origin]) ? 'custom' : s.origin, assumptions: patched, prev })
       },
       fromUrl: (url) => {
         const s = get()

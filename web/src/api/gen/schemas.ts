@@ -3,6 +3,10 @@
 import { z } from 'zod/mini'
 
 // ---- components
+export const PatchOp = z.object({ "field": z.enum(["horizon_years", "revenue_growth_y1", "revenue_growth_end", "ebit_margin_start", "ebit_margin_target", "margin_converge_years", "tax_rate", "da_pct_rev_start", "da_pct_rev_end", "capex_pct_rev_start", "capex_pct_rev_end", "nwc_pct_delta_rev", "sbc_pct_rev", "wacc_override", "risk_free", "beta", "equity_risk_premium", "specific_premium", "cost_of_debt_pretax", "debt_weight", "terminal_growth", "exit_ebitda_multiple", "growth_hold_years", "terminal_wacc_delta", "growth_path"]), "op": z.enum(["set", "add", "mul", "path_add", "path_set"]), "value": z.number(), "years": z.optional(z.nullable(z.array(z.int()))) })
+export type PatchOp = z.infer<typeof PatchOp>
+export const AssumptionPatch = z.object({ "label": z.string(), "ops": z.array(PatchOp), "source": z.enum(["user", "stress", "scenario", "agent", "import"]), "rationale": z.optional(z.nullable(z.string())) })
+export type AssumptionPatch = z.infer<typeof AssumptionPatch>
 export const Assumptions = z.object({ "horizon_years": z.int(), "revenue_growth_y1": z.number(), "revenue_growth_end": z.optional(z.nullable(z.number())), "growth_path": z.optional(z.nullable(z.array(z.number()))), "ebit_margin_start": z.number(), "ebit_margin_target": z.number(), "margin_converge_years": z.int(), "tax_rate": z.number(), "da_pct_rev_start": z.number(), "da_pct_rev_end": z.number(), "capex_pct_rev_start": z.number(), "capex_pct_rev_end": z.number(), "nwc_pct_delta_rev": z.number(), "sbc_pct_rev": z.number(), "sbc_treatment": z.enum(["expense", "addback"]), "wacc_override": z.optional(z.nullable(z.number())), "risk_free": z.number(), "beta": z.number(), "equity_risk_premium": z.number(), "specific_premium": z.number(), "cost_of_debt_pretax": z.number(), "debt_weight": z.number(), "terminal_method": z.enum(["gordon", "exit_multiple"]), "terminal_growth": z.number(), "exit_ebitda_multiple": z.number(), "mid_year": z.boolean(), "growth_hold_years": z.int(), "terminal_roic": z.optional(z.nullable(z.number())), "terminal_wacc_delta": z.number() })
 export type Assumptions = z.infer<typeof Assumptions>
 export const AxisSpec = z.object({ "param": z.enum(["wacc", "terminal_growth", "revenue_growth_y1", "ebit_margin_target", "exit_ebitda_multiple", "cost_of_equity", "roe_start", "roe_end", "payout"]), "center": z.optional(z.nullable(z.number())), "step": z.number(), "n": z.int() })
@@ -51,6 +55,8 @@ export const CompanyUnsupported = z.object({ "status": z.literal("unsupported"),
 export type CompanyUnsupported = z.infer<typeof CompanyUnsupported>
 export const FieldBar = z.object({ "low": z.number(), "mid": z.number(), "high": z.number(), "label": z.string(), "kind": z.enum(["dcf", "peer", "history", "range52w", "blend"]) })
 export type FieldBar = z.infer<typeof FieldBar>
+export const FieldChange = z.object({ "field": z.string(), "before": z.nullable(z.union([z.number(), z.array(z.number())])), "after": z.nullable(z.union([z.number(), z.array(z.number())])) })
+export type FieldChange = z.infer<typeof FieldChange>
 export const FileData = z.object({ "version": z.string(), "price": z.optional(z.nullable(z.number())), "price_as_of": z.optional(z.nullable(z.string())) })
 export type FileData = z.infer<typeof FileData>
 export const MCCorrelation = z.object({ "a": z.enum(["revenue_growth_y1", "ebit_margin_target", "wacc", "terminal_growth", "exit_ebitda_multiple", "capex_pct_rev", "cost_of_equity", "roe_start", "roe_end", "payout"]), "b": z.enum(["revenue_growth_y1", "ebit_margin_target", "wacc", "terminal_growth", "exit_ebitda_multiple", "capex_pct_rev", "cost_of_equity", "roe_start", "roe_end", "payout"]), "rho": z.number() })
@@ -107,6 +113,14 @@ export const MultipleHistory = z.object({ "series": z.array(SeriesPoint), "stats
 export type MultipleHistory = z.infer<typeof MultipleHistory>
 export const MultipleStats = z.object({ "n": z.int(), "median": z.number(), "p25": z.number(), "p75": z.number(), "min": z.number(), "max": z.number() })
 export type MultipleStats = z.infer<typeof MultipleStats>
+export const PatchRequest = z.object({ "assumptions": Assumptions, "patch": AssumptionPatch })
+export type PatchRequest = z.infer<typeof PatchRequest>
+export const TerminalInfo = z.object({ "method": z.string(), "tv_gordon": z.nullable(z.number()), "tv_exit": z.number(), "tv_used": z.number(), "implied_exit_multiple": z.nullable(z.number()), "implied_growth": z.nullable(z.number()), "pv_tv": z.number(), "tv_share_of_ev": z.nullable(z.number()) })
+export type TerminalInfo = z.infer<typeof TerminalInfo>
+export const ValuationResult = z.object({ "ticker": z.string(), "as_of": z.string(), "currency": z.literal("USD"), "wacc": z.number(), "terminal_growth": z.number(), "terminal_method": z.string(), "forecast": z.array(ForecastRow), "forecast_terminal": z.optional(z.nullable(ForecastRow)), "sum_pv_fcff": z.number(), "terminal": TerminalInfo, "enterprise_value": z.number(), "bridge": Bridge, "equity_value": z.number(), "diluted_shares": z.number(), "value_per_share": z.number(), "price": z.nullable(z.number()), "upside": z.nullable(z.number()), "margin_of_safety": z.nullable(z.number()), "reverse": z.optional(z.nullable(z.record(z.string(), ReverseSolve))), "warnings": z.array(z.string()) })
+export type ValuationResult = z.infer<typeof ValuationResult>
+export const PatchResult = z.object({ "label": z.string(), "source": z.enum(["user", "stress", "scenario", "agent", "import"]), "assumptions": Assumptions, "warnings": z.array(z.string()), "changes": z.array(FieldChange), "value_before": z.nullable(z.number()), "value_after": z.nullable(z.number()), "delta": z.nullable(z.number()), "delta_pct": z.nullable(z.number()), "result": ValuationResult })
+export type PatchResult = z.infer<typeof PatchResult>
 export const PeerRow = z.object({ "ticker": z.string(), "name": z.nullable(z.string()), "price": z.number(), "market_cap": z.number(), "multiples": z.record(z.string(), z.nullable(z.number())), "flags": z.array(z.string()) })
 export type PeerRow = z.infer<typeof PeerRow>
 export const SkippedPeer = z.object({ "ticker": z.string(), "reason": z.string() })
@@ -153,16 +167,12 @@ export const SnapshotOut = z.object({ "id": z.string(), "ticker": z.string(), "k
 export type SnapshotOut = z.infer<typeof SnapshotOut>
 export const SystemStatus = z.object({ "normalizer_version": z.int(), "caches": z.record(z.string(), z.record(z.string(), z.union([z.int(), z.number()]))), "upstream": z.record(z.string(), z.record(z.string(), z.union([z.int(), z.number()]))) })
 export type SystemStatus = z.infer<typeof SystemStatus>
-export const TerminalInfo = z.object({ "method": z.string(), "tv_gordon": z.nullable(z.number()), "tv_exit": z.number(), "tv_used": z.number(), "implied_exit_multiple": z.nullable(z.number()), "implied_growth": z.nullable(z.number()), "pv_tv": z.number(), "tv_share_of_ev": z.nullable(z.number()) })
-export type TerminalInfo = z.infer<typeof TerminalInfo>
 export const TickerHit = z.object({ "ticker": z.string(), "name": z.string() })
 export type TickerHit = z.infer<typeof TickerHit>
 export const ValuationFileExport = z.object({ "assumptions": z.union([Assumptions, RIAssumptions]), "montecarlo": z.optional(z.nullable(FileMonteCarlo)), "note": z.optional(z.nullable(z.string())) })
 export type ValuationFileExport = z.infer<typeof ValuationFileExport>
 export const ValuationRequest = z.object({ "assumptions": z.union([Assumptions, RIAssumptions]) })
 export type ValuationRequest = z.infer<typeof ValuationRequest>
-export const ValuationResult = z.object({ "ticker": z.string(), "as_of": z.string(), "currency": z.literal("USD"), "wacc": z.number(), "terminal_growth": z.number(), "terminal_method": z.string(), "forecast": z.array(ForecastRow), "forecast_terminal": z.optional(z.nullable(ForecastRow)), "sum_pv_fcff": z.number(), "terminal": TerminalInfo, "enterprise_value": z.number(), "bridge": Bridge, "equity_value": z.number(), "diluted_shares": z.number(), "value_per_share": z.number(), "price": z.nullable(z.number()), "upside": z.nullable(z.number()), "margin_of_safety": z.nullable(z.number()), "reverse": z.optional(z.nullable(z.record(z.string(), ReverseSolve))), "warnings": z.array(z.string()) })
-export type ValuationResult = z.infer<typeof ValuationResult>
 export const WatchRowOut = z.object({ "ticker": z.string(), "name": z.nullable(z.string()), "price": z.nullable(z.number()), "value": z.nullable(z.number()), "margin_of_safety": z.nullable(z.number()), "latest_filing": z.nullable(z.string()), "seen_filing": z.nullable(z.string()), "new_filing": z.boolean(), "added_at": z.string(), "last_snapshot_at": z.nullable(z.string()), "last_snapshot_value": z.nullable(z.number()), "error": z.nullable(z.string()) })
 export type WatchRowOut = z.infer<typeof WatchRowOut>
 export const WatchlistOut = z.object({ "rows": z.array(WatchRowOut), "theses": z.int(), "kept_current": z.int() })
@@ -187,6 +197,9 @@ export type McResponse = z.infer<typeof mcResponse>
 /** POST /api/companies/{ticker}/montecarlo/defaults */
 export const mcDefaultsResponse = MCConfig
 export type McDefaultsResponse = z.infer<typeof mcDefaultsResponse>
+/** POST /api/companies/{ticker}/patch */
+export const patchAssumptionsResponse = PatchResult
+export type PatchAssumptionsResponse = z.infer<typeof patchAssumptionsResponse>
 /** GET /api/companies/{ticker}/peers */
 export const getPeersResponse = PeersView
 export type GetPeersResponse = z.infer<typeof getPeersResponse>

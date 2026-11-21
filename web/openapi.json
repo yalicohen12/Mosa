@@ -1,6 +1,55 @@
 {
   "components": {
     "schemas": {
+      "AssumptionPatch": {
+        "properties": {
+          "label": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "ops": {
+            "items": {
+              "$ref": "#/components/schemas/PatchOp"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Ops",
+            "type": "array"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "source": {
+            "default": "user",
+            "enum": [
+              "user",
+              "stress",
+              "scenario",
+              "agent",
+              "import"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "ops"
+        ],
+        "title": "AssumptionPatch",
+        "type": "object"
+      },
       "Assumptions": {
         "properties": {
           "beta": {
@@ -1128,6 +1177,55 @@
           "kind"
         ],
         "title": "FieldBar",
+        "type": "object"
+      },
+      "FieldChange": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "title": "FieldChange",
         "type": "object"
       },
       "FileData": {
@@ -2450,6 +2548,191 @@
           "period_end"
         ],
         "title": "NoteOut",
+        "type": "object"
+      },
+      "PatchOp": {
+        "properties": {
+          "field": {
+            "enum": [
+              "horizon_years",
+              "revenue_growth_y1",
+              "revenue_growth_end",
+              "ebit_margin_start",
+              "ebit_margin_target",
+              "margin_converge_years",
+              "tax_rate",
+              "da_pct_rev_start",
+              "da_pct_rev_end",
+              "capex_pct_rev_start",
+              "capex_pct_rev_end",
+              "nwc_pct_delta_rev",
+              "sbc_pct_rev",
+              "wacc_override",
+              "risk_free",
+              "beta",
+              "equity_risk_premium",
+              "specific_premium",
+              "cost_of_debt_pretax",
+              "debt_weight",
+              "terminal_growth",
+              "exit_ebitda_multiple",
+              "growth_hold_years",
+              "terminal_wacc_delta",
+              "growth_path"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "set",
+              "add",
+              "mul",
+              "path_add",
+              "path_set"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "years": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years"
+          }
+        },
+        "required": [
+          "field",
+          "op",
+          "value"
+        ],
+        "title": "PatchOp",
+        "type": "object"
+      },
+      "PatchRequest": {
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/AssumptionPatch"
+          }
+        },
+        "required": [
+          "assumptions",
+          "patch"
+        ],
+        "title": "PatchRequest",
+        "type": "object"
+      },
+      "PatchResult": {
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/FieldChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta"
+          },
+          "delta_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Pct"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ValuationResult"
+          },
+          "source": {
+            "enum": [
+              "user",
+              "stress",
+              "scenario",
+              "agent",
+              "import"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value_after": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value After"
+          },
+          "value_before": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Before"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "source",
+          "assumptions",
+          "warnings",
+          "changes",
+          "value_before",
+          "value_after",
+          "delta",
+          "delta_pct",
+          "result"
+        ],
+        "title": "PatchResult",
         "type": "object"
       },
       "PeerRow": {
@@ -5053,6 +5336,67 @@
           }
         },
         "summary": "Mc Defaults"
+      }
+    },
+    "/api/companies/{ticker}/patch": {
+      "post": {
+        "description": "Apply an AssumptionPatch (set / add / mul / path ops, clamped to the limits) and value it next to the input.",
+        "operationId": "patch_assumptions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reverse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Reverse",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Assumptions"
       }
     },
     "/api/companies/{ticker}/peers": {

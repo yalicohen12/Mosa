@@ -12,6 +12,10 @@ export type Bridge = G.Bridge
 export type ReverseSolve = G.ReverseSolve
 export type ReverseKey = 'revenue_growth_y1' | 'ebit_margin_target' | 'wacc' | 'terminal_growth'
 export type ValuationResult = G.ValuationResult
+/** One typed edit of Assumptions (#98): set / add / mul a field, or path_add / path_set years of growth_path. */
+export type PatchOp = G.PatchOp
+export type AssumptionPatch = G.AssumptionPatch
+export type PatchResult = G.PatchResult
 
 export type SensParam = G.AxisSpec['param']
 export type AxisSpec = G.AxisSpec

@@ -8,6 +8,7 @@ from app.api.limits import compute_limit
 from app.api.models import CompanyView, TickerHit
 from app.api.params import Ticker
 from app.engine import residual_income as ri_eng
+from app.engine.patch import PatchRequest, PatchResult
 from app.engine.schemas import Assumptions, MCConfig, MCRequest, MCResult, SensitivityGrid, SensitivityRequest, ValuationRequest, ValuationResult
 
 router = APIRouter(prefix="/api")
@@ -63,3 +64,9 @@ def mc_defaults(ticker: Ticker, req: ValuationRequest, svc: Valuations):
 @router.post("/companies/{ticker}/montecarlo", response_model=MCResult, dependencies=[Depends(compute_limit)])
 def mc(ticker: Ticker, req: MCRequest, svc: Valuations):
     return svc.monte_carlo(ticker, req.assumptions, req.config, req.n, req.seed)
+
+
+@router.post("/companies/{ticker}/patch", response_model=PatchResult, dependencies=[Depends(compute_limit)])
+def patch_assumptions(ticker: Ticker, req: PatchRequest, svc: Valuations, reverse: bool = False):
+    """Apply an AssumptionPatch (set / add / mul / path ops, clamped to the limits) and value it next to the input."""
+    return svc.patch(ticker, req.assumptions, req.patch, reverse=reverse)

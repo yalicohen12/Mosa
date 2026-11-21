@@ -73,3 +73,20 @@ describe('assumption drafts (#92)', () => {
     expect(localStorage.getItem(`mosa:assumptions:fcff:T${MAX_DRAFTS}`)).not.toBeNull()
   })
 })
+
+describe('applyPatch (#98)', () => {
+  beforeEach(() => { localStorage.clear(); useAssumptions.setState({ ticker: null, defaults: null, assumptions: null }) })
+
+  it('takes patched assumptions as custom edits on the current scenario and undoes back', () => {
+    st().init('AAPL', defs)
+    st().applyScenario('bear')
+    const patched = { ...defs.bear, ebit_margin_target: defs.bear.ebit_margin_target - 0.05 }
+    st().applyPatch(patched)
+    expect(st().assumptions).toEqual(patched)
+    expect(st().scenario).toBe('custom')
+    expect(st().origin).toBe('bear')
+    st().undo()
+    expect(st().assumptions).toEqual(defs.bear)
+    expect(st().scenario).toBe('bear')
+  })
+})

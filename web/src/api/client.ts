@@ -1,4 +1,4 @@
-import type { Assumptions, Company, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
+import type { AssumptionPatch, Assumptions, Company, PatchResult, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
 
 import * as S from './gen/schemas'
 
@@ -114,6 +114,12 @@ export async function getValuation(ticker: string, assumptions: Assumptions, sig
     return check(S.ValuationResult, (await import('../fixtures/valuation.json')).default, 'fixture valuation.json')
   }
   return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?reverse=true`, S.ValuationResult, post({ assumptions }, signal))
+}
+
+/** Apply an AssumptionPatch on the server: the patched, clamped assumptions plus value before and after (DCF only). */
+export async function patchAssumptions(ticker: string, assumptions: Assumptions, patch: AssumptionPatch, signal?: AbortSignal): Promise<PatchResult> {
+  if (FIX) throw new ApiError(503, 'assumption patches need the API (not available with fixtures)', { code: 'fixtures_unsupported', retryable: false })
+  return req(`/api/companies/${encodeURIComponent(ticker)}/patch`, S.PatchResult, post({ assumptions, patch }, signal))
 }
 
 export async function getRIValuation(ticker: string, assumptions: RIAssumptions, signal?: AbortSignal): Promise<RIValuation> {

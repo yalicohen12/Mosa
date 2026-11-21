@@ -6,6 +6,7 @@ from app.core.errors import InvalidInput
 from app.engine import montecarlo, ri_montecarlo
 from app.engine import residual_income as ri_eng
 from app.engine.dcf import value
+from app.engine.patch import AssumptionPatch, PatchError, PatchResult, apply_patch, changes
 from app.engine.schemas import Assumptions, AxisSpec, MCConfig, MCResult, SensitivityGrid, ValuationResult
 from app.engine.sensitivity import sensitivity
 from app.services.company_context import CompanyContextService, ri_assumptions
@@ -44,3 +45,20 @@ class ValuationService:
             return montecarlo.run(c.base, a, config, n, seed)
         except np.linalg.LinAlgError as e:
             raise InvalidInput("correlation matrix is not positive definite: reduce the correlations") from e
+
+    def patch(self, ticker: str, a: AnyAssumptions, p: AssumptionPatch, reverse: bool = False) -> PatchResult:
+        """Apply an AssumptionPatch and value the result next to the unpatched assumptions (DCF companies only)."""
+        c = self.companies.ready(ticker)
+        if c.is_ri or not isinstance(a, Assumptions):
+            raise InvalidInput("assumption patches apply to DCF (FCFF) assumptions only", code="patch_unsupported")
+        try:
+            pa, warnings = apply_patch(a, p)
+        except PatchError as e:
+            raise InvalidInput(str(e), code="invalid_patch") from e
+        before = value(c.base, a, reverse=False).value_per_share
+        res = value(c.base, pa, reverse=reverse)
+        after = res.value_per_share
+        delta = None if before is None or after is None else after - before
+        pct = None if delta is None or not before else delta / abs(before)
+        return PatchResult(label=p.label, source=p.source, assumptions=pa, warnings=warnings, changes=changes(a, pa),
+                           value_before=before, value_after=after, delta=delta, delta_pct=pct, result=res)

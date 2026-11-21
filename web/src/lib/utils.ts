@@ -14,7 +14,10 @@ const twMerge = createTailwindMerge(() => ({
   cacheSize: 256,
   theme: {},
   classGroups: {
-    ...of('w', 'h', 'size', 'min-w', 'min-h', 'max-w', 'p', 'px', 'py', 'pl', 'pr', 'pt', 'pb', 'm', 'ml', 'mt', 'mb', 'gap', 'rounded', 'bg', 'leading', 'tracking', 'opacity'),
+    // per-axis / per-side families need their own groups: with only `gap` (or `rounded`) registered, the catch-all value
+    // validator swallows gap-x-* / gap-y-* (rounded-t-* ...) into one group and the first class was silently dropped
+    ...of('w', 'h', 'size', 'min-w', 'min-h', 'max-w', 'p', 'px', 'py', 'pl', 'pr', 'pt', 'pb', 'm', 'ml', 'mt', 'mb', 'gap', 'gap-x', 'gap-y',
+      'rounded', 'rounded-t', 'rounded-b', 'rounded-l', 'rounded-r', 'bg', 'leading', 'tracking', 'opacity'),
     'font-size': [{ text: ['base', isTshirtSize, isArbitraryLength] }], // before the catch-all colour group so text-sm / text-[.8rem] are sizes
     'text-align': [{ text: ['left', 'center', 'right', 'justify'] }],
     'text-color': [{ text: COLORS }],
@@ -22,6 +25,7 @@ const twMerge = createTailwindMerge(() => ({
   },
   conflictingClassGroups: {
     size: ['w', 'h'], p: ['px', 'py', 'pl', 'pr', 'pt', 'pb'], px: ['pl', 'pr'], py: ['pt', 'pb'], m: ['ml', 'mt', 'mb'],
+    gap: ['gap-x', 'gap-y'], rounded: ['rounded-t', 'rounded-b', 'rounded-l', 'rounded-r'],
   },
   conflictingClassGroupModifiers: {},
   orderSensitiveModifiers: [],

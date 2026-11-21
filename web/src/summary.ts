@@ -4,7 +4,7 @@ import type { ScenarioName } from './store'
 import { explain, VERDICT_LABEL, verdictOf, type Implied, type Verdict } from './verdict'
 
 // ---- Tabs: Summary is the landing tab; every older URL keeps working ----
-export const TAB_IDS = ['summary', 'overview', 'dcf', 'mc', 'rel', 'financials'] as const
+export const TAB_IDS = ['summary', 'overview', 'dcf', 'mc', 'rel', 'financials', 'quality'] as const
 export type Tab = (typeof TAB_IDS)[number]
 export const DEFAULT_TAB: Tab = 'summary'
 /** `/c/AAPL` and unknown tabs redirect to the default tab (query string kept by the caller); old deep links (/dcf, /mc, ...) resolve as before. */

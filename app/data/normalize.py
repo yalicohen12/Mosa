@@ -32,6 +32,7 @@ DUR = {
     "da_dep": ["OtherDepreciationAndAmortization", "Depreciation"],
     "da_intang": ["AmortizationOfIntangibleAssets"],
     "sbc": ["ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"],
+    "sga": ["SellingGeneralAndAdministrativeExpense"],  # quality scores (#105, Beneish SGAI)
     "interest_expense": ["InterestExpenseNonoperating", "InterestExpense", "InterestExpenseDebt", "InterestAndDebtExpense"],
     "pretax_income": ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
                       "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"],
@@ -84,6 +85,10 @@ INST = {
                        "TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests"],  # mezzanine (UBER)
     "current_assets": ["AssetsCurrent"],
     "current_liabilities": ["LiabilitiesCurrent"],
+    # quality scores (#105): Altman, Beneish, Piotroski inputs
+    "receivables": ["AccountsReceivableNetCurrent", "ReceivablesNetCurrent", "AccountsNotesAndLoansReceivableNetCurrent"],
+    "ppe_net": ["PropertyPlantAndEquipmentNet", "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization"],
+    "retained_earnings": ["RetainedEarningsAccumulatedDeficit"],
 }
 # Residual-income (financials) tags; kept out of the FCFF loops via RI_FIELDS. Only the core ones feed the valuation.
 RI_DUR = {
@@ -118,7 +123,7 @@ RI_FIELDS = {*RI_DUR, *RI_INST}
 MAX_PICK = {"cogs", "da_dep"}  # some filers tag a small sub-item under the first tag (CAT: 49M vs CostOfRevenue 44.8B) -> take the largest
 CORE = ["revenue", "net_income", "cfo", "ebit", "pretax_income"]  # fields that define fiscal periods
 DA_PARTS = ("da_dep", "da_intang")
-FLOW = ["revenue", "cogs", "ebit", "da", *DA_PARTS, "sbc", "interest_expense", "pretax_income", "income_tax",
+FLOW = ["revenue", "cogs", "ebit", "da", *DA_PARTS, "sbc", "sga", "interest_expense", "pretax_income", "income_tax",
         "net_income", "diluted_shares", "cfo", "capex", "gross_reported", *ADJ]
 
 
@@ -187,6 +192,7 @@ BAL_SOURCES: dict[str, tuple[str, ...]] = {
     "total_assets": ("total_assets",), "total_liabilities": ("total_liabilities", "l_and_e"),
     "equity": ("equity", "equity_incl_nci"), "nci": ("nci", "nci_redeemable"),
     "current_assets": ("current_assets",), "current_liabilities": ("current_liabilities",),
+    "receivables": ("receivables",), "ppe_net": ("ppe_net",), "retained_earnings": ("retained_earnings",),
 }
 
 
@@ -203,6 +209,7 @@ FLOW_SOURCES: dict[str, tuple[str, ...]] = {
     "revenue": ("revenue",), "cogs": ("cogs",), "ebit": ("ebit",), "da": ("da",), "sbc": ("sbc",),
     "interest_expense": ("interest_expense",), "pretax_income": ("pretax_income",), "income_tax": ("income_tax",),
     "net_income": ("net_income",), "diluted_shares": ("diluted_shares",), "cfo": ("cfo",), "capex": ("capex",),
+    "sga": ("sga",),
 }
 
 
@@ -347,7 +354,8 @@ class _Ctx:
                           debt_current=dc, debt_noncurrent=dnc, finance_leases=fl, operating_leases=ol,
                           total_assets=g("total_assets"), total_liabilities=tl, equity=eq, nci=nci,
                           current_assets=g("current_assets"), current_liabilities=g("current_liabilities"),
-                          preferred=g("preferred"), equity_investments=g("equity_method_inv"), pension_net_liability=pen)
+                          preferred=g("preferred"), equity_investments=g("equity_method_inv"), pension_net_liability=pen,
+                          receivables=first_of("receivables"), ppe_net=first_of("ppe_net"), retained_earnings=first_of("retained_earnings"))
         if record:
             self.tags_used.update({f"balance.{k}": v for k, v in used.items()})
         return bs
@@ -487,7 +495,7 @@ def _mk(vals: dict, bs: BalanceSheet) -> tuple[IncomeStmt, CashFlow]:
     inc = IncomeStmt(revenue=rev, cogs=cogs, gross_profit=(rev - cogs) if rev is not None and cogs is not None else None,
                      ebit=ebit, da=da, sbc=vals.get("sbc"), interest_expense=vals.get("interest_expense"),
                      pretax_income=vals.get("pretax_income"), income_tax=vals.get("income_tax"),
-                     net_income=vals.get("net_income"), diluted_shares=vals.get("diluted_shares"))
+                     net_income=vals.get("net_income"), diluted_shares=vals.get("diluted_shares"), sga=vals.get("sga"))
     cfo, capex = vals.get("cfo"), vals.get("capex")
     cf = CashFlow(cfo=cfo, capex=capex, fcf=(cfo - capex) if cfo is not None and capex is not None else None)
     return inc, cf

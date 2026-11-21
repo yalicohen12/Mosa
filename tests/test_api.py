@@ -75,6 +75,14 @@ def test_stress_endpoint_runs_every_template():
     assert len(one["results"]) == 1 and one["results"][0]["plan"]["basis"] == "market_only"
 
 
+def test_quality_endpoint():
+    r = client.get("/api/companies/T/quality")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert {d["altman"]["name"], d["beneish"]["name"], d["piotroski"]["name"]} == {"Altman", "Beneish", "Piotroski"}
+    assert len(d["beneish"]["components"]) == 8 and len(d["piotroski"]["components"]) == 9 and d["fiscal_year"]
+
+
 def test_validation_and_errors():
     a = client.get("/api/companies/T").json()["default_assumptions"]["base"]
     bad = {**a, "wacc_override": 0.03, "terminal_growth": 0.03}

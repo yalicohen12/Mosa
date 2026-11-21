@@ -1081,6 +1081,76 @@
         "title": "CompanyUnsupported",
         "type": "object"
       },
+      "Component": {
+        "properties": {
+          "coefficient": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coefficient"
+          },
+          "contribution": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "imputed": {
+            "default": false,
+            "title": "Imputed",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "missing": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "formula",
+          "value"
+        ],
+        "title": "Component",
+        "type": "object"
+      },
       "DataQualityNote": {
         "additionalProperties": false,
         "properties": {
@@ -3104,6 +3174,83 @@
         "title": "PeersView",
         "type": "object"
       },
+      "QualityReport": {
+        "properties": {
+          "altman": {
+            "$ref": "#/components/schemas/Score"
+          },
+          "beneish": {
+            "$ref": "#/components/schemas/Score"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Component"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "fiscal_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiscal Year"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "piotroski": {
+            "$ref": "#/components/schemas/Score"
+          },
+          "prior_fiscal_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Fiscal Year"
+          },
+          "sic": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sic"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "fiscal_year",
+          "prior_fiscal_year",
+          "sic",
+          "altman",
+          "beneish",
+          "piotroski",
+          "checks",
+          "flags"
+        ],
+        "title": "QualityReport",
+        "type": "object"
+      },
       "RIAssumptions": {
         "properties": {
           "cost_of_equity": {
@@ -4142,6 +4289,100 @@
           "blended"
         ],
         "title": "ScenarioValues",
+        "type": "object"
+      },
+      "Score": {
+        "properties": {
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/Component"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "out_of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Out Of"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "enum": [
+                  "safe",
+                  "grey",
+                  "distress",
+                  "unlikely_manipulator",
+                  "likely_manipulator",
+                  "strong",
+                  "neutral",
+                  "weak"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
+          },
+          "zone_rule": {
+            "title": "Zone Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "variant",
+          "score",
+          "zone",
+          "zone_rule",
+          "components",
+          "missing",
+          "note",
+          "source"
+        ],
+        "title": "Score",
         "type": "object"
       },
       "SensitivityAxis": {
@@ -6118,6 +6359,47 @@
           }
         },
         "summary": "Put Peers"
+      }
+    },
+    "/api/companies/{ticker}/quality": {
+      "get": {
+        "description": "Altman Z / Z'', Beneish M and Piotroski F for the latest fiscal year, every component with its formula (#105).",
+        "operationId": "quality",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Quality"
       }
     },
     "/api/companies/{ticker}/refresh": {

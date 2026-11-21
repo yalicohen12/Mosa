@@ -6,7 +6,7 @@ import { useMedia } from './media'
 import { useDragging, useSettled } from './drag'
 import { useCoalesced } from './live'
 import { buildSearch, parseSearch, type Origin, type Rec } from './urlstate'
-import { getBaseRates, getCompany, getFinancials, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
+import { getBaseRates, getCompany, getFinancials, getQuality, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
 import type { Assumptions, AxisSpec, RIAssumptions, SensParam } from './api/types'
 
 export function useDebouncedValue<T>(value: T, ms: number): T {
@@ -21,6 +21,10 @@ export function useDebouncedValue<T>(value: T, ms: number): T {
 /** Outside-view base rates for the slider strips: the universe changes weekly, so one fetch per ticker per session is plenty. */
 export const useBaseRates = (ticker: string, enabled = true) =>
   useQuery({ queryKey: ['baserates', ticker], queryFn: ({ signal }) => getBaseRates(ticker, signal), enabled, staleTime: 3600e3, retry: false, refetchOnReconnect: false })
+
+/** Quality scores for the Quality tab (#105); like statements, they change only with a new filing. */
+export const useQuality = (ticker: string) =>
+  useQuery({ queryKey: ['quality', ticker], queryFn: ({ signal }) => getQuality(ticker, signal), staleTime: 3600e3, retry: false, refetchOnReconnect: false })
 
 /** Normalised statements for the Financials tab; filings change at most daily. */
 export const useFinancials = (ticker: string) =>

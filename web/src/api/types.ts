@@ -93,6 +93,10 @@ export type StatementLine = G.LineOut
 export type StatementColumn = G.ColumnOut
 export type StatementNote = G.NoteOut
 export type Financials = G.FinancialsOut
+/** Altman Z / Z'', Beneish M and Piotroski F with every component (#105). */
+export type QualityReport = G.QualityReport
+export type QualityScore = G.Score
+export type QualityComponent = G.Component
 
 // ---- Portable valuation files (mosa.valuation/1, #23)
 export type ValuationFile = G.MosaValuationFile

@@ -1,6 +1,7 @@
 import { InlineDisclaimer } from './Disclaimer'
 import { METHOD } from '../methodAnchors'
 import { HowLink } from './HowLink'
+import { Term } from './Term'
 import { useEffect, useMemo, useState } from 'react'
 import type { Model, MCConfig, MCResult, MCVarName, MCVariable, ReverseSolve } from '../api/types'
 import { fmtPct, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
@@ -112,10 +113,10 @@ function Headline({ r }: { r: MCResult }) {
   return (
     <Card>
       <div className="grid grid-cols-2 items-end gap-4 min-[1100px]:grid-cols-[1.4fr_1fr_1fr_1fr] [&>div]:flex [&>div]:flex-col [&_strong]:text-xl [&_strong]:tabular-nums">
-        <div><Sub>P(value &gt; price)<HowLink to={METHOD.mc} what="the probability that value exceeds price" /></Sub><strong className="!text-[2.6rem] leading-[1.1]"><AnimatedNumber value={r.prob_above_price} format={(n) => fmtPct(n, 0)} eps={5e-4} /></strong></div>
-        <div><Sub>Expected return</Sub><strong className={upsideClass(r.expected_return)}><AnimatedNumber value={r.expected_return} format={fmtSignedPct} eps={5e-5} /></strong><Sub className="text-[.78rem]">mean {fmtUsd(r.mean)}</Sub></div>
-        <div><Sub>Median value</Sub><strong><AnimatedNumber value={med} format={fmtUsd} /></strong><Sub className="text-[.78rem]">{vs(med)} ({fmtUsd(p)})</Sub></div>
-        <div><Sub>P10 downside</Sub><strong><AnimatedNumber value={p10} format={fmtUsd} /></strong><Sub className="text-[.78rem]">{vs(p10)}</Sub></div>
+        <div><Sub><Term id="p_above_price">P(value &gt; price)</Term><HowLink to={METHOD.mc} what="the probability that value exceeds price" /></Sub><strong className="!text-[2.6rem] leading-[1.1]"><AnimatedNumber value={r.prob_above_price} format={(n) => fmtPct(n, 0)} eps={5e-4} /></strong></div>
+        <div><Sub><Term id="expected_return">Expected return</Term></Sub><strong className={upsideClass(r.expected_return)}><AnimatedNumber value={r.expected_return} format={fmtSignedPct} eps={5e-5} /></strong><Sub className="text-[.78rem]">mean {fmtUsd(r.mean)}</Sub></div>
+        <div><Sub><Term id="percentile">Median value</Term></Sub><strong><AnimatedNumber value={med} format={fmtUsd} /></strong><Sub className="text-[.78rem]">{vs(med)} ({fmtUsd(p)})</Sub></div>
+        <div><Sub><Term id="percentile">P10 downside</Term></Sub><strong><AnimatedNumber value={p10} format={fmtUsd} /></strong><Sub className="text-[.78rem]">{vs(p10)}</Sub></div>
       </div>
       {r.price_percentile != null && <p className="mt-3">The market price sits at the <strong>{Math.round(r.price_percentile * 100)}th percentile</strong> of your distribution.</p>}
     </Card>

@@ -7,6 +7,8 @@ import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { clamp, outOfBounds } from '../bounds'
+import { GLOSSARY, type TermId } from '../glossary'
+import { TermBody } from './Term'
 
 export type Unit = 'pct' | 'num' | 'int' | 'x'
 
@@ -36,14 +38,16 @@ export function PctCell({ label, value, onChange, min = -Infinity, max = Infinit
   )
 }
 
-/** The "i" next to a field: where the default came from. A popover (click, Enter or tap), so it works on touch and is never clipped by the scrolling panel. */
-export function Provenance({ text }: { text: string }) {
+/** The "i" next to a field: what the term means (glossary) and where the default came from, in one popover (click, Enter
+ *  or tap), so it works on touch and is never clipped by the scrolling panel. One icon per field keeps the row quiet. */
+export function Provenance({ text, term, label }: { text?: string; term?: TermId; label?: string }) {
+  if (!text && !term) return null
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Source: ${text}`} className="text-muted-foreground"><Info className="size-3.5" aria-hidden="true" /></Button>
+        <Button variant="ghost" size="icon" aria-label={term ? `About ${label ?? GLOSSARY[term].term}` : `Source: ${text}`} className="text-muted-foreground"><Info className="size-3.5" aria-hidden="true" /></Button>
       </PopoverTrigger>
-      <PopoverContent className="w-56" side="right" align="start">{text}</PopoverContent>
+      <PopoverContent className={term ? 'w-72' : 'w-56'} side="right" align="start">{term ? <TermBody id={term} source={text} /> : text}</PopoverContent>
     </Popover>
   )
 }
@@ -58,6 +62,8 @@ interface Props {
   step: number
   unit: Unit
   provenance?: string
+  /** glossary entry for the label; shown with the provenance in the field's info popover */
+  term?: TermId
   error?: string
   disabled?: boolean
   onChange: (v: number) => void
@@ -66,7 +72,7 @@ interface Props {
   footer?: ReactNode
 }
 
-export function SliderField({ id, label, value, def, min, max, step, unit, provenance, error, disabled, onChange, onReset, footer }: Props) {
+export function SliderField({ id, label, value, def, min, max, step, unit, provenance, term, error, disabled, onChange, onReset, footer }: Props) {
   const [txt, setTxt] = useState<string | null>(null)
   const capped = !!provenance && /clamped/.test(provenance)
   const changed = def != null && Math.abs(def - value) > 1e-9
@@ -83,7 +89,7 @@ export function SliderField({ id, label, value, def, min, max, step, unit, prove
       <div className="flex items-center gap-1.5">
         <Label htmlFor={`${id}-n`} className="flex-1 text-[.88rem]">{label}</Label>
         {capped && <Badge variant="warn">capped</Badge>}
-        {provenance && <Provenance text={provenance} />}
+        <Provenance text={provenance} term={term} label={label} />
         {changed && <span data-cue className="size-[7px] rounded-full bg-primary" title="differs from default" aria-hidden="true" />}
         <Input
           id={`${id}-n`} className={cn('w-[5.5rem] px-1.5 py-0.5 text-right tabular-nums', error && 'border-destructive')} type="number" aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} inputMode="decimal" disabled={disabled}

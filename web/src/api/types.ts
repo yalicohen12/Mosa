@@ -16,6 +16,9 @@ export type ValuationResult = G.ValuationResult
 export type PatchOp = G.PatchOp
 export type AssumptionPatch = G.AssumptionPatch
 export type PatchResult = G.PatchResult
+/** POST /companies/{t}/stress: the macro stress templates valued on the given assumptions (#108) */
+export type StressReport = G.StressReport
+export type StressResult = G.StressResult
 
 export type SensParam = G.AxisSpec['param']
 export type AxisSpec = G.AxisSpec

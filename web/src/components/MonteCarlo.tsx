@@ -29,6 +29,7 @@ import { ChangeMyMind } from './ChangeMyMind'
 import { Loading } from './Loading'
 import { ResultsCol, Split, Sub } from './Bits'
 import { ShareCard } from './ShareCard'
+import { StressCard } from './StressCard'
 
 type Unit = 'pct' | 'x'
 const toDisp = (v: number, u: Unit) => (u === 'pct' ? +(v * 100).toFixed(2) : +v.toFixed(2))
@@ -278,6 +279,7 @@ export function MonteCarloTab({ ticker, model = 'fcff', name, priceDate, vm }: {
             <Tornado r={r} />
           </div>
           <Breakeven r={r} />
+          {model !== 'ri' && <StressCard key={ticker} ticker={ticker} assumptions={fcff} onApply={useAssumptions.getState().applyPatch} />}
           {!stale && <ShareCard ticker={ticker} name={name} priceDate={priceDate} model={model} result={r} assumptions={a} config={mc.config} />}
           {(r.warnings.length > 0) && <ul className="list-disc pl-5 text-[.85rem] text-warn">{r.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
           <p className="m-0 text-[.85em] text-muted-foreground">

@@ -1,0 +1,56 @@
+# Live-data tests against SEC EDGAR and Yahoo (pytest -m network), nightly and on demand.
+# SEC requires an identifying User-Agent, so this needs the repository secret SEC_USER_AGENT ("Name email").
+# Adding a secret needs admin access to the repository: until an owner adds it, the job skips with a notice
+# instead of failing. On failure of a scheduled run it opens (or comments on) one tracking issue.
+name: Nightly network tests
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: nightly-network
+  cancel-in-progress: false
+
+jobs:
+  network:
+    runs-on: ubuntu-latest
+    env:
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+    steps:
+      - name: Skip when the SEC_USER_AGENT secret is not configured
+        if: env.SEC_USER_AGENT == ''
+        run: echo "::notice::SEC_USER_AGENT secret is not set; live-data tests skipped. An owner can add it under Settings > Secrets and variables > Actions."
+      - uses: actions/checkout@v4
+        if: env.SEC_USER_AGENT != ''
+      - uses: actions/setup-python@v5
+        if: env.SEC_USER_AGENT != ''
+        with:
+          python-version: "3.14"
+          cache: pip
+      - if: env.SEC_USER_AGENT != ''
+        run: pip install -r requirements.txt
+      - name: Live-data tests
+        if: env.SEC_USER_AGENT != ''
+        env:
+          RUN_NETWORK: "1"
+        run: python -m pytest -q -m network
+      - name: Open or update the failure issue
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Nightly network tests failing"
+          url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          n=$(gh issue list -R "${{ github.repository }}" --state open --search "\"$title\" in:title" --json number -q '.[0].number')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" -R "${{ github.repository }}" -b "Failed again: $url"
+          else
+            gh issue create -R "${{ github.repository }}" --title "$title" --label bug --label testing \
+              -b "The live-data tests (pytest -m network) failed: $url. Upstream data or tags may have changed."
+          fi

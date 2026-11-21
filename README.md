@@ -53,6 +53,8 @@ npm --prefix web run lint                                          # oxlint
 .venv/bin/pip install -r requirements-dev.txt && .venv/bin/ruff check app tests scripts && .venv/bin/mypy   # lint + types
 ```
 
+CI runs lint, types, the offline tests and the web build on every PR. The live-data tests also run nightly (`Nightly network tests` workflow) once a repository owner adds the `SEC_USER_AGENT` secret (Settings > Secrets and variables > Actions); until then that workflow skips with a notice. Dependabot opens grouped weekly update PRs against `dev`.
+
 ## Command line
 `scripts/mosa` runs the same valuations from a shell (link it onto your PATH: `ln -s "$PWD/scripts/mosa" ~/.local/bin/mosa`):
 ```bash

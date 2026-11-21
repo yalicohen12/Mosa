@@ -43,12 +43,14 @@ export function decodeAssumptions<T extends Rec>(base: T, s: string): T {
   return out as T
 }
 
-/** Query string ("" or "?s=..&a=..") for the current assumptions relative to the scenario they started from. */
-export function buildSearch(origin: Origin, a: Rec, base: Rec): string {
+/** Query string ("" or "?s=..&a=..&w=..") for the current assumptions relative to the scenario they started from, plus the
+ *  Relative tab's DCF weight when it is not the default. */
+export function buildSearch(origin: Origin, a: Rec, base: Rec, weight?: number | null): string {
   const p: string[] = []
   if (origin !== 'base') p.push(`s=${origin}`)
   const d = encodeAssumptions(a, base)
   if (d) p.push(`a=${d}`)
+  if (weight != null) p.push(`w=${+weight.toFixed(4)}`)
   return p.length ? `?${p.join('&')}` : ''
 }
 

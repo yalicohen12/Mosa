@@ -63,6 +63,8 @@ interface AState<A, D extends Record<Origin, A>> {
   init: (ticker: string, defaults: D, url?: UrlInit | null) => void
   set: <K extends keyof A>(field: K, value: A[K]) => void
   applyScenario: (s: Origin) => void
+  /** Back / Forward landed on a URL with different assumptions: take them (null = plain Base). */
+  fromUrl: (url: UrlInit | null) => void
   /** Load a saved assumption set as custom edits on Base (undoable like a scenario click). */
   load: (a: A) => void
   undo: () => void
@@ -123,6 +125,13 @@ function makeStore<A extends object, D extends Record<Origin, A>>(model: string,
         const a = { ...s.defaults.base, ...saved }
         put({ origin: 'base', scenario: modified(a, s.defaults.base) ? 'custom' : 'base', assumptions: a, prev: lost })
       },
+      fromUrl: (url) => {
+        const s = get()
+        if (!s.defaults) return
+        const origin = url?.origin ?? 'base'
+        const a = url ? decodeAssumptions(s.defaults[origin] as unknown as Rec, url.diff) as unknown as A : { ...s.defaults.base }
+        put({ origin, scenario: modified(a, s.defaults[origin]) ? 'custom' : origin, assumptions: a, prev: null })
+      },
       undo: () => { const p = get().prev; if (p) put({ ...p, prev: null }) },
       resetField: (field) => {
         const s = get()
@@ -137,7 +146,8 @@ function makeStore<A extends object, D extends Record<Origin, A>>(model: string,
   })
 }
 
-export const useAssumptions = makeStore<Assumptions, ScenarioSet>('fcff', undefined, (a, field, value) => {
+/** DCF invariants the server enforces: converge years <= horizon, custom path length = horizon. Used by edits, resets and URL loads. */
+export function normFcff(a: Assumptions, field: keyof Assumptions, value: unknown): Assumptions {
   const n = { ...a, [field]: value } as Assumptions
   if (field === 'horizon_years' && n.margin_converge_years > (value as number)) n.margin_converge_years = value as number
   if (field === 'margin_converge_years' && n.margin_converge_years > n.horizon_years) n.margin_converge_years = n.horizon_years
@@ -147,7 +157,8 @@ export const useAssumptions = makeStore<Assumptions, ScenarioSet>('fcff', undefi
     n.growth_path = gp
   }
   return n
-})
+}
+export const useAssumptions = makeStore<Assumptions, ScenarioSet>('fcff', undefined, normFcff)
 export const useRI = makeStore<RIAssumptions, RIScenarioSet>('ri', (t) => `ri-assumptions:${t}`)
 export const loadRI = (t: string) => loadSaved<RIAssumptions>('ri', t, `ri-assumptions:${t}`)
 

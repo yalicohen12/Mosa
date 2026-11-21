@@ -1,10 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { DEFAULT_DCF_WEIGHT } from './dcfWeight'
 import { useMedia } from './media'
 import { useCoalesced } from './live'
-import { buildSearch, type Origin, type Rec } from './urlstate'
+import { buildSearch, parseSearch, type Origin, type Rec } from './urlstate'
 import { getBaseRates, getCompany, getFinancials, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
 import type { Assumptions, AxisSpec, RIAssumptions, SensParam } from './api/types'
 
@@ -42,18 +42,39 @@ export function useDocTitle(title: string) {
   useEffect(() => { document.title = title }, [title])
 }
 
-/** Mirrors the assumptions that differ from their scenario into the query string (replace, debounced), so the URL is a shareable valuation. */
-export function useUrlSync(origin: Origin, a: object | null, base: object | undefined) {
+/**
+ * Mirrors the valuation into the query string, so the URL is a shareable valuation (#97): the scenario, the assumptions
+ * that differ from it, and the Relative weight when it is not the default.
+ * - Slider edits replace the history entry (debounced), so a drag never floods Back.
+ * - A scenario apply or reset pushes one entry, so Back undoes it; `onPop` re-reads the URL when Back / Forward lands on
+ *   an entry this hook did not just write. (Tab switches replace, see Tabs, so Back leaves the company.)
+ */
+export function useUrlSync(origin: Origin, a: object | null, base: object | undefined, opts: { weight?: number | null; onPop?: (search: string) => void } = {}) {
   const nav = useNavigate()
+  const navType = useNavigationType()
   const { search } = useLocation()
+  const { weight, onPop } = opts
+  const w = weight == null || Math.abs(weight - DEFAULT_DCF_WEIGHT) < 1e-9 ? null : weight
+  const written = useRef(search)
+  const lastOrigin = useRef(origin)
   useEffect(() => {
     if (!a || !base) return
+    const push = origin !== lastOrigin.current
     const id = setTimeout(() => {
-      const q = buildSearch(origin, a as Rec, base as Rec)
-      if (q !== search) nav({ search: q }, { replace: true })
-    }, 300)
+      lastOrigin.current = origin
+      const q = buildSearch(origin, a as Rec, base as Rec, w)
+      if (q === search) return
+      written.current = q
+      nav({ search: q }, { replace: !push })
+    }, push ? 0 : 300)
     return () => clearTimeout(id)
-  }, [origin, a, base, search, nav])
+  }, [origin, a, base, w, search, nav])
+  useEffect(() => {
+    if (navType !== 'POP' || search === written.current) return
+    written.current = search
+    lastOrigin.current = parseSearch(search)?.origin ?? 'base' // the state is about to come from this URL: no push back
+    onPop?.(search)
+  }, [navType, search, onPop])
 }
 
 /** Result view: last good data survives 422s; `stale` drives dimming; `retry` re-sends the same request (server errors). */

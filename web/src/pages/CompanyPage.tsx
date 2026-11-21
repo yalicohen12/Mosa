@@ -27,7 +27,7 @@ import { Button } from '@/components/ui/button'
 import { NotifyHost, notify } from '@/lib/notify'
 import { clamp, RI_LIMITS } from '../bounds'
 import { toNotes } from '../dataQuality'
-import { useCompany, useDocTitle, useRISensitivity, useRIValuation, useSensitivity, useUrlSync, useValuation } from '../hooks'
+import { useCompany, useDocTitle, useRISensitivity, useRIValuation, useSensitivity, useValuation } from '../hooks'
 import { remember } from '../recent'
 import { FreshnessStrip } from '../components/Freshness'
 import { fmtUsd } from '../format'
@@ -35,7 +35,9 @@ import { useAssumptions, useRI, type ScenarioName } from '../store'
 import { useCompanyKeys } from '../useCompanyKeys'
 import { buildVM, DEFAULT_TAB, fcffDrivers, fcffImplied, resolveTab, riDrivers, riImplied, settledText, type Tab } from '../summary'
 import { useAnnounce } from '../announce'
-import { parseSearch, type Origin } from '../urlstate'
+import { type Origin, type UrlInit } from '../urlstate'
+import { checkFcffUrl, checkRiUrl } from '../urlCheck'
+import { useCompanyUrl } from '../useCompanyUrl'
 
 // Heavy tabs load on demand (plan 07 4, #76); the default DCF tab stays in the route chunk.
 const MonteCarloTab = lazy(() => import('../components/MonteCarlo').then((m) => ({ default: m.MonteCarloTab })))
@@ -96,14 +98,12 @@ export default function CompanyPage() {
 }
 
 function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab; tabs: TabDef[] }) {
-  const { search } = useLocation()
   const store = useAssumptions()
   const { init, ticker, defaults, assumptions, origin, set } = store
   useCompanyKeys(company.ticker, store.applyScenario)
-  // the URL is read once per company load; later edits flow store -> URL, not back
-  useEffect(() => { init(company.ticker, company.default_assumptions, parseSearch(search)) }, [company]) // eslint-disable-line react-hooks/exhaustive-deps
   const live = ticker === company.ticker && defaults === company.default_assumptions ? assumptions : null
-  useUrlSync(origin, live, defaults?.[origin])
+  const check = useCallback((u: UrlInit | null) => checkFcffUrl(u, company.default_assumptions, company.limits), [company])
+  useCompanyUrl({ ticker: company.ticker, defaults: company.default_assumptions, check, init, fromUrl: store.fromUrl, origin, live, base: defaults?.[origin] })
   const val = useValuation(company.ticker, live)
   const sens = useSensitivity(company.ticker, tab === 'dcf' ? live : null)
   // stable between results, so the memoised panel rows and cards skip drag frames (#77); highlights only for rejected inputs
@@ -163,13 +163,12 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
 }
 
 function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs: TabDef[] }) {
-  const { search } = useLocation()
   const store = useRI()
   const { init, ticker, defaults, assumptions, origin, set } = store
   useCompanyKeys(company.ticker, store.applyScenario)
-  useEffect(() => { init(company.ticker, company.default_assumptions, parseSearch(search)) }, [company]) // eslint-disable-line react-hooks/exhaustive-deps
   const live = ticker === company.ticker && defaults === company.default_assumptions ? assumptions : null
-  useUrlSync(origin, live, defaults?.[origin])
+  const check = useCallback((u: UrlInit | null) => checkRiUrl(u, company.default_assumptions), [company])
+  useCompanyUrl({ ticker: company.ticker, defaults: company.default_assumptions, check, init, fromUrl: store.fromUrl, origin, live, base: defaults?.[origin] })
   const val = useRIValuation(company.ticker, live)
   const sens = useRISensitivity(company.ticker, tab === 'dcf' ? live : null)
   const errs = useMemo(() => (val.error instanceof ApiError && val.error.isInput ? val.error.fieldErrors() : NO_ERRORS), [val.error])

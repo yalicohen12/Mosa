@@ -31,7 +31,7 @@ describe('verdict hero', () => {
     wrap(<VerdictHero vm={mk()} notes={[]} />)
     expect(screen.getByText('Overvalued')).toBeTruthy()
     expect(screen.getByText(/the price is 84% above our base value of \$147\.21; the market is pricing in about 22% year-one revenue growth vs our 7%/)).toBeTruthy()
-    expect(screen.getByRole('figure').getAttribute('aria-label')).toMatch(/bear \$100\.37.*bull \$206\.82; price \$270\.40/)
+    expect(screen.getByRole('figure').getAttribute('aria-label')).toMatch(/price \$270\.40; bear to bull \$100 to \$207/)
     expect(screen.getByText(/Default thresholds/)).toBeTruthy()
   })
   it('low reliability keeps the verdict and adds a caveat', () => {

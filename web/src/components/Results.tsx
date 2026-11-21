@@ -9,6 +9,8 @@ import type { Note } from '../dataQuality'
 import { useAssumptions } from '../store'
 import { AnimatedNumber, SPRING } from '../motion'
 import { BridgeTable, ReverseTable, Sub, TvBar, type BridgeRow } from './Bits'
+import { METHOD } from '../methodAnchors'
+import { HowLink } from './HowLink'
 import { CompanyHeaderView } from './Header'
 
 export const TV_WARN = 0.75
@@ -117,7 +119,7 @@ export const ReverseDcfCard = memo(function ReverseDcfCard({ r }: { r: Valuation
   })
   return (
     <Card>
-      <CardTitle>Reverse DCF <Sub>what the {fmtUsd(r.price)} price implies, one variable at a time</Sub></CardTitle>
+      <CardTitle>Reverse DCF <Sub>what the {fmtUsd(r.price)} price implies, one variable at a time</Sub><HowLink to={METHOD.reverse} what="the reverse DCF" /></CardTitle>
       <ReverseTable rows={rows} label="Reverse DCF" />
     </Card>
   )

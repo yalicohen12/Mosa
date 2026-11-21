@@ -33,6 +33,9 @@ DUR = {
     "income_tax": ["IncomeTaxExpenseBenefit"],
     "net_income": ["NetIncomeLoss", "ProfitLoss"],  # ProfitLoss includes NCI; CAT FY2025 10-K only has this
     "diluted_shares": ["WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic"],
+    # shares left out of diluted EPS because they would raise it (loss-makers exclude all awards): a dilution risk the
+    # weighted diluted count does not carry. Award counts by type are dimensional in XBRL and absent from companyfacts.
+    "antidilutive": ["AntidilutiveSecuritiesExcludedFromComputationOfEarningsPerShareAmount"],
     "cfo": ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"],
     "capex": ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"],
 }
@@ -549,7 +552,7 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
         e, s = latest_fy.period.end, latest_fy.period.start
         ctx.balance(e, record=True)
         for f in DUR:
-            if f in RI_FIELDS or f in ADJ or f in DA_PARTS:
+            if f in RI_FIELDS or f in ADJ or f in DA_PARTS or f == "antidilutive":
                 continue
             r = ctx.dur(f, e, "FY", s)
             if r:
@@ -617,7 +620,8 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
             flags.append(Flag(code="shares_unit_rescaled", severity="warn", field="diluted_shares", period=p.period.end,
                               message=f"diluted shares {v:g} look like units of {k:g}; rescaled using the cover-page count"))
     fy_month = latest_fy.period.end.month if latest_fy else None
-    return Fundamentals(ticker=ticker.upper(), cik=cik, name=name, fiscal_year_end_month=fy_month, sic=sic, sector_model=sm,
+    anti = ctx.dur("antidilutive", latest_fy.period.end, "FY", latest_fy.period.start) if latest_fy else None
+    return Fundamentals(antidilutive_excluded=anti.val if anti else None, ticker=ticker.upper(), cik=cik, name=name, fiscal_year_end_month=fy_month, sic=sic, sector_model=sm,
                         annual=annual, quarterly=quarterly, ttm=ttm, financials=fin, shares_outstanding=shares, shares_outstanding_date=shares_date,
                         latest_filing=latest_filing, quality=Quality(flags=flags, tags_used=ctx.tags_used),
                         as_of=datetime.now(timezone.utc))

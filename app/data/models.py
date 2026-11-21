@@ -139,6 +139,7 @@ class Fundamentals(BaseModel):
     financials: Financials | None = None  # only when sector_model == "residual_income"
     shares_outstanding: float | None = None
     shares_outstanding_date: date | None = None
+    antidilutive_excluded: float | None = None  # latest FY: securities excluded from diluted EPS as anti-dilutive (shares)
     latest_filing: date
     quality: Quality = Quality()
     as_of: datetime

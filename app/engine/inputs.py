@@ -57,6 +57,11 @@ def base_from_fundamentals(f: Fundamentals, price: float | None, splits=(), mark
         # SEC counts can cover one share class only (Visa: class A, multi-class XBRL dimensions); Yahoo's market cap covers all
         warn.append(f"SEC share count {sh / 1e6:,.0f}M disagrees with market cap / price ({market_cap / price / 1e6:,.0f}M); using the latter")
         sh = market_cap / price
+    if f.antidilutive_excluded and sh and f.antidilutive_excluded / sh >= ANTIDILUTIVE_WARN:
+        x = f.antidilutive_excluded * ratio
+        warn.append(f"{x / 1e6:,.0f}M potentially dilutive securities ({x / sh:.0%} of the share count) were excluded from "
+                    f"diluted EPS as anti-dilutive, usually because of a loss; if they convert or vest, value per share is up to "
+                    f"{1 - 1 / (1 + x / sh):.0%} lower")
     for field, v in (("debt", b.total_debt), ("cash", b.cash_and_investments)):
         if v is None:
             warn.append(f"{field} missing; treated as 0")
@@ -75,6 +80,9 @@ def base_from_fundamentals(f: Fundamentals, price: float | None, splits=(), mark
         revenue_ttm=ttm.income.revenue / 1e6, fiscal_year_end=(f.annual[-1].period.end.year if f.annual else ttm.period.end.year),
         debt=(b.total_debt or 0.0) / 1e6, leases=leases / 1e6, minorities=(b.nci or 0.0) / 1e6, preferred=latest("preferred") / 1e6,
         cash=(b.cash_and_investments or 0.0) / 1e6, diluted_shares=sh / 1e6, price=price, ticker=f.ticker, warnings=tuple(warn))
+
+
+ANTIDILUTIVE_WARN = 0.03  # warn when excluded securities are at least 3% of the share count
 
 
 def history_vol(f: Fundamentals, min_obs: int = 3) -> tuple[float | None, float | None]:

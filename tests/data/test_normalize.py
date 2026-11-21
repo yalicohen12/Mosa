@@ -199,3 +199,18 @@ def test_pension_liability_tag_precedence():
     funded_only = [INST("DefinedBenefitPlanFundedStatusOfPlan", [("2024-12-31", -250)])]
     assert normalize(mk(funded_only), ticker="T", cik=1, today=date(2025, 6, 1)).annual[-1].balance.pension_net_liability == 250
     assert normalize(mk(), ticker="T", cik=1, today=date(2025, 6, 1)).annual[-1].balance.pension_net_liability is None
+
+
+def test_antidilutive_securities_warning():
+    # loss-makers report diluted = basic; the excluded awards are surfaced so per-share value is not silently overstated
+    from app.engine.inputs import base_from_fundamentals
+    anti = fact("AntidilutiveSecuritiesExcludedFromComputationOfEarningsPerShareAmount",
+                [r("2024-01-01", "2024-12-31", 20e6, "2025-02-01")], unit="shares")
+    shares = fact("WeightedAverageNumberOfDilutedSharesOutstanding", [r("2024-01-01", "2024-12-31", 100e6, "2025-02-01")], unit="shares")
+    f = normalize(mk([anti, shares]), ticker="T", cik=1, today=date(2025, 6, 1))
+    assert f.antidilutive_excluded == 20e6
+    w = [x for x in base_from_fundamentals(f.model_copy(update={"shares_outstanding": 100e6}), 10.0).warnings if "anti-dilutive" in x]
+    assert w and "20%" in w[0] and "17%" in w[0]  # 20M on 100M shares -> value up to 1 - 1/1.2 = 17% lower
+    small = normalize(mk([shares, fact(anti[1], [r("2024-01-01", "2024-12-31", 1e6, "2025-02-01")], unit="shares")]),
+                      ticker="T", cik=1, today=date(2025, 6, 1))
+    assert not [x for x in base_from_fundamentals(small.model_copy(update={"shares_outstanding": 100e6}), 10.0).warnings if "anti-dilutive" in x]

@@ -1130,6 +1130,129 @@
         "title": "FieldBar",
         "type": "object"
       },
+      "FileData": {
+        "additionalProperties": false,
+        "description": "The data the value was computed on: normalizer version, latest fiscal period and price date (see data_version).",
+        "properties": {
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "price_as_of": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price As Of"
+          },
+          "version": {
+            "maxLength": 200,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "FileData",
+        "type": "object"
+      },
+      "FileMonteCarlo": {
+        "additionalProperties": false,
+        "description": "Enough to re-run the same simulation: the distributions (None = defaults centred on the assumptions) and the seed.",
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MCConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "n": {
+            "default": 10000,
+            "maximum": 50000.0,
+            "minimum": 500.0,
+            "title": "N",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 42,
+            "maximum": 4294967295.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "title": "FileMonteCarlo",
+        "type": "object"
+      },
+      "FileProducer": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "const": "mosa",
+            "default": "mosa",
+            "title": "App",
+            "type": "string"
+          },
+          "assumptions_version": {
+            "minimum": 1.0,
+            "title": "Assumptions Version",
+            "type": "integer"
+          },
+          "engine_version": {
+            "maxLength": 80,
+            "title": "Engine Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "engine_version",
+          "assumptions_version"
+        ],
+        "title": "FileProducer",
+        "type": "object"
+      },
+      "FileResult": {
+        "additionalProperties": false,
+        "properties": {
+          "margin_of_safety": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Of Safety"
+          },
+          "value_per_share": {
+            "title": "Value Per Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value_per_share"
+        ],
+        "title": "FileResult",
+        "type": "object"
+      },
       "FinancialsOut": {
         "properties": {
           "annual": {
@@ -1574,6 +1697,76 @@
           "history"
         ],
         "title": "Implied",
+        "type": "object"
+      },
+      "Imported": {
+        "additionalProperties": false,
+        "description": "An imported file re-run on today's data. When the data version is unchanged, value_now == file.result.value_per_share.",
+        "properties": {
+          "data_changed": {
+            "title": "Data Changed",
+            "type": "boolean"
+          },
+          "data_version_now": {
+            "title": "Data Version Now",
+            "type": "string"
+          },
+          "engine_changed": {
+            "title": "Engine Changed",
+            "type": "boolean"
+          },
+          "file": {
+            "$ref": "#/components/schemas/MosaValuationFile"
+          },
+          "margin_of_safety_now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Of Safety Now"
+          },
+          "price_as_of_now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price As Of Now"
+          },
+          "price_now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Now"
+          },
+          "value_now": {
+            "title": "Value Now",
+            "type": "number"
+          }
+        },
+        "required": [
+          "file",
+          "value_now",
+          "price_now",
+          "price_as_of_now",
+          "data_version_now",
+          "margin_of_safety_now",
+          "data_changed",
+          "engine_changed"
+        ],
+        "title": "Imported",
         "type": "object"
       },
       "LatestFiling": {
@@ -2067,6 +2260,89 @@
           "center"
         ],
         "title": "MCVariable",
+        "type": "object"
+      },
+      "MosaValuationFile": {
+        "additionalProperties": false,
+        "description": "A portable valuation. JSON Schema: docs/schemas/mosa.valuation-1.schema.json.",
+        "properties": {
+          "assumptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Assumptions"
+              },
+              {
+                "$ref": "#/components/schemas/RIAssumptions"
+              }
+            ],
+            "title": "Assumptions"
+          },
+          "created_at": {
+            "maxLength": 40,
+            "title": "Created At",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FileData"
+          },
+          "format": {
+            "const": "mosa.valuation/1",
+            "title": "Format",
+            "type": "string"
+          },
+          "model": {
+            "enum": [
+              "dcf",
+              "ri"
+            ],
+            "title": "Model",
+            "type": "string"
+          },
+          "montecarlo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileMonteCarlo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "producer": {
+            "$ref": "#/components/schemas/FileProducer"
+          },
+          "result": {
+            "$ref": "#/components/schemas/FileResult"
+          },
+          "ticker": {
+            "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "ticker",
+          "created_at",
+          "model",
+          "assumptions",
+          "data",
+          "result",
+          "producer"
+        ],
+        "title": "MosaValuationFile",
         "type": "object"
       },
       "MultipleHistory": {
@@ -4032,6 +4308,48 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "ValuationFileExport": {
+        "properties": {
+          "assumptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Assumptions"
+              },
+              {
+                "$ref": "#/components/schemas/RIAssumptions"
+              }
+            ],
+            "title": "Assumptions"
+          },
+          "montecarlo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileMonteCarlo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "assumptions"
+        ],
+        "title": "ValuationFileExport",
+        "type": "object"
+      },
       "ValuationRequest": {
         "properties": {
           "assumptions": {
@@ -5287,6 +5605,60 @@
         "summary": "Valuation"
       }
     },
+    "/api/companies/{ticker}/valuation-file": {
+      "post": {
+        "description": "Write the current assumptions as a `mosa.valuation/1` document; the value in it is recomputed here.",
+        "operationId": "export_valuation_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValuationFileExport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MosaValuationFile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Valuation File",
+        "tags": [
+          "valuation-file"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health",
@@ -5516,6 +5888,41 @@
           }
         },
         "summary": "Search"
+      }
+    },
+    "/api/valuation-file/import": {
+      "post": {
+        "description": "Re-run a file's assumptions on today's data; `data_changed` says whether the inputs moved since it was written.",
+        "operationId": "import_valuation_file",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MosaValuationFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Imported"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "not a valid mosa.valuation/1 file"
+          }
+        },
+        "summary": "Import Valuation File",
+        "tags": [
+          "valuation-file"
+        ]
       }
     },
     "/api/watchlist": {

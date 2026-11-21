@@ -51,6 +51,20 @@ export const CompanyUnsupported = z.object({ "status": z.literal("unsupported"),
 export type CompanyUnsupported = z.infer<typeof CompanyUnsupported>
 export const FieldBar = z.object({ "low": z.number(), "mid": z.number(), "high": z.number(), "label": z.string(), "kind": z.enum(["dcf", "peer", "history", "range52w", "blend"]) })
 export type FieldBar = z.infer<typeof FieldBar>
+export const FileData = z.object({ "version": z.string(), "price": z.optional(z.nullable(z.number())), "price_as_of": z.optional(z.nullable(z.string())) })
+export type FileData = z.infer<typeof FileData>
+export const MCCorrelation = z.object({ "a": z.enum(["revenue_growth_y1", "ebit_margin_target", "wacc", "terminal_growth", "exit_ebitda_multiple", "capex_pct_rev", "cost_of_equity", "roe_start", "roe_end", "payout"]), "b": z.enum(["revenue_growth_y1", "ebit_margin_target", "wacc", "terminal_growth", "exit_ebitda_multiple", "capex_pct_rev", "cost_of_equity", "roe_start", "roe_end", "payout"]), "rho": z.number() })
+export type MCCorrelation = z.infer<typeof MCCorrelation>
+export const MCVariable = z.object({ "name": z.enum(["revenue_growth_y1", "ebit_margin_target", "wacc", "terminal_growth", "exit_ebitda_multiple", "capex_pct_rev", "cost_of_equity", "roe_start", "roe_end", "payout"]), "dist": z.enum(["normal", "triangular"]), "center": z.number(), "sd": z.optional(z.nullable(z.number())), "low": z.optional(z.nullable(z.number())), "high": z.optional(z.nullable(z.number())), "min": z.optional(z.nullable(z.number())), "max": z.optional(z.nullable(z.number())) })
+export type MCVariable = z.infer<typeof MCVariable>
+export const MCConfig = z.object({ "variables": z.array(MCVariable), "correlations": z.array(MCCorrelation) })
+export type MCConfig = z.infer<typeof MCConfig>
+export const FileMonteCarlo = z.object({ "config": z.optional(z.nullable(MCConfig)), "n": z.int(), "seed": z.int() })
+export type FileMonteCarlo = z.infer<typeof FileMonteCarlo>
+export const FileProducer = z.object({ "app": z.literal("mosa"), "engine_version": z.string(), "assumptions_version": z.int() })
+export type FileProducer = z.infer<typeof FileProducer>
+export const FileResult = z.object({ "value_per_share": z.number(), "margin_of_safety": z.optional(z.nullable(z.number())) })
+export type FileResult = z.infer<typeof FileResult>
 export const LineOut = z.object({ "key": z.string(), "label": z.string(), "statement": z.string() })
 export type LineOut = z.infer<typeof LineOut>
 export const NoteOut = z.object({ "line": z.string(), "severity": z.string(), "message": z.string(), "period_end": z.nullable(z.string()) })
@@ -73,12 +87,10 @@ export const Range = z.object({ "low": z.number(), "mid": z.number(), "high": z.
 export type Range = z.infer<typeof Range>
 export const Implied = z.object({ "peers": z.record(z.string(), z.nullable(Range)), "history": z.record(z.string(), z.nullable(Range)) })
 export type Implied = z.infer<typeof Implied>
-export const MCCorrelation = z.object({ "a": z.enum(["revenue_growth_y1", "ebit_margin_target", "wacc", "terminal_growth", "exit_ebitda_multiple", "capex_pct_rev", "cost_of_equity", "roe_start", "roe_end", "payout"]), "b": z.enum(["revenue_growth_y1", "ebit_margin_target", "wacc", "terminal_growth", "exit_ebitda_multiple", "capex_pct_rev", "cost_of_equity", "roe_start", "roe_end", "payout"]), "rho": z.number() })
-export type MCCorrelation = z.infer<typeof MCCorrelation>
-export const MCVariable = z.object({ "name": z.enum(["revenue_growth_y1", "ebit_margin_target", "wacc", "terminal_growth", "exit_ebitda_multiple", "capex_pct_rev", "cost_of_equity", "roe_start", "roe_end", "payout"]), "dist": z.enum(["normal", "triangular"]), "center": z.number(), "sd": z.optional(z.nullable(z.number())), "low": z.optional(z.nullable(z.number())), "high": z.optional(z.nullable(z.number())), "min": z.optional(z.nullable(z.number())), "max": z.optional(z.nullable(z.number())) })
-export type MCVariable = z.infer<typeof MCVariable>
-export const MCConfig = z.object({ "variables": z.array(MCVariable), "correlations": z.array(MCCorrelation) })
-export type MCConfig = z.infer<typeof MCConfig>
+export const MosaValuationFile = z.object({ "format": z.literal("mosa.valuation/1"), "ticker": z.string(), "created_at": z.string(), "model": z.enum(["dcf", "ri"]), "assumptions": z.union([Assumptions, RIAssumptions]), "montecarlo": z.optional(z.nullable(FileMonteCarlo)), "data": FileData, "result": FileResult, "producer": FileProducer, "note": z.optional(z.nullable(z.string())) })
+export type MosaValuationFile = z.infer<typeof MosaValuationFile>
+export const Imported = z.object({ "file": MosaValuationFile, "value_now": z.number(), "price_now": z.nullable(z.number()), "price_as_of_now": z.nullable(z.string()), "data_version_now": z.string(), "margin_of_safety_now": z.nullable(z.number()), "data_changed": z.boolean(), "engine_changed": z.boolean() })
+export type Imported = z.infer<typeof Imported>
 export const MCHistogram = z.object({ "edges": z.array(z.number()), "counts": z.array(z.int()) })
 export type MCHistogram = z.infer<typeof MCHistogram>
 export const MCRequest = z.object({ "assumptions": z.union([Assumptions, RIAssumptions]), "config": z.optional(z.nullable(MCConfig)), "n": z.int(), "seed": z.int() })
@@ -145,6 +157,8 @@ export const TerminalInfo = z.object({ "method": z.string(), "tv_gordon": z.null
 export type TerminalInfo = z.infer<typeof TerminalInfo>
 export const TickerHit = z.object({ "ticker": z.string(), "name": z.string() })
 export type TickerHit = z.infer<typeof TickerHit>
+export const ValuationFileExport = z.object({ "assumptions": z.union([Assumptions, RIAssumptions]), "montecarlo": z.optional(z.nullable(FileMonteCarlo)), "note": z.optional(z.nullable(z.string())) })
+export type ValuationFileExport = z.infer<typeof ValuationFileExport>
 export const ValuationRequest = z.object({ "assumptions": z.union([Assumptions, RIAssumptions]) })
 export type ValuationRequest = z.infer<typeof ValuationRequest>
 export const ValuationResult = z.object({ "ticker": z.string(), "as_of": z.string(), "currency": z.literal("USD"), "wacc": z.number(), "terminal_growth": z.number(), "terminal_method": z.string(), "forecast": z.array(ForecastRow), "forecast_terminal": z.optional(z.nullable(ForecastRow)), "sum_pv_fcff": z.number(), "terminal": TerminalInfo, "enterprise_value": z.number(), "bridge": Bridge, "equity_value": z.number(), "diluted_shares": z.number(), "value_per_share": z.number(), "price": z.nullable(z.number()), "upside": z.nullable(z.number()), "margin_of_safety": z.nullable(z.number()), "reverse": z.optional(z.nullable(z.record(z.string(), ReverseSolve))), "warnings": z.array(z.string()) })
@@ -206,6 +220,9 @@ export type CreateSnapshotResponse = z.infer<typeof createSnapshotResponse>
 /** POST /api/companies/{ticker}/valuation */
 export const valuationResponse = z.union([ValuationResult, RIResult])
 export type ValuationResponse = z.infer<typeof valuationResponse>
+/** POST /api/companies/{ticker}/valuation-file */
+export const exportValuationFileResponse = MosaValuationFile
+export type ExportValuationFileResponse = z.infer<typeof exportValuationFileResponse>
 /** GET /api/health */
 export const healthResponse = Health
 export type HealthResponse = z.infer<typeof healthResponse>
@@ -221,6 +238,9 @@ export type StatusResponse = z.infer<typeof statusResponse>
 /** GET /api/tickers/search */
 export const searchResponse = z.array(TickerHit)
 export type SearchResponse = z.infer<typeof searchResponse>
+/** POST /api/valuation-file/import */
+export const importValuationFileResponse = Imported
+export type ImportValuationFileResponse = z.infer<typeof importValuationFileResponse>
 /** GET /api/watchlist */
 export const getWatchlistResponse = WatchlistOut
 export type GetWatchlistResponse = z.infer<typeof getWatchlistResponse>

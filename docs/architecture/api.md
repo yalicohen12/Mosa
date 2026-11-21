@@ -13,6 +13,24 @@ Thin layer: validate with pydantic, call data layer + engine, return JSON. Auto 
 | POST | `/api/companies/{ticker}/relative` | Same, with the DCF (or RI) side valued from `{assumptions, dcf_weight}` |
 | POST | `/api/companies/{ticker}/refresh` | Re-check SEC and prices, rebuild, return the new company payload. 429 within 10 s of the last refresh of that ticker; 503 if upstream is down (the cached data stays) |
 | GET | `/api/system/status` | Cache and upstream rate-limiter counters |
+| POST | `/api/companies/{ticker}/valuation-file` | Body: `{assumptions, montecarlo?, note?}` -> a `mosa.valuation/1` document (value recomputed on the server) |
+| POST | `/api/valuation-file/import` | Body: a `mosa.valuation/1` document -> `{file, value_now, price_now, data_version_now, data_changed, engine_changed, ...}` |
+
+## Valuation file: `mosa.valuation/1` (#23)
+A portable valuation, saved as `<TICKER>-<date>.mosa.json`. JSON Schema: [`docs/schemas/mosa.valuation-1.schema.json`](../schemas/mosa.valuation-1.schema.json), generated from `MosaValuationFile` (`app/services/valuation_file.py`) by `scripts/export_openapi.py` and checked in CI.
+
+| Field | Meaning |
+|---|---|
+| `format` | Always `"mosa.valuation/1"`. A breaking change gets a new major (`/2`); this version rejects any other value |
+| `ticker`, `model` | Company and model (`dcf` or `ri`); import refuses assumptions of the other model |
+| `assumptions` | Same shape as the `POST /valuation` body |
+| `montecarlo` | Optional `{config, n, seed}`, enough to re-run the same simulation |
+| `data` | `{version, price, price_as_of}`: the data the value was computed on (`n<normalizer>:<latest period>:<price date>`) |
+| `result` | `{value_per_share, margin_of_safety}` as computed when the file was written |
+| `producer` | `{app: "mosa", engine_version, assumptions_version}` |
+| `note` | Optional free text, up to 2000 characters |
+
+Values in a file are never trusted: export recomputes them, and import re-runs the assumptions on today's data and reports both. With unchanged data (`data_changed: false`) the value reproduces exactly. Unknown fields are rejected (422 naming the field), so a hand-edited file fails loudly instead of being half-read.
 
 `data_version` on a company payload: `{normalizer, latest_filing: {form, filed, period_end, fiscal_year, fiscal_quarter} | null, fundamentals_as_of, prices_as_of}`. `latest_filing` is the newest filed 10-K/10-Q period the numbers include; `fundamentals_as_of` is when SEC was last checked.
 

@@ -89,3 +89,9 @@ export type StatementLine = G.LineOut
 export type StatementColumn = G.ColumnOut
 export type StatementNote = G.NoteOut
 export type Financials = G.FinancialsOut
+
+// ---- Portable valuation files (mosa.valuation/1, #23)
+export type ValuationFile = G.MosaValuationFile
+export type FileMonteCarlo = G.FileMonteCarlo
+/** A file re-run on today's data; value_now equals file.result.value_per_share when the data is unchanged. */
+export type ImportedValuation = G.Imported

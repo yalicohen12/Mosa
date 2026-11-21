@@ -1,4 +1,4 @@
-import type { Assumptions, Company, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
+import type { Assumptions, Company, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
 
 import * as S from './gen/schemas'
 
@@ -208,6 +208,48 @@ export async function rerunSnapshot(id: string): Promise<Rerun> {
       defaults_value_now: now * 0.97, notes: [] }
   }
   return req(`/api/snapshots/${encodeURIComponent(id)}/rerun`, S.rerunSnapshotResponse, { method: 'POST' })
+}
+
+// ---- portable valuation files (mosa.valuation/1, #23) ----
+const FILE_FORMAT = 'mosa.valuation/1'
+
+/** Write the current assumptions as a .mosa.json document; the server recomputes the value in it. */
+export async function exportValuationFile(ticker: string, assumptions: Assumptions | RIAssumptions, montecarlo?: FileMonteCarlo): Promise<ValuationFile> {
+  if (FIX) {
+    await sleep(150)
+    return { format: FILE_FORMAT, ticker, created_at: new Date().toISOString(), model: 'roe_end' in assumptions ? 'ri' : 'dcf', assumptions,
+      montecarlo: montecarlo ?? null, data: { version: 'fixture', price: 180, price_as_of: '2026-11-20' },
+      result: { value_per_share: 200, margin_of_safety: 0.1 }, producer: { app: 'mosa', engine_version: 'dev', assumptions_version: 1 }, note: null }
+  }
+  return req(`/api/companies/${encodeURIComponent(ticker)}/valuation-file`, S.exportValuationFileResponse, post({ assumptions, ...(montecarlo && { montecarlo }) }))
+}
+
+/** Parse a chosen file locally: the valuation file, or why it isn't one, in words. Nothing is sent for a bad file. */
+export function readValuationFile(text: string): { file: ValuationFile } | { error: string } {
+  let data: unknown
+  try { data = JSON.parse(text) } catch { return { error: 'This file is not JSON. Choose a .mosa.json file exported from Mosa.' } }
+  const format = typeof data === 'object' && data !== null && 'format' in data ? (data as { format: unknown }).format : undefined
+  if (format !== FILE_FORMAT) {
+    return { error: typeof format === 'string' && format.startsWith('mosa.valuation/')
+      ? `This file uses ${format}, which this version of Mosa can't read (it reads ${FILE_FORMAT}).`
+      : `This is not a Mosa valuation file (no "format": "${FILE_FORMAT}").` }
+  }
+  const r = S.MosaValuationFile.safeParse(data)
+  if (r.success) return { file: r.data }
+  const first = r.error.issues[0]
+  return { error: `The file is damaged or was edited by hand: ${first ? `${first.path.map(String).join('.') || '(root)'}: ${first.message}` : 'invalid'}` }
+}
+
+/** Re-run a file's assumptions on today's data (the file's own value is reported, never trusted). */
+export async function importValuationFile(file: ValuationFile): Promise<ImportedValuation> {
+  if (FIX) {
+    await sleep(200)
+    const same = file.data.version === 'fixture'
+    const now = same ? file.result.value_per_share : file.result.value_per_share * 1.05
+    return { file, value_now: now, price_now: 180, price_as_of_now: '2026-11-20', data_version_now: 'fixture', margin_of_safety_now: 1 - 180 / now,
+      data_changed: !same, engine_changed: file.producer.engine_version !== 'dev' }
+  }
+  return req('/api/valuation-file/import', S.importValuationFileResponse, post(file))
 }
 
 // ---- watchlist (one list per install) ----

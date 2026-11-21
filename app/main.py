@@ -1,4 +1,5 @@
 """Run: .venv/bin/uvicorn app.main:app --reload  ->  http://localhost:8000 (API docs at /docs)"""
+import logging
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -59,6 +60,9 @@ mcp_mount = _McpMount()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    if not config.sec_user_agent_configured():  # cached data and fixtures still work; live SEC fetches will fail clearly
+        logging.getLogger("mosa").warning("SEC_USER_AGENT is not set (or has no email): live SEC data is unavailable. "
+                                          "Set it in the environment or .env, e.g. 'Mosa Jane Doe jane@example.com'.")
     db.init()  # create or upgrade DATA_DIR/mosa.db; an edited, already-applied migration stops startup here
     server = build_server(default_tools())
     mcp_mount.app = server.streamable_http_app(streamable_http_path="/", transport_security=_mcp_security())

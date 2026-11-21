@@ -76,11 +76,14 @@ docker compose up -d --build    # http://localhost:8000
 One container serves the API and the built web app, as a non-root user, published on `127.0.0.1` only (there is no login). Data lives in the `mosa-data` volume. Hashed `/assets/` files are cached for a year; `index.html` is revalidated, so a rebuild shows up on reload.
 
 ## Configuration
+Set these in the environment or in `.env` (see `.env.example`); the environment wins. They are read once at startup into typed settings (`app/core/settings.py`). A missing or email-less `SEC_USER_AGENT` doesn't stop the app (cached data and fixtures still work), but live SEC requests fail with a clear message.
+
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `SEC_USER_AGENT` | yes | none | Identifies you to SEC EDGAR |
 | `DATA_DIR` | no | `./data` | `cache.db` (rebuildable cache), `mosa.db` (your saved work, incl. custom peer sets; a legacy `peers.json` is imported once), raw JSON, Damodaran CSVs |
-| `FRED_API_KEY` | no | none | Unused: the FRED CSV endpoint needs no key |
+| `MOSA_VERSION` | no | `dev` | Stored on every snapshot; a release tag or commit sha in deploys |
+| `MOSA_LOG_LEVEL` / `MOSA_LOG_FORMAT` | no | `INFO` / `text` | Log verbosity; `json` emits one JSON object per line |
 | `MOSA_ALLOWED_HOSTS` | no | `localhost,127.0.0.1` | Host headers the API accepts (blocks DNS rebinding); `*` allows any, and `HOST=0.0.0.0 ./dev.sh` sets that |
 | `VITE_USE_FIXTURES` | no | unset | Frontend uses `web/src/fixtures/` instead of the API |
 

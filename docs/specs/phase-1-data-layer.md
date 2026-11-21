@@ -103,7 +103,7 @@ class BetaResult(BaseModel):
 | `service.py` | `get_fundamentals(...)` orchestrator: resolve -> cache check -> fetch -> normalize -> store -> return |
 | `errors.py` | exceptions (§7) |
 
-Config via env/consts in `app/config.py`: `SEC_USER_AGENT` (required env, no default personal data; dev default `valuations-research-tool contact@example.com` is for tests only), `DATA_DIR` (default `data/`), `FRED_API_KEY` (optional).
+Config via env/consts in `app/config.py`: `SEC_USER_AGENT` (required env, no default personal data; dev default `valuations-research-tool contact@example.com` is for tests only), `DATA_DIR` (default `data/`). (Superseded: typed settings in `app/core/settings.py`, #39; `FRED_API_KEY` was removed because the FRED CSV endpoint needs no key.)
 
 ## 3. Normalization algorithm (`normalize.py`)
 

@@ -119,11 +119,12 @@ export function useSensitivity(ticker: string, a: Assumptions | null) {
   return useLive(q, pending)
 }
 
-export function useRelative(ticker: string, dcfWeight: number) {
-  const [w, settle, pending] = useCoalesced(dcfWeight, ticker)
+export function useRelative(ticker: string, dcfWeight: number, live: Assumptions | RIAssumptions | null = null) {
+  // weight and live assumptions are coalesced together: a slider drag on either sends at most one request at a time
+  const [d, settle, pending] = useCoalesced({ w: dcfWeight, a: live }, ticker)
   const q = useQuery({
-    queryKey: ['relative', ticker, w],
-    queryFn: ({ signal }) => getRelative(ticker, w, signal),
+    queryKey: ['relative', ticker, d.w, d.a ? JSON.stringify(d.a) : null],
+    queryFn: ({ signal }) => getRelative(ticker, d.w, signal, d.a),
     placeholderData: keepPreviousData, staleTime: 300e3, retry: false, // first call per ticker computes peers (~10 s)
   })
   settle(q.isFetching)

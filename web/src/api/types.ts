@@ -233,6 +233,8 @@ export interface RelativeReady {
   implied: { peers: Record<MultipleKey, Range3 | null>; history: Record<MultipleKey, Range3 | null> }
   relative_value: (Range3 & { basis: MultipleKey[] }) | null
   dcf: Range3 | null
+  /** live: valued from the assumptions sent with POST; defaults: the default scenario values (GET) */
+  dcf_source?: 'live' | 'defaults'
   football_field: { bars: FieldBar[]; price: number }
   blended: (Range3 & { dcf_weight: number; relative: (Range3 & { basis: MultipleKey[] }) | null }) | null
   warnings: string[]

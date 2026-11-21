@@ -7,6 +7,7 @@ import { AnimatedNumber, SPRING } from '../motion'
 import { fmtBig, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
 import { isWeightFallback, useDcfWeight } from '../dcfWeight'
 import { useRelative } from '../hooks'
+import { useAssumptions, useRI } from '../store'
 import { axisName, CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multBars, multHeight, multsFor, pctileText, peerDraftSeed, valueName, weightName } from '../relative'
 import { multipleOption, targetColor } from '../charts/options'
 import { axisText, categoryAxis, fmtAxisUsd, tooltip, valueAxis } from '../charts/kit'
@@ -33,9 +34,12 @@ const x = (v: number | null | undefined) => (v == null ? NM : fmtX(v))
 
 export function RelativeTab({ company }: { company: AnyReady }) {
   const [w, setW] = useDcfWeight(company.ticker)
-  const q = useRelative(company.ticker, w)
-  const d = q.data
   const ri = company.model === 'ri'
+  // the user's live DCF / RI inputs for this ticker, so the blend and the DCF bar follow edits made on the other tabs (#10)
+  const fcff = useAssumptions((s) => (s.ticker === company.ticker ? s.assumptions : null))
+  const riA = useRI((s) => (s.ticker === company.ticker ? s.assumptions : null))
+  const q = useRelative(company.ticker, w, ri ? riA : fcff)
+  const d = q.data
   return (
     <div className="flex flex-col gap-3.5">
       {q.isPending && <Loading skeleton="tab">Loading peers and multiples for {company.ticker}… the first load of a ticker takes about 10 seconds.</Loading>}
@@ -83,7 +87,7 @@ function BlendCard({ r, w, setW, ri, stale }: { r: RelativeReady; w: number; set
         <dd>Mix = w × {valueName(ri).toLowerCase()} + (1 − w) × relative, applied to bear / base / bull (low / mid / high).</dd>
         <dt>Relative feeds on</dt>
         <dd>Median of peer-implied values over the usable profit multiples ({(r.relative_value?.basis ?? CORE).map((k) => LBL[k]).join(', ') || 'none'}). {ri ? 'Financials use P/E, P/B and P/TBV only.' : 'P/B, P/S and EV/Sales are shown but excluded because they ignore margins.'}</dd>
-        <dt>{valueName(ri)}</dt>
+        <dt>{valueName(ri)}{r.dcf_source === 'live' ? ' (your current assumptions)' : r.dcf_source === 'defaults' ? ' (default scenarios)' : ''}</dt>
         <dd>{r.dcf ? `${fmtUsd(r.dcf.low, 0)} / ${fmtUsd(r.dcf.mid, 0)} / ${fmtUsd(r.dcf.high, 0)}` : 'unavailable'}; relative {r.relative_value ? `${fmtUsd(r.relative_value.low, 0)} / ${fmtUsd(r.relative_value.mid, 0)} / ${fmtUsd(r.relative_value.high, 0)}` : 'unavailable'}.</dd>
       </dl>
       <InlineDisclaimer className="mt-2" />

@@ -124,12 +124,15 @@ export async function runMC(ticker: string, body: { model?: Model; assumptions: 
   return req(`/api/companies/${encodeURIComponent(ticker)}/montecarlo`, post(body, signal))
 }
 
-export async function getRelative(ticker: string, dcfWeight: number, signal?: AbortSignal): Promise<Relative> {
+/** With `assumptions` (the user's live DCF or RI inputs) the DCF side of the blend is valued from them (POST, #10);
+ *  without, the server uses the default scenarios (GET). */
+export async function getRelative(ticker: string, dcfWeight: number, signal?: AbortSignal, assumptions?: Assumptions | RIAssumptions | null): Promise<Relative> {
   if (FIX) {
     await sleep(600)
     if (ticker === 'JPM' || ticker === 'SOFI') return { ...((await import('../fixtures/relative-ri.json')).default as unknown as Relative), ticker } as Relative
     return { ...((await import('../fixtures/relative.json')).default as unknown as Relative), ticker } as Relative
   }
+  if (assumptions) return req(`/api/companies/${encodeURIComponent(ticker)}/relative`, post({ assumptions, dcf_weight: dcfWeight }, signal))
   return req(`/api/companies/${encodeURIComponent(ticker)}/relative?dcf_weight=${dcfWeight}`, { signal })
 }
 

@@ -52,6 +52,9 @@ npm --prefix web test                                              # vitest
 npm --prefix web run lint                                          # oxlint
 ```
 
+## Agents (MCP)
+Mosa is also an MCP server: `python -m app.mcp_server` over stdio, or `http://localhost:8000/mcp/` while the API runs. Tools, setup and a client config snippet: [docs/mcp.md](docs/mcp.md).
+
 ## Docs
 - [docs/README.md](docs/README.md): vision, architecture, models
 - [docs/plans/](docs/plans/): product, system, design and market plans

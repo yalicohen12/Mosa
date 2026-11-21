@@ -4552,6 +4552,250 @@
         "title": "StepOut",
         "type": "object"
       },
+      "StressPlan": {
+        "properties": {
+          "basis": {
+            "enum": [
+              "own_history",
+              "generic",
+              "market_only"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "margin_change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Change"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/AssumptionPatch"
+          },
+          "recovery_path": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Recovery Path",
+            "type": "array"
+          },
+          "revenue_change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Change"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "template": {
+            "enum": [
+              "gfc_2008",
+              "rates_2022",
+              "covid_2020"
+            ],
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template",
+          "label",
+          "description",
+          "basis",
+          "revenue_change",
+          "recovery_path",
+          "margin_change",
+          "notes",
+          "sources",
+          "patch"
+        ],
+        "title": "StressPlan",
+        "type": "object"
+      },
+      "StressReport": {
+        "properties": {
+          "base_prob_above_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Prob Above Price"
+          },
+          "base_value": {
+            "title": "Base Value",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/StressResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "price",
+          "base_value",
+          "base_prob_above_price",
+          "n",
+          "results"
+        ],
+        "title": "StressReport",
+        "type": "object"
+      },
+      "StressRequest": {
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "templates": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "gfc_2008",
+                    "rates_2022",
+                    "covid_2020"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Templates"
+          }
+        },
+        "required": [
+          "assumptions"
+        ],
+        "title": "StressRequest",
+        "type": "object"
+      },
+      "StressResult": {
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "p10": {
+            "title": "P10",
+            "type": "number"
+          },
+          "p50": {
+            "title": "P50",
+            "type": "number"
+          },
+          "p90": {
+            "title": "P90",
+            "type": "number"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/StressPlan"
+          },
+          "prob_above_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prob Above Price"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "value_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Change Pct"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan",
+          "warnings",
+          "assumptions",
+          "value",
+          "value_change_pct",
+          "prob_above_price",
+          "p10",
+          "p50",
+          "p90"
+        ],
+        "title": "StressResult",
+        "type": "object"
+      },
       "SystemStatus": {
         "additionalProperties": false,
         "properties": {
@@ -6068,6 +6312,57 @@
         "tags": [
           "snapshots"
         ]
+      }
+    },
+    "/api/companies/{ticker}/stress": {
+      "post": {
+        "description": "Value the company under macro stress templates (2008 crisis, 2022 rates, 2020 pandemic) as AssumptionPatches (#108).",
+        "operationId": "stress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StressReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stress"
       }
     },
     "/api/companies/{ticker}/valuation": {

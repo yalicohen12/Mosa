@@ -63,6 +63,18 @@ def test_patch_endpoint_values_before_and_after():
     assert r.status_code == 422
 
 
+def test_stress_endpoint_runs_every_template():
+    a = client.get("/api/companies/T").json()["default_assumptions"]["base"]
+    r = client.post("/api/companies/T/stress", json={"assumptions": a})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert [x["plan"]["template"] for x in d["results"]] == ["gfc_2008", "rates_2022", "covid_2020"]
+    for x in d["results"]:
+        assert x["value"] <= d["base_value"] + 1e-9 and x["plan"]["sources"] and 0 <= x["prob_above_price"] <= 1
+    one = client.post("/api/companies/T/stress", json={"assumptions": a, "templates": ["rates_2022"]}).json()
+    assert len(one["results"]) == 1 and one["results"][0]["plan"]["basis"] == "market_only"
+
+
 def test_validation_and_errors():
     a = client.get("/api/companies/T").json()["default_assumptions"]["base"]
     bad = {**a, "wacc_override": 0.03, "terminal_growth": 0.03}

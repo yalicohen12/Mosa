@@ -3,6 +3,7 @@
     python -m app.cli value AAPL                       # human summary
     python -m app.cli value AAPL --set ebit_margin_target=0.30 --json   # full engine result (POST /valuation shape)
     python -m app.cli mc MSFT --n 10000 --json
+    python -m app.cli stress KO --template gfc_2008    # 2008-style shock: own history + market shocks
     python -m app.cli export KO --out ko.json          # assumptions, result and data version in one file
     python -m app.cli refresh AAPL                     # re-check SEC and prices
 
@@ -93,6 +94,9 @@ def parser() -> argparse.ArgumentParser:
     s = cmd("relative", "peer multiples and the DCF/multiples blend", scenario=False)
     s.add_argument("--dcf-weight", type=float, default=0.5)
     cmd("baserates", "industry and size base rates", scenario=False)
+    s = cmd("stress", "value under historical stress episodes (2008, 2022 rates, 2020)")
+    s.add_argument("--template", dest="templates", action="append", choices=("gfc_2008", "rates_2022", "covid_2020"),
+                   help="one episode; repeatable (default: all)")
     cmd("refresh", "re-check SEC filings and prices for one company", scenario=False)
     s = cmd("export", "write assumptions, result and data version to a JSON file")
     s.add_argument("--out", type=Path, help="file to write (default: stdout)")
@@ -112,6 +116,7 @@ def run(args: argparse.Namespace, tools: ToolService) -> object:
         "mc": lambda: tools.montecarlo(t, args.n, args.seed, sc, sets),
         "relative": lambda: tools.relative(t, args.dcf_weight),
         "baserates": lambda: tools.baserates(t),
+        "stress": lambda: tools.stress(t, args.templates, sc, sets),
         "refresh": lambda: tools.refresh(t),
         "export": lambda: _export(tools, t, sc, sets),
     }

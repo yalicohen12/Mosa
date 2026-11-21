@@ -137,6 +137,14 @@ class Financials(BaseModel):
     ttm: FinPeriod | None = None
 
 
+class AnnualFigure(BaseModel):
+    """Revenue and EBIT for one fiscal year, kept for every reported year (annual is capped at the last 10): stress tests
+    need FY2007-FY2009."""
+    fiscal_year: int
+    revenue: float | None = None
+    ebit: float | None = None
+
+
 class Fundamentals(BaseModel):
     ticker: str
     cik: int
@@ -153,6 +161,7 @@ class Fundamentals(BaseModel):
     financials: Financials | None = None  # only when sector_model == "residual_income"
     shares_outstanding: float | None = None
     shares_outstanding_date: date | None = None
+    long_history: list[AnnualFigure] = []  # every fiscal year with filings, oldest first (revenue, EBIT only)
     antidilutive_excluded: float | None = None  # latest FY: securities excluded from diluted EPS as anti-dilutive (shares)
     latest_filing: date
     quality: Quality = Quality()

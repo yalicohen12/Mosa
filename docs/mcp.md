@@ -15,6 +15,7 @@ All tools are read-only. Money is USD per share unless a key ends in `_musd`; ra
 | `montecarlo` | `ticker`, `n` (500–20,000), `seed`, `scenario`, `overrides` | Percentiles, P(value > price), main drivers |
 | `relative` | `ticker`, `dcf_weight` | Peer-multiple ranges (football field) and the DCF/multiples blend |
 | `baserates` | `ticker` | Industry and size base rates for growth, margins and capex |
+| `stress` | `ticker`, `templates?`, `scenario?`, `overrides?` | Value under 2008 / 2022-rates / 2020 episodes: market shocks plus the company's own revenue and margin hit, with Monte Carlo odds (docs/models/stress.md) |
 
 `overrides` uses the field names in `company`'s `default_base_assumptions`, for example `{"revenue_growth_y1": 0.08, "ebit_margin_target": 0.30}`.
 

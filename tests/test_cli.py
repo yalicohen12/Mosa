@@ -34,7 +34,7 @@ def test_human_output_and_other_commands(capsys, tools):
     code, out, _ = _run(capsys, tools, "value", "T")
     assert code == 0 and "value_per_share:" in out and "not investment advice" in out
     for argv in (["company", "T"], ["reverse", "T"], ["sensitivity", "T", "--n", "3"], ["mc", "T", "--n", "1000", "--json"],
-                 ["relative", "T"], ["baserates", "T"], ["search", "test"]):
+                 ["relative", "T"], ["baserates", "T"], ["search", "test"], ["stress", "T", "--template", "covid_2020"]):
         assert _run(capsys, tools, *argv)[0] == 0, argv
 
 

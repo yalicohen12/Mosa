@@ -5,6 +5,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import './index.css'
 import { FirstVisitNotice } from './components/Disclaimer'
 import { Loading } from './components/Loading'
+import { RouteFocus } from './components/RouteFocus'
 import { ErrorBoundary, NotFound } from './components/Shell'
 
 // One chunk per route: the Search page ships without the valuation UI or charts.
@@ -28,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
             </Routes>
           </Suspense>
           <FirstVisitNotice />
+          <RouteFocus />
         </ErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" font-family="sans-serif" font-size="12">
+<rect width="100%" height="100%" fill="white"/>
+<text x="200.0" y="20" text-anchor="middle" font-size="14">Reliability: backtest-2026-11-21-kd-synthetic</text>
+<rect x="50" y="50" width="300" height="300" fill="none" stroke="#999"/>
+<line x1="50" y1="350" x2="350" y2="50" stroke="#999" stroke-dasharray="4"/>
+<text x="50" y="366" text-anchor="middle">0%</text>
+<text x="44" y="354" text-anchor="end">0%</text>
+<text x="125.0" y="366" text-anchor="middle">25%</text>
+<text x="44" y="279.0" text-anchor="end">25%</text>
+<text x="200.0" y="366" text-anchor="middle">50%</text>
+<text x="44" y="204.0" text-anchor="end">50%</text>
+<text x="275.0" y="366" text-anchor="middle">75%</text>
+<text x="44" y="129.0" text-anchor="end">75%</text>
+<text x="350" y="366" text-anchor="middle">100%</text>
+<text x="44" y="54" text-anchor="end">100%</text>
+<text x="200.0" y="390" text-anchor="middle">forecast P(value &gt; price)</text>
+<text x="12" y="200.0" transform="rotate(-90 12 200.0)" text-anchor="middle">share that beat SPY</text>
+<polyline points="68.3,213.6 94.8,229.4 126.6,214.0 155.0,209.9 183.7,233.5 215.0,193.0 243.2,214.9 273.6,225.0 302.9,226.5 342.5,218.8" fill="none" stroke="#1f77b4" stroke-width="2"/>
+<circle cx="68.3" cy="213.6" r="3.9" fill="#1f77b4"/>
+<circle cx="94.8" cy="229.4" r="4.1" fill="#1f77b4"/>
+<circle cx="126.6" cy="214.0" r="4.4" fill="#1f77b4"/>
+<circle cx="155.0" cy="209.9" r="4.5" fill="#1f77b4"/>
+<circle cx="183.7" cy="233.5" r="4.6" fill="#1f77b4"/>
+<circle cx="215.0" cy="193.0" r="4.4" fill="#1f77b4"/>
+<circle cx="243.2" cy="214.9" r="4.5" fill="#1f77b4"/>
+<circle cx="273.6" cy="225.0" r="4.0" fill="#1f77b4"/>
+<circle cx="302.9" cy="226.5" r="3.6" fill="#1f77b4"/>
+<circle cx="342.5" cy="218.8" r="3.8" fill="#1f77b4"/>
+<text x="60" y="425" fill="#1f77b4">1y</text>
+<polyline points="68.3,227.3 94.8,221.0 126.6,214.0 155.0,211.8 183.7,240.6 215.0,219.1 243.2,216.9 273.6,221.9 302.9,244.1 342.5,241.2" fill="none" stroke="#d62728" stroke-width="2"/>
+<circle cx="68.3" cy="227.3" r="3.9" fill="#d62728"/>
+<circle cx="94.8" cy="221.0" r="4.1" fill="#d62728"/>
+<circle cx="126.6" cy="214.0" r="4.4" fill="#d62728"/>
+<circle cx="155.0" cy="211.8" r="4.5" fill="#d62728"/>
+<circle cx="183.7" cy="240.6" r="4.6" fill="#d62728"/>
+<circle cx="215.0" cy="219.1" r="4.4" fill="#d62728"/>
+<circle cx="243.2" cy="216.9" r="4.5" fill="#d62728"/>
+<circle cx="273.6" cy="221.9" r="4.0" fill="#d62728"/>
+<circle cx="302.9" cy="244.1" r="3.6" fill="#d62728"/>
+<circle cx="342.5" cy="241.2" r="3.8" fill="#d62728"/>
+<text x="120" y="425" fill="#d62728">3y</text>
+<polyline points="68.3,237.5 94.8,251.9 126.6,237.8 155.0,223.7 183.7,256.5 215.0,249.3 243.2,238.7 273.6,259.4 302.9,252.9 342.5,226.2" fill="none" stroke="#2ca02c" stroke-width="2"/>
+<circle cx="68.3" cy="237.5" r="3.9" fill="#2ca02c"/>
+<circle cx="94.8" cy="251.9" r="4.1" fill="#2ca02c"/>
+<circle cx="126.6" cy="237.8" r="4.4" fill="#2ca02c"/>
+<circle cx="155.0" cy="223.7" r="4.5" fill="#2ca02c"/>
+<circle cx="183.7" cy="256.5" r="4.6" fill="#2ca02c"/>
+<circle cx="215.0" cy="249.3" r="4.4" fill="#2ca02c"/>
+<circle cx="243.2" cy="238.7" r="4.5" fill="#2ca02c"/>
+<circle cx="273.6" cy="259.4" r="4.0" fill="#2ca02c"/>
+<circle cx="302.9" cy="252.9" r="3.6" fill="#2ca02c"/>
+<circle cx="342.5" cy="226.2" r="3.8" fill="#2ca02c"/>
+<text x="180" y="425" fill="#2ca02c">5y</text>
+</svg>

@@ -16,7 +16,7 @@ import { CompanyHeaderView } from './Header'
 import { ScenarioPicker } from './ScenarioStatus'
 import { SliderField, type Unit } from './SliderField'
 
-type NumKey = { [K in keyof RIAssumptions]: RIAssumptions[K] extends number ? K : never }[keyof RIAssumptions]
+type NumKey = { [K in keyof RIAssumptions]-?: RIAssumptions[K] extends number ? K : never }[keyof RIAssumptions]
 interface Spec { key: NumKey; label: string; step: number; unit: Unit }
 const P = (key: NumKey, label: string, step = 0.001): Spec => ({ key, label, step, unit: 'pct' })
 const RETURNS: Spec[] = [P('roe_start', 'ROE, first forecast year'), P('roe_end', 'ROE, sustainable (end of fade)'), P('payout', 'Payout (dividends + buybacks) / NI', 0.005)]
@@ -64,7 +64,7 @@ export function RIHeader({ company, result, notes, invalid }: { company: Company
     <CompanyHeaderView
       company={company} notes={notes} store={store} valueLabel="RI value" invalid={invalid}
       value={result?.value_per_share} upside={up} mos={result?.margin_of_safety}
-      tvBadge={result && result.tv_share > TV_WARN ? `Terminal value is ${fmtPct(result.tv_share, 0)} of the value` : null}
+      tvBadge={result?.tv_share != null && result.tv_share > TV_WARN ? `Terminal value is ${fmtPct(result.tv_share, 0)} of the value` : null}
     />
   )
 }
@@ -82,7 +82,9 @@ export function RISummary({ r, price }: { r: RIValuation; price: number }) {
     <Card>
       <CardTitle>Valuation <Sub>USD per share</Sub></CardTitle>
       <BridgeTable rows={rows} label="Valuation" />
-      <TvBar share={r.tv_share} warnAt={TV_WARN} text={`Terminal value is ${fmtPct(r.tv_share, 0)} of value per share`} aria={`Terminal value ${fmtPct(r.tv_share, 0)} of value per share`} />
+      {r.tv_share != null && (  // null when the value per share is not positive: no meaningful share
+        <TvBar share={r.tv_share} warnAt={TV_WARN} text={`Terminal value is ${fmtPct(r.tv_share, 0)} of value per share`} aria={`Terminal value ${fmtPct(r.tv_share, 0)} of value per share`} />
+      )}
     </Card>
   )
 }
@@ -108,7 +110,7 @@ export function RIForecastTable({ r }: { r: RIValuation }) {
 }
 
 export function RIReverseCard({ r, a, price }: { r: RIValuation; a: RIAssumptions; price: number }) {
-  const imp = (r.reverse?.roe_end?.solved ? r.reverse.roe_end.implied : null)
+  const imp = (r.reverse?.roe_end?.solved ? r.reverse.roe_end.implied ?? null : null)
   const gap = roeGapPt(imp, a.roe_end)
   return (
     <Card>

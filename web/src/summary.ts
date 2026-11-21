@@ -38,7 +38,7 @@ export function buildVM(company: AnyReady, scenario: ScenarioName, live: { value
   const [valueName, who] = NAMES[scenario]
   const verdict = verdictOf(company.price, value, company.reliability)
   return {
-    ticker: company.ticker, name: company.name, sector: company.sector, industry: company.industry, asOf: company.as_of, price: company.price,
+    ticker: company.ticker, name: company.name, sector: company.sector ?? '', industry: company.industry ?? '', asOf: company.as_of, price: company.price,
     model: company.model === 'ri' ? 'ri' : 'fcff',
     value, valueName, bear: sv.bear, bull: sv.bull, verdict,
     sentence: verdict.kind === 'nm' ? null : explain(company.price, value, who, live.reverse),

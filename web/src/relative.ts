@@ -1,4 +1,4 @@
-import type { BarKind, FieldBar, MultipleKey, PeerRow, RelativeReady } from './api/types'
+import type { BarKind, FieldBar, MultipleKey, PeerRow, Range3, RelativeReady } from './api/types'
 
 export const MULT: [MultipleKey, string][] = [
   ['pe', 'P/E'], ['pb', 'P/B'], ['ptbv', 'P/TBV'], ['ps', 'P/S'], ['ev_sales', 'EV/Sales'], ['ev_ebitda', 'EV/EBITDA'], ['ev_ebit', 'EV/EBIT'], ['ev_fcf', 'EV/FCF'],
@@ -37,7 +37,7 @@ type Blended = NonNullable<RelativeReady['blended']>
 
 /** The DCF/RI + multiples mix, computed exactly as the API does (app/engine/relative.py `blend`): a missing side gets
  *  weight 0 and the other 1. Both legs are in every response, so moving the weight never needs a request (#72). */
-export function blendOf(r: Pick<RelativeReady, 'dcf' | 'relative_value'>, w: number): Blended | null {
+export function blendOf(r: { dcf: Range3 | null; relative_value: RelativeReady['relative_value'] }, w: number): Blended | null {
   const dcf = r.dcf, rel = r.relative_value
   if (!dcf && !rel) return null
   const used = !rel ? 1 : !dcf ? 0 : w
@@ -47,7 +47,7 @@ export function blendOf(r: Pick<RelativeReady, 'dcf' | 'relative_value'>, w: num
 
 /** A response re-blended at weight `w`: the blend card and the football field's blend bar both follow the slider. */
 export function withBlend(r: RelativeReady, w: number): RelativeReady {
-  const blended = blendOf(r, w)
+  const blended = blendOf(r, w) ?? r.blended  // a ready response always has a DCF side, so this never falls back in practice
   const rest = r.football_field.bars.filter((b) => b.kind !== 'blend')
   const bars = blended ? [...rest, { label: 'Blended value', kind: 'blend' as const, low: blended.low, mid: blended.mid, high: blended.high }] : rest
   return { ...r, blended, football_field: { ...r.football_field, bars } }

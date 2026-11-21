@@ -113,7 +113,7 @@ export const ReverseDcfCard = memo(function ReverseDcfCard({ r }: { r: Valuation
     const s = r.reverse?.[k]
     if (!s) return []
     const solved = s.solved && s.implied != null
-    return [{ key: k, label, implied: solved ? s.implied : null, current: s.current, note: s.reason ?? undefined, delta: solved ? (s.implied! - s.current) * 100 : null }]
+    return [{ key: k, label, implied: solved ? s.implied ?? null : null, current: s.current, note: s.reason ?? undefined, delta: solved ? (s.implied! - s.current) * 100 : null }]
   })
   return (
     <Card>

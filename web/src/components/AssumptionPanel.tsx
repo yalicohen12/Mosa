@@ -11,7 +11,7 @@ import { Card } from '@/components/ui/card'
 import { PanelTitle, Segmented, Section, Sub, ToggleField } from './Bits'
 import { ScenarioPicker } from './ScenarioStatus'
 
-type NumKey = { [K in keyof Assumptions]: NonNullable<Assumptions[K]> extends number ? K : never }[keyof Assumptions]
+type NumKey = { [K in keyof Assumptions]-?: NonNullable<Assumptions[K]> extends number ? K : never }[keyof Assumptions]
 interface Spec { key: NumKey; label: string; step: number; unit: Unit }
 const P = (key: NumKey, label: string, step = 0.001): Spec => ({ key, label, step, unit: 'pct' })
 

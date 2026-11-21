@@ -106,8 +106,9 @@ export async function refreshCompany(ticker: string): Promise<Company> {
   return req(`/api/companies/${encodeURIComponent(ticker)}/refresh`, S.refreshResponse, { method: 'POST' })
 }
 
-/** `reverse: false` skips the four reverse-DCF solves: used while a slider is being dragged (#62). */
-export type ValuationOptions = { reverse?: boolean }
+/** `reverse: false` skips the four reverse-DCF solves (used while a slider is being dragged, #62); `gradient: true` adds
+ *  dV/dx per field and curvature for the discount-rate fields (#70, DCF only). */
+export type ValuationOptions = { reverse?: boolean; gradient?: boolean }
 
 export async function getValuation(ticker: string, assumptions: Assumptions, signal?: AbortSignal, opts: ValuationOptions = {}): Promise<ValuationResult> {
   if (FIX) {
@@ -116,7 +117,8 @@ export async function getValuation(ticker: string, assumptions: Assumptions, sig
       throw new ApiError(422, [{ loc: ['body', 'assumptions'], msg: 'terminal_growth must not exceed the risk-free rate' }])
     return check(S.ValuationResult, (await import('../fixtures/valuation.json')).default, 'fixture valuation.json')
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?reverse=${opts.reverse ?? true}`, S.ValuationResult, post({ assumptions }, signal))
+  const q = `reverse=${opts.reverse ?? true}${opts.gradient ? '&gradient=true' : ''}`
+  return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?${q}`, S.ValuationResult, post({ assumptions }, signal))
 }
 
 /** Apply an AssumptionPatch on the server: the patched, clamped assumptions plus value before and after (DCF only). */

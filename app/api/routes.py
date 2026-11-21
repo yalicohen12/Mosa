@@ -47,8 +47,8 @@ def refresh(ticker: Ticker, svc: Companies, rel: Relatives):
 
 
 @router.post("/companies/{ticker}/valuation", response_model=ValuationResult | ri_eng.RIResult, dependencies=[Depends(compute_limit)])
-def valuation(ticker: Ticker, req: ValuationRequest, svc: Valuations, reverse: bool = True):
-    return svc.value(ticker, req.assumptions, reverse=reverse)
+def valuation(ticker: Ticker, req: ValuationRequest, svc: Valuations, reverse: bool = True, gradient: bool = False):
+    return svc.value(ticker, req.assumptions, reverse=reverse, gradient=gradient)
 
 
 @router.post("/companies/{ticker}/sensitivity", response_model=SensitivityGrid, dependencies=[Depends(compute_limit)])

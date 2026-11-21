@@ -5070,6 +5070,27 @@
             "title": "Currency",
             "type": "string"
           },
+          "curvature": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curvature"
+          },
           "diluted_shares": {
             "title": "Diluted Shares",
             "type": "number"
@@ -5098,6 +5119,27 @@
                 "type": "null"
               }
             ]
+          },
+          "gradient": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gradient"
           },
           "margin_of_safety": {
             "anyOf": [
@@ -6397,6 +6439,16 @@
             "schema": {
               "default": true,
               "title": "Reverse",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gradient",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Gradient",
               "type": "boolean"
             }
           }

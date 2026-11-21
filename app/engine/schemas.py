@@ -155,6 +155,10 @@ class ValuationResult(BaseModel):
     upside: float | None
     margin_of_safety: float | None
     reverse: dict[str, ReverseSolve] | None = None  # keys: revenue_growth_y1, ebit_margin_target, wacc, terminal_growth
+    # with ?gradient=true (#70): dV/dx per unit of each numeric assumption, and d2V/dx2 for terminal_growth, risk_free and
+    # wacc_override; a client estimates V0 + g*dx + 0.5*c*dx^2 while a slider moves. None where not finite.
+    gradient: dict[str, float | None] | None = None
+    curvature: dict[str, float | None] | None = None
     warnings: list[str] = []
 
 

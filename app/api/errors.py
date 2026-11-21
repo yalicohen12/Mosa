@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException
 
 from app.core.errors import DomainError, RateLimited
 from app.data.errors import DataError, NoFinancials, TickerNotFound
+from app.engine.errors import Unsupported as EngineUnsupported
 
 RETRYABLE = {"edgar_unavailable", "price_unavailable", "macro_unavailable", "data_error", "internal"}
 _BY_STATUS = {400: "bad_request", 413: "payload_too_large", 429: "rate_limited", 404: "not_found", 405: "method_not_allowed", 422: "invalid_input", 500: "internal", 503: "upstream_unavailable"}
@@ -59,6 +60,11 @@ async def _data_handler(request: Request, exc: DataError) -> JSONResponse:
     return await _http_handler(request, from_data_error(exc))
 
 
+async def _engine_unsupported_handler(request: Request, exc: EngineUnsupported) -> JSONResponse:
+    """A company the engine cannot value by design: the same permanent 404 'unsupported' as the data layer's."""
+    return await _http_handler(request, ApiError(404, exc.code, f"{exc.code}: {exc.message}"))
+
+
 async def _validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     errs = jsonable_encoder(exc.errors())
     first = errs[0].get("msg", "invalid input") if errs else "invalid input"
@@ -73,5 +79,6 @@ def install(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, _http_handler)
     app.add_exception_handler(DomainError, _domain_handler)
     app.add_exception_handler(DataError, _data_handler)
+    app.add_exception_handler(EngineUnsupported, _engine_unsupported_handler)
     app.add_exception_handler(RequestValidationError, _validation_handler)
     app.add_exception_handler(Exception, _unhandled)

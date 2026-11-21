@@ -12,7 +12,8 @@ from app import config
 from app.core.cache import TTLCache
 from app.core.ratelimit import TokenBucket
 from app.core.errors import CompanyUnsupported, InvalidData, InvalidInput, RateLimited
-from app.data.errors import DataError, InsufficientHistory, NoFinancials, Unsupported
+from app.data.errors import DataError, InsufficientHistory, NoFinancials
+from app.engine.errors import Unsupported  # base class: catches the engine's and the data layer's
 from app.data.industry_map import industry_row
 from app.data.models import Fundamentals
 from app.data.normalize import unsupported_reason

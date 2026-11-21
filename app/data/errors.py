@@ -1,3 +1,6 @@
+from app.engine.errors import Unsupported as EngineUnsupported
+
+
 class DataError(Exception):
     code = "data_error"
 
@@ -14,6 +17,6 @@ class MacroUnavailable(DataError): code = "macro_unavailable"
 class InsufficientHistory(DataError): code = "insufficient_history"
 
 
-class Unsupported(NoFinancials, ValueError):
+class Unsupported(NoFinancials, EngineUnsupported):
     """The company cannot be valued by design (no usable US-GAAP revenue/shares/equity, foreign filer): reported as status 'unsupported'."""
     code = "unsupported"

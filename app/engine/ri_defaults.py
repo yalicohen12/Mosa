@@ -5,8 +5,8 @@ import statistics
 
 from pydantic import BaseModel
 
-from app.data.errors import Unsupported
-from app.data.models import Financials, FinPeriod
+from app.engine.errors import Unsupported
+from app.engine.fundamentals import Financials, FinPeriod
 from app.engine.defaults import MacroInputs, _clamp
 from app.engine.residual_income import RI_LIMITS, RIAssumptions, RIBase, RI_MIN_SPREAD
 from app.engine.schemas import LIMITS

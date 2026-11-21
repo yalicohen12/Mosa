@@ -3,8 +3,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from app.data.errors import Unsupported
-from app.data.models import Fundamentals
+from app.engine.errors import Unsupported
+from app.engine.fundamentals import Fundamentals
 
 
 @dataclass(frozen=True)

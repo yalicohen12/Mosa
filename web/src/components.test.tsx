@@ -1,10 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Provenance } from './components/SliderField'
 import { ScenarioStatus } from './components/ScenarioStatus'
 import { SearchCombobox } from './components/SearchCombobox'
 import { NotifyHost } from './lib/notify'
+
+// sonner removes a dismissed toast on a ~200 ms timer; let those timers run while jsdom still exists, or they fire after
+// the environment is torn down and fail the run with "window is not defined" (seen in CI)
+afterAll(async () => {
+  const { toast } = await import('sonner')
+  toast.dismiss()
+  await new Promise((r) => setTimeout(r, 500))
+})
 
 // jsdom lacks what cmdk, Radix and sonner measure with
 beforeAll(() => {

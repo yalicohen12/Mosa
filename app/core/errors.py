@@ -2,7 +2,7 @@
 (app/api/errors.py), so services never import FastAPI."""
 from typing import Literal
 
-Kind = Literal["invalid", "not_found", "conflict"]
+Kind = Literal["invalid", "not_found", "conflict", "rate_limited"]
 
 
 class DomainError(Exception):
@@ -33,3 +33,12 @@ class InvalidInput(DomainError):
 
     def __init__(self, message: str, code: str = "invalid_input"):
         super().__init__(code, message)
+
+
+class RateLimited(DomainError):
+    """Too many requests from this client (compute) or too many new companies at once (upstream fetches)."""
+    kind: Kind = "rate_limited"
+
+    def __init__(self, message: str, retry_after: float):
+        super().__init__("rate_limited", message)
+        self.retry_after = retry_after

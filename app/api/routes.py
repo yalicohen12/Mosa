@@ -1,9 +1,11 @@
 """Company and valuation controller (ADR 019): request/response shapes and wiring only.
 
 Rules live in CompanyContextService and ValuationService; domain and data errors become HTTP in app/api/errors.py."""
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import Companies, Tickers, Valuations
+from app.api.limits import compute_limit
+from app.api.params import Ticker
 from app.engine import residual_income as ri_eng
 from app.engine.schemas import (Assumptions, MCConfig, MCRequest, MCResult, SensitivityGrid, SensitivityRequest, ValuationRequest,
                                 ValuationResult)
@@ -29,26 +31,26 @@ def search(svc: Tickers, q: str = Query(min_length=1, max_length=40), limit: int
 
 
 @router.get("/companies/{ticker}")
-def company(ticker: str, svc: Companies):
+def company(ticker: Ticker, svc: Companies):
     return svc.get(ticker).payload
 
 
-@router.post("/companies/{ticker}/valuation", response_model=ValuationResult | ri_eng.RIResult)
-def valuation(ticker: str, req: ValuationRequest, svc: Valuations, reverse: bool = True):
+@router.post("/companies/{ticker}/valuation", response_model=ValuationResult | ri_eng.RIResult, dependencies=[Depends(compute_limit)])
+def valuation(ticker: Ticker, req: ValuationRequest, svc: Valuations, reverse: bool = True):
     return svc.value(ticker, req.assumptions, reverse=reverse)
 
 
-@router.post("/companies/{ticker}/sensitivity", response_model=SensitivityGrid)
-def sens(ticker: str, req: SensitivityRequest, svc: Valuations):
+@router.post("/companies/{ticker}/sensitivity", response_model=SensitivityGrid, dependencies=[Depends(compute_limit)])
+def sens(ticker: Ticker, req: SensitivityRequest, svc: Valuations):
     return svc.sensitivity(ticker, req.assumptions, req.x, req.y)
 
 
-@router.post("/companies/{ticker}/montecarlo/defaults", response_model=MCConfig)
-def mc_defaults(ticker: str, req: ValuationRequest, svc: Valuations):
+@router.post("/companies/{ticker}/montecarlo/defaults", response_model=MCConfig, dependencies=[Depends(compute_limit)])
+def mc_defaults(ticker: Ticker, req: ValuationRequest, svc: Valuations):
     """Default distributions + correlations centred on the given assumptions (to populate the editor)."""
     return svc.mc_defaults(ticker, req.assumptions)
 
 
-@router.post("/companies/{ticker}/montecarlo", response_model=MCResult)
-def mc(ticker: str, req: MCRequest, svc: Valuations):
+@router.post("/companies/{ticker}/montecarlo", response_model=MCResult, dependencies=[Depends(compute_limit)])
+def mc(ticker: Ticker, req: MCRequest, svc: Valuations):
     return svc.monte_carlo(ticker, req.assumptions, req.config, req.n, req.seed)

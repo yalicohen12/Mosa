@@ -10,7 +10,7 @@ from app.universe import baserates
 from app.universe.repository import UniverseRepository
 
 router = APIRouter(prefix="/api", tags=["baserates"])
-Ticker = Annotated[str, Path(pattern=r"^[A-Za-z][A-Za-z0-9.\-]{0,9}$")]
+from app.api.params import Ticker  # noqa: E402
 Metric = Literal["rev_cagr_1y", "rev_cagr_3y", "rev_cagr_5y", "ebit_margin", "ebit_margin_change_5y", "capex_pct_rev"]
 Bucket = Literal["<1B", "1B-10B", "10B-100B", "100B+"]
 assert set(Metric.__args__) == set(baserates.METRICS) and set(Bucket.__args__) == {b[0] for b in baserates.SIZE_BUCKETS}

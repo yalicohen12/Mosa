@@ -235,7 +235,7 @@ class MCRequest(BaseModel):
     assumptions: Assumptions
     config: MCConfig | None = None  # None = defaults centred on the assumptions
     n: int = Field(default=10000, ge=500, le=50000)
-    seed: int = 42
+    seed: int = Field(default=42, ge=0, le=2**32 - 1)  # numpy's default_rng accepts any non-negative int; bounded for the API
 
 
 class MCHistogram(BaseModel):

@@ -9,7 +9,7 @@ from app.api.deps import ContainerDep
 from app.services.financials import LINES, Column, FinancialsService
 
 router = APIRouter(prefix="/api", tags=["financials"])
-Ticker = Annotated[str, Path(pattern=r"^[A-Za-z][A-Za-z0-9.\-]{0,9}$")]
+from app.api.params import Ticker  # noqa: E402
 
 
 class LineOut(BaseModel):

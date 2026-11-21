@@ -96,7 +96,6 @@ def test_cyclical_growth_capped_and_peak_margin_converges_faster():
 
 def test_split_after_latest_filing_scales_shares():
     f = company(0.05, 0.2)
-    q = f.quarterly[-1].period
     plain = base_from_fundamentals(f, 100.0).diluted_shares
     split = base_from_fundamentals(f, 100.0, [(date(2030, 1, 1), 8.0)])
     old = base_from_fundamentals(f, 100.0, [(date(2000, 1, 1), 8.0)])
@@ -119,6 +118,15 @@ def test_cyclical_sic_secular_grower_is_not_capped():
     a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
     assert a.revenue_growth_y1 > 0.15 and "cyclical" not in prov["revenue_growth_y1"]
     assert any("secular grower" in d["msg"] for d in dq)
+
+
+def test_secular_grower_check_tolerates_a_year_without_ebit():
+    # a cyclical-SIC fast grower with one fiscal year missing EBIT (IEP-like) crashed with TypeError; unknown profit != profitable
+    f = company(0.40, 0.30)
+    f.sic = 3674
+    f.annual[1].income.ebit = None
+    a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 100.0))
+    assert not any("secular grower" in d["msg"] for d in dq) and a.revenue_growth_y1 <= 0.15
 
 
 def test_commodity_producer_growth_capped_lower_than_other_cyclicals():
@@ -236,3 +244,79 @@ def test_bull_scenario_valid_when_terminal_growth_sits_on_the_spread_bound():
     a = a.model_copy(update={"wacc_override": 0.0602, "risk_free": 0.0507, "terminal_growth": 0.0482, "terminal_wacc_delta": 0.0})  # DUK-like: g near rf, low WACC
     s = scenarios(a)
     assert s.bull.wacc + s.bull.terminal_wacc_delta - s.bull.terminal_growth >= 0.005
+
+
+def test_nwc_default_ignores_long_term_securities():
+    # long-term marketable securities are cash-like for the bridge but are not current assets (#82)
+    plain = company(0.04, 0.22)
+    lts = company(0.04, 0.22)
+    for i, p in enumerate(lts.annual):
+        p.balance = p.balance.model_copy(update={"long_term_securities": 1.3e10 - i * 1e9})  # run-down, working capital flat
+    a0, *_ = derive_assumptions(plain, MACRO, base_from_fundamentals(plain, 50.0))
+    a1, *_ = derive_assumptions(lts, MACRO, base_from_fundamentals(lts, 50.0))
+    assert a1.nwc_pct_delta_rev == pytest.approx(a0.nwc_pct_delta_rev)
+
+
+def test_low_wacc_lowers_terminal_growth_instead_of_raising():
+    # high risk-free, minimum beta and ERP: WACC lands within 0.5 pt of the default g; the fix-up must run before validation (#194)
+    f = company(0.04, 0.22)
+    a, prov, dq, _ = derive_assumptions(f, MacroInputs(risk_free=0.06, erp=0.02, beta_adjusted=0.2), base_from_fundamentals(f, 20.0))
+    assert a.wacc + a.terminal_wacc_delta - a.terminal_growth >= 0.005 - 1e-9
+    assert any(d["field"] == "terminal_growth" for d in dq)
+
+
+def test_sign_flip_in_revenue_history_does_not_crash():
+    f = company(0.04, 0.22)
+    f.annual[0].income = f.annual[0].income.model_copy(update={"revenue": -1e9})  # a restated/negative first year
+    a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    assert isinstance(a.revenue_growth_y1, float)
+    assert any("CAGR undefined" in d["msg"] for d in dq)
+
+
+def test_synthetic_rating_table_bounds():
+    from app.engine.credit import synthetic_rating
+    assert synthetic_rating(20.0) == ("AAA", 0.0040)
+    assert synthetic_rating(8.5) == ("AAA", 0.0040) and synthetic_rating(8.49)[0] == "AA"
+    assert synthetic_rating(2.7) == ("BBB", 0.0111)
+    assert synthetic_rating(1.0)[0] == "CCC"
+    assert synthetic_rating(-3.0) == ("D", 0.19)  # negative EBIT
+
+
+def test_cost_of_debt_is_risk_free_plus_synthetic_spread():
+    # company(): interest = 0.5% of revenue, EBIT margin 22% -> coverage 44x -> AAA, Kd = rf + 0.40%
+    a, prov = _derive(0.04, 0.22, 1.0)
+    assert a.cost_of_debt_pretax == pytest.approx(0.045 + 0.0040)
+    assert "synthetic AAA" in prov["cost_of_debt_pretax"] and "historical interest / debt" in prov["cost_of_debt_pretax"]
+    # thin coverage: margin 1.4% -> coverage 2.8x -> BBB
+    a2, prov2 = _derive(0.04, 0.014, 1.0)
+    assert a2.cost_of_debt_pretax == pytest.approx(0.045 + 0.0111) and "synthetic BBB" in prov2["cost_of_debt_pretax"]
+
+
+def test_cost_of_debt_uses_last_tagged_interest_when_ttm_has_none():
+    f = company(0.04, 0.22)
+    f.ttm.income.interest_expense = None  # AAPL-style: interest no longer tagged
+    a, prov = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))[:2]
+    assert "FY2025 interest" in prov["cost_of_debt_pretax"] and a.cost_of_debt_pretax == pytest.approx(0.045 + 0.0040)
+
+
+def test_stale_interest_is_not_used_for_coverage():
+    f = company(0.04, 0.22)
+    f.ttm.income.interest_expense = None
+    for p in f.annual[-2:]:
+        p.income.interest_expense = None  # only FY2020-2023 tagged: too old
+    a, prov = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))[:2]
+    assert "BBB spread, assumed" in prov["cost_of_debt_pretax"] and a.cost_of_debt_pretax == pytest.approx(0.045 + 0.0111)
+
+
+def test_loss_maker_gets_assumed_b_spread_not_default():
+    a, prov = _derive(0.10, -0.08, 1.2)
+    assert a.cost_of_debt_pretax == pytest.approx(0.045 + 0.0321) and "not meaningful" in prov["cost_of_debt_pretax"]
+
+
+def test_normalized_margin_is_median_of_recent_years():
+    from app.engine.inputs import normalized_margin
+    f = company(0.04, 0.22)
+    assert normalized_margin(f) == pytest.approx(0.22)
+    assert base_from_fundamentals(f, 50.0).norm_margin == pytest.approx(0.22)
+    f.annual = f.annual[-2:]
+    assert normalized_margin(f) is None  # fewer than 3 years

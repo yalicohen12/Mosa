@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { CompanyRI, RIAssumptions, RIValuation } from '../api/types'
 import { riBounds } from '../bounds'
-import { fmtPct, fmtSignedPct, fmtUsd, upsideClass } from '../format'
+import { fmtPct, fmtSignedPct, fmtUsd, mosClass } from '../format'
 import { historySeries, roeGapPt, sumPv } from '../ri'
 import { useRI } from '../store'
 import { axisText, categoryAxis, fmtAxisPct, fmtAxisUsd, tooltip, valueAxis } from '../charts/kit'
@@ -16,7 +16,7 @@ import { CompanyHeaderView } from './Header'
 import { ScenarioPicker } from './ScenarioStatus'
 import { SliderField, type Unit } from './SliderField'
 
-type NumKey = { [K in keyof RIAssumptions]: RIAssumptions[K] extends number ? K : never }[keyof RIAssumptions]
+type NumKey = { [K in keyof RIAssumptions]-?: RIAssumptions[K] extends number ? K : never }[keyof RIAssumptions]
 interface Spec { key: NumKey; label: string; step: number; unit: Unit }
 const P = (key: NumKey, label: string, step = 0.001): Spec => ({ key, label, step, unit: 'pct' })
 const RETURNS: Spec[] = [P('roe_start', 'ROE, first forecast year'), P('roe_end', 'ROE, sustainable (end of fade)'), P('payout', 'Payout (dividends + buybacks) / NI', 0.005)]
@@ -38,10 +38,10 @@ export function RIPanel({ company, errors }: { company: CompanyRI; errors: Recor
     )
   }
   return (
-    <Card as="aside" aria-label="Assumptions" className="sticky top-2 max-h-[calc(100vh-16px)] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
+    <Card as="aside" aria-label="Assumptions" className="sticky top-[calc(var(--verdict-bar-h,0px)+8px)] max-h-[calc(100vh-16px-var(--verdict-bar-h,0px)-var(--notice-h,0px))] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
       <PanelTitle>Assumptions <Sub className="normal-case tracking-normal">residual income</Sub></PanelTitle>
       <ScenarioPicker scenario={scenario} onPick={applyScenario} onReset={reset} />
-      {errors._ && <div className="text-[.8rem] text-destructive" role="alert">{errors._}</div>}
+      {errors._ && <div className="text-[.8rem] text-destructive">{errors._}</div>}
       <Section title="Returns & payout">
         <SliderField id="horizon_years" label="Forecast horizon (years)" unit="int" step={1} min={5} max={10} value={a.horizon_years} def={def.horizon_years}
           provenance={prov.horizon_years} onChange={(v) => set('horizon_years', v)} onReset={() => resetField('horizon_years')} />
@@ -57,14 +57,14 @@ export function RIPanel({ company, errors }: { company: CompanyRI; errors: Recor
   )
 }
 
-export function RIHeader({ company, result, notes }: { company: CompanyRI; result?: RIValuation; notes: Note[] }) {
+export function RIHeader({ company, result, notes, invalid }: { company: CompanyRI; result?: RIValuation; notes: Note[]; invalid?: boolean }) {
   const store = useRI()
   const up = result && company.price ? result.value_per_share / company.price - 1 : null
   return (
     <CompanyHeaderView
-      company={company} notes={notes} store={store} valueLabel="RI value"
+      company={company} notes={notes} store={store} model="ri" invalid={invalid}
       value={result?.value_per_share} upside={up} mos={result?.margin_of_safety}
-      tvBadge={result && result.tv_share > TV_WARN ? `Terminal value is ${fmtPct(result.tv_share, 0)} of the value` : null}
+      tvBadge={result?.tv_share != null && result.tv_share > TV_WARN ? `Terminal value is ${fmtPct(result.tv_share, 0)} of the value` : null}
     />
   )
 }
@@ -76,13 +76,15 @@ export function RISummary({ r, price }: { r: RIValuation; price: number }) {
     ['PV of terminal residual income', fmtUsd(r.tv_pv)],
     ['Value per share', <AnimatedNumber value={r.value_per_share} format={fmtUsd} spring={SPRING.track} />, true],
     ['Price', fmtUsd(price)],
-    ['Margin of safety', <span className={upsideClass(r.margin_of_safety)}><AnimatedNumber value={r.margin_of_safety} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></span>, true],
+    ['Margin of safety', <span className={mosClass(r.margin_of_safety)}><AnimatedNumber value={r.margin_of_safety} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></span>, true],
   ]
   return (
     <Card>
       <CardTitle>Valuation <Sub>USD per share</Sub></CardTitle>
       <BridgeTable rows={rows} label="Valuation" />
-      <TvBar share={r.tv_share} warnAt={TV_WARN} text={`Terminal value is ${fmtPct(r.tv_share, 0)} of value per share`} aria={`Terminal value ${fmtPct(r.tv_share, 0)} of value per share`} />
+      {r.tv_share != null && (  // null when the value per share is not positive: no meaningful share
+        <TvBar share={r.tv_share} warnAt={TV_WARN} text={`Terminal value is ${fmtPct(r.tv_share, 0)} of value per share`} aria={`Terminal value ${fmtPct(r.tv_share, 0)} of value per share`} />
+      )}
     </Card>
   )
 }
@@ -108,7 +110,7 @@ export function RIForecastTable({ r }: { r: RIValuation }) {
 }
 
 export function RIReverseCard({ r, a, price }: { r: RIValuation; a: RIAssumptions; price: number }) {
-  const imp = (r.reverse?.roe_end?.solved ? r.reverse.roe_end.implied : null)
+  const imp = (r.reverse?.roe_end?.solved ? r.reverse.roe_end.implied ?? null : null)
   const gap = roeGapPt(imp, a.roe_end)
   return (
     <Card>
@@ -146,6 +148,10 @@ export function RIHistoryChart({ company }: { company: CompanyRI }) {
       chartRef={ref} option={option} height={chartHeight(compact)} status={s.labels.length ? 'ready' : 'empty'} message="No book-value history."
       title="Book value, ROE and payout" sub="fiscal years; solid = $/share (left), dashed = % (right)"
       aria={`Book value per share, ROE, ROTCE and payout history for ${company.ticker}`}
+      table={{
+        caption: `Book value, ROE and payout history for ${company.ticker}`, head: ['Fiscal year', 'Book value / sh', 'Tangible BV / sh', 'ROE', 'ROTCE', 'Payout'],
+        rows: s.labels.map((l, i) => [l, fmtUsd(s.bv[i]), fmtUsd(s.tbv[i]), fmtPct(s.roe[i]), fmtPct(s.rotce[i]), fmtPct(s.payout[i])]),
+      }}
     />
   )
 }

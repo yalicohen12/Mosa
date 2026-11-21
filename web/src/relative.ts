@@ -1,4 +1,4 @@
-import type { BarKind, FieldBar, MultipleKey, PeerRow } from './api/types'
+import type { BarKind, FieldBar, MultipleKey, PeerRow, Range3, RelativeReady } from './api/types'
 
 export const MULT: [MultipleKey, string][] = [
   ['pe', 'P/E'], ['pb', 'P/B'], ['ptbv', 'P/TBV'], ['ps', 'P/S'], ['ev_sales', 'EV/Sales'], ['ev_ebitda', 'EV/EBITDA'], ['ev_ebit', 'EV/EBIT'], ['ev_fcf', 'EV/FCF'],
@@ -33,6 +33,30 @@ export function fieldRows(bars: FieldBar[], mults: [MultipleKey, string][] = mul
   return rows
 }
 
+type Blended = NonNullable<RelativeReady['blended']>
+
+/** The DCF/RI + multiples mix, computed exactly as the API does (app/engine/relative.py `blend`): a missing side gets
+ *  weight 0 and the other 1. Both legs are in every response, so moving the weight never needs a request (#72). */
+export function blendOf(r: { dcf: Range3 | null; relative_value: RelativeReady['relative_value'] }, w: number): Blended | null {
+  const dcf = r.dcf, rel = r.relative_value
+  if (!dcf && !rel) return null
+  const used = !rel ? 1 : !dcf ? 0 : w
+  const at = (n: 'low' | 'mid' | 'high') => (dcf ? dcf[n] : 0) * used + (rel ? rel[n] : 0) * (1 - used)
+  return { low: at('low'), mid: at('mid'), high: at('high'), dcf_weight: used, relative: rel }
+}
+
+/** A response re-blended at weight `w`: the blend card and the football field's blend bar both follow the slider. */
+export function withBlend(r: RelativeReady, w: number): RelativeReady {
+  const blended = blendOf(r, w) ?? r.blended  // a ready response always has a DCF side, so this never falls back in practice
+  const rest = r.football_field.bars.filter((b) => b.kind !== 'blend')
+  const bars = blended ? [...rest, { label: 'Mix with multiples', kind: 'blend' as const, low: blended.low, mid: blended.mid, high: blended.high }] : rest
+  return { ...r, blended, football_field: { ...r.football_field, bars } }
+}
+
+/** Football-field x-axis start: 0 while every range is positive; below zero (to the lowest low) when a value range goes
+ *  negative, e.g. a DCF bear case under a loss-maker's placeholder margin, so the bar is drawn instead of clipped. */
+export const fieldAxisMin = (rows: FieldRow[]): 0 | 'dataMin' => (rows.some((q) => q.bar && q.bar.low < 0) ? 'dataMin' : 0)
+
 /** "top 3% of its own history" style text from a 0..1 percentile. */
 export const pctileText = (p: number | null | undefined) =>
   p == null ? '–' : p >= 0.995 ? 'at its 10y high' : p <= 0.005 ? 'at its 10y low' : `${Math.round(p * 100)}th pct`
@@ -46,4 +70,9 @@ export function multBars(ticker: string, target: number | null | undefined, peer
   return bars.sort((a, b) => b.v - a.v)
 }
 /** Inline-chart height for a bar list: compact rows in the overview grid, roomy rows when large. */
-export const multHeight = (n: number, large: boolean) => Math.max(large ? 220 : 110, n * (large ? 28 : 15) + (large ? 44 : 34))
+export const multHeight = (n: number, large: boolean) => Math.max(large ? 220 : 110, n * (large ? 28 : 17) + (large ? 44 : 34)) // 17 px rows fit 12 px ticker labels
+
+/** Tickers the peer editor starts from: the resolved rows, plus, for a saved custom set, the tickers the server
+ *  skipped (no data yet), so applying an edit keeps them unless the user removes them. */
+export const peerDraftSeed = (p: RelativeReady['peers']): string[] =>
+  p.source === 'custom' ? [...new Set([...p.rows.map((r) => r.ticker), ...p.skipped.map((s) => s.ticker)])] : p.rows.map((r) => r.ticker)

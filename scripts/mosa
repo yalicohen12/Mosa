@@ -1,0 +1,12 @@
+#!/usr/bin/env sh
+# `mosa` command line: runs app.cli with the repo's virtualenv. Link it onto your PATH, e.g.
+#   ln -s "$PWD/scripts/mosa" ~/.local/bin/mosa
+# SEC_USER_AGENT is read from the environment, or from the repo's .env if unset.
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+if [ -z "${SEC_USER_AGENT:-}" ] && [ -f "$ROOT/.env" ]; then
+  SEC_USER_AGENT="$(sed -n 's/^SEC_USER_AGENT=//p' "$ROOT/.env" | tr -d '"'"'")"
+  export SEC_USER_AGENT
+fi
+PY="$ROOT/.venv/bin/python"
+[ -x "$PY" ] || PY=python3
+cd "$ROOT" && exec "$PY" -m app.cli "$@"

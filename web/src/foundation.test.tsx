@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigationType, useParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CompanyReady } from './api/types'
 import { Tabs } from './components/Tabs'
@@ -109,7 +109,8 @@ describe('helpers', () => {
 
 describe('routed tabs', () => {
   const tabs = [{ id: 'overview', label: 'Overview' }, { id: 'dcf', label: 'DCF' }, { id: 'mc', label: 'Monte Carlo' }]
-  const Page = () => { const { tab = 'dcf' } = useParams(); return <Tabs base="/c/AAPL" tabs={tabs} active={tab} /> }
+  const Nav = () => { const t = useNavigationType(); const { pathname } = useLocation(); return <output data-testid="nav">{`${t} ${pathname}`}</output> }
+  const Page = () => { const { tab = 'dcf' } = useParams(); return <><Tabs base="/c/AAPL" tabs={tabs} active={tab} /><Nav /></> }
   const App = () => (
     <MemoryRouter initialEntries={['/c/AAPL/dcf?s=bull']}>
       <Routes><Route path="/c/:ticker/:tab" element={<Page />} /></Routes>
@@ -124,19 +125,25 @@ describe('routed tabs', () => {
     expect(t[1].getAttribute('aria-controls')).toBe(screen.getByRole('tabpanel').id)
     expect(t[2].getAttribute('href')).toBe('/c/AAPL/mc?s=bull')
   })
-  it('arrow keys move focus and the route to the next / previous tab, wrapping', async () => {
+  it('arrow keys move focus only (wrapping); Enter activates and replaces the history entry', async () => {
     render(<App />)
-    const sel = () => screen.getAllByRole('tab').findIndex((x) => x.getAttribute('aria-selected') === 'true')
+    const tab = () => screen.getAllByRole('tab')
+    const sel = () => tab().findIndex((x) => x.getAttribute('aria-selected') === 'true')
+    const focused = () => tab().findIndex((x) => x === document.activeElement)
     const press = async (key: string, to: number) => {
-      fireEvent.keyDown(screen.getAllByRole('tab')[sel()], { key })
-      await waitFor(() => expect(sel()).toBe(to))
-      expect(document.activeElement).toBe(screen.getAllByRole('tab')[to])
+      fireEvent.keyDown(tab()[focused()], { key })
+      await waitFor(() => expect(focused()).toBe(to)) // Radix roving focus moves on the next tick
+      expect(sel()).toBe(1) // manual activation: arrowing past Monte Carlo must not open it
     }
-    screen.getAllByRole('tab')[1].focus()
+    tab()[1].focus()
     await press('ArrowRight', 2)
     await press('ArrowRight', 0)
     await press('ArrowLeft', 2)
     await press('Home', 0)
     await press('End', 2)
+    expect(screen.getByTestId('nav').textContent).toBe('POP /c/AAPL/dcf')
+    fireEvent.keyDown(tab()[2], { key: 'Enter' })
+    await waitFor(() => expect(sel()).toBe(2))
+    expect(screen.getByTestId('nav').textContent).toBe('REPLACE /c/AAPL/mc')
   })
 })

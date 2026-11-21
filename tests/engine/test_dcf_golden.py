@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from app.engine.dcf import ParamArrays, dcf_core, params_from, value, value_per_share_batch
+from app.engine.dcf import params_from, value, value_per_share_batch
 from app.engine.inputs import BaseInputs
 from app.engine.schemas import Assumptions
 
@@ -89,7 +89,7 @@ def test_array_equals_scalar():
 
 
 def test_invalid_spread_is_nan_in_array_mode():
-    p = replace_wacc = params_from(A())
+    p = params_from(A())
     from dataclasses import replace
     out = value_per_share_batch(BASE, replace(p, wacc=np.array([0.10, 0.031]), g=0.03))
     assert not np.isnan(out[0]) and np.isnan(out[1])
@@ -105,3 +105,65 @@ def test_validation():
     assert A(terminal_method="exit_multiple", wacc_override=0.032).terminal_method == "exit_multiple"  # warning only
     a = A()
     assert Assumptions.model_validate(a.model_dump()) == a
+
+
+def test_full_bridge_lines():
+    # #85: preferred and an after-tax pension deficit are deducted, equity-method stakes added; each line moves equity 1:1
+    from dataclasses import replace
+    a = A()
+    plain = value(BASE, a, reverse=False)
+    rich = replace(BASE, preferred=30, equity_investments=40, pension_deficit=100)
+    full = value(rich, a, reverse=False)
+    assert full.enterprise_value == pytest.approx(plain.enterprise_value)
+    after_tax = 100 * (1 - a.tax_rate)
+    assert full.equity_value == pytest.approx(plain.equity_value - 30 + 40 - after_tax)
+    b = full.bridge
+    assert (b.preferred, b.equity_investments) == (30, 40) and b.pension_deficit_after_tax == pytest.approx(after_tax)
+    assert b.net_adjustments == pytest.approx(full.equity_value - full.enterprise_value)
+    # the vectorised path (MC, reverse, heatmap) agrees with value()
+    assert value_per_share_batch(rich, params_from(a))[0] == pytest.approx(full.value_per_share)
+
+
+def test_implied_ronic_reported_and_equals_terminal_roic_when_set():
+    from app.engine.dcf import value
+    a = A(terminal_roic=0.15)
+    r = value(BASE, a, reverse=False)
+    assert r.terminal.implied_ronic == pytest.approx(0.15, rel=1e-9)
+
+
+def test_implied_ronic_legacy_terminal_and_free_growth_warning():
+    from app.engine.dcf import value
+    r = value(BASE, A(), reverse=False)  # legacy: capex 6% vs D&A 5% of revenue, NWC 10% of the revenue change
+    t = r.forecast_terminal
+    expected = 0.03 * t.nopat / (t.capex - t.da + t.delta_nwc)
+    assert r.terminal.implied_ronic == pytest.approx(expected)
+    free = value(BASE, A(capex_pct_rev_start=0.05, capex_pct_rev_end=0.05, nwc_pct_delta_rev=0.0), reverse=False)
+    assert free.terminal.implied_ronic is None and any("growth is free" in w for w in free.warnings)
+    exit_m = value(BASE, A(terminal_method="exit_multiple"), reverse=False)
+    assert exit_m.terminal.implied_ronic is None
+
+
+def test_earnings_power_value_golden():
+    from dataclasses import replace
+
+    from app.engine.dcf import value
+    base = replace(BASE, norm_margin=0.20, leases=0.0)
+    r = value(base, A(), reverse=False)
+    # hand calc: NOPAT = revenue x 20% x (1 - 25%); EPV firm = NOPAT / 10%; equity via the same bridge
+    nopat = base.revenue_ttm * 0.20 * 0.75
+    firm = nopat / 0.10
+    eps = (firm + (r.equity_value - r.enterprise_value)) / base.diluted_shares
+    assert r.epv is not None
+    assert r.epv.nopat_norm == pytest.approx(nopat) and r.epv.epv_firm == pytest.approx(firm)
+    assert r.epv.epv_per_share == pytest.approx(eps)
+    assert r.epv.growth_value_per_share == pytest.approx(r.value_per_share - eps)
+    if base.price:
+        assert r.epv.price_growth_share == pytest.approx((base.price - eps) / base.price)
+
+
+def test_earnings_power_absent_without_history_or_earnings():
+    from dataclasses import replace
+
+    from app.engine.dcf import value
+    assert value(BASE, A(), reverse=False).epv is None  # no normalised margin
+    assert value(replace(BASE, norm_margin=-0.05), A(), reverse=False).epv is None  # loss-maker: EPV not meaningful

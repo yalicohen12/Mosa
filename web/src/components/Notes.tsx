@@ -35,7 +35,10 @@ export function WarningsPanel({ notes }: { notes: Note[] }) {
   const item = (n: Note) => (
     <li key={n.key} className="flex items-baseline gap-2.5">
       <span className={cn('min-w-[4.8rem] flex-none text-xs font-bold uppercase tracking-wide', SEV_TEXT[n.severity])}>{SEVERITY_LABEL[n.severity]}</span>
-      <span><strong>{n.label}.</strong> {n.msg}</span>
+      <span>
+        <strong>{n.label}.</strong> {n.msg}
+        {n.why && <span className="mt-0.5 block text-[.85em] text-muted-foreground">{n.why}{n.affects?.length ? <> Affects: {n.affects.join(', ')}.</> : null}</span>}
+      </span>
     </li>
   )
   const list = (xs: Note[]) => <ul className="mt-1.5 grid list-none gap-1.5 p-0">{xs.map(item)}</ul>

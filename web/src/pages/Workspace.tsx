@@ -6,7 +6,6 @@ import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { fmtSignedPct, fmtUsd } from '../format'
 import { useMediaQuery } from '../hooks'
-import type { Note } from '../dataQuality'
 import type { Model } from '../api/types'
 import type { SummaryVM } from '../summary'
 import { AssumptionsLayout, MOBILE } from '../components/AssumptionsLayout'
@@ -17,25 +16,29 @@ export interface Pieces {
   ticker: string
   tab: string
   vm: SummaryVM
-  notes: Note[]
   model: Model
   live: object | null
   panel: ReactNode        // assumptions panel
   heroControls: ReactNode // scenario chips + modified status
   notesPanel: ReactNode   // data-quality warnings
+  freshness: ReactNode    // data freshness strip
+  toolbar: ReactNode      // watch + copy link
+  story: ReactNode        // what the price implies, against history
   chart: ReactNode        // price vs value
-  alerts: ReactNode       // rejected-input alert
+  alerts: ReactNode       // rejected-input / compute error
   valuation: ReactNode    // value bridge
   reverse: ReactNode
   forecast: ReactNode
   heatmap: ReactNode
+  earnings: ReactNode     // earnings power + ROIC
+  snapshots: ReactNode    // saved scenarios, snapshots, journal, valuation file
   resultsCol: (children: ReactNode) => ReactNode // dims while a new response is on its way
-  heavyView: ReactNode    // Monte Carlo / Relative content for the current tab
+  heavyView: ReactNode    // Monte Carlo / Relative / Financials / Quality content for the current tab
 }
 
-// The three views; the old summary/overview/dcf routes all land on Valuation, so existing links keep working.
-const VIEWS = [['val', 'Valuation', 'summary'], ['mc', 'Monte Carlo', 'mc'], ['rel', 'Relative', 'rel']] as const
-const viewOf = (tab: string) => (tab === 'mc' ? 'mc' : tab === 'rel' ? 'rel' : 'val')
+// The old summary/overview/dcf routes all land on Valuation, so existing links keep working.
+const VIEWS = [['val', 'Valuation', 'summary'], ['mc', 'Monte Carlo', 'mc'], ['rel', 'Relative', 'rel'], ['financials', 'Financials', 'financials'], ['quality', 'Quality', 'quality']] as const
+const viewOf = (tab: string) => (['mc', 'rel', 'financials', 'quality'].includes(tab) ? tab : 'val')
 
 const Tile = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="flex flex-col gap-0.5 rounded-[10px] border border-border bg-card px-3.5 py-2.5">
@@ -58,14 +61,17 @@ function Valuation(p: Pieces) {
         </div>
       </div>
       {vm.sentence && <p className="m-0 text-sm text-muted-foreground">{vm.sentence}</p>}
+      {p.freshness}
       {p.notesPanel}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 min-[900px]:grid-cols-2">
-        <div className="min-[900px]:col-span-2">{p.resultsCol(<>{p.alerts}{p.chart}</>)}</div>
+        <div className="flex flex-col gap-3.5 min-[900px]:col-span-2">{p.resultsCol(<>{p.alerts}{p.story}{p.chart}</>)}</div>
         <div className="min-w-0">{p.valuation}</div>
         <div className="min-w-0">{p.reverse}</div>
         <div className="min-w-0 min-[900px]:col-span-2">{p.heatmap}</div>
         <div className="min-w-0 min-[900px]:col-span-2">{p.forecast}</div>
+        <div className="min-w-0 min-[900px]:col-span-2">{p.earnings}</div>
         {!nm && <div className="min-[900px]:col-span-2"><McTeaser vm={vm} model={p.model} live={p.live} /></div>}
+        {!nm && <div className="flex min-w-0 flex-col gap-3.5 min-[900px]:col-span-2">{p.snapshots}</div>}
       </div>
     </div>
   )
@@ -88,7 +94,9 @@ export function Workspace(p: Pieces) {
           </aside>
         </div>
       ))
-    : <AssumptionsLayout vm={p.vm} panel={p.panel}><div className="flex min-w-0 flex-col gap-3.5">{p.heavyView}</div></AssumptionsLayout>
+    : view === 'mc'
+      ? <AssumptionsLayout vm={p.vm} panel={p.panel}><div className="flex min-w-0 flex-col gap-3.5">{p.heavyView}</div></AssumptionsLayout>
+      : <div className="flex min-w-0 flex-col gap-3.5">{p.heavyView}</div>
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 min-[1100px]:grid-cols-[176px_minmax(0,1fr)]">
       <nav aria-label="Valuation views" className="flex flex-col gap-3 min-[1100px]:sticky min-[1100px]:top-3">
@@ -113,6 +121,7 @@ export function Workspace(p: Pieces) {
             </li>
           ))}
         </ul>
+        <div className="flex flex-wrap items-center gap-1">{p.toolbar}</div>
       </nav>
       <div className="min-w-0">{main}</div>
     </div>

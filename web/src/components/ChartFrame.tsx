@@ -5,10 +5,14 @@ import { useState, type ReactNode, type Ref } from 'react'
 import { useEChart } from '../theme'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { Sub } from './Bits'
 
 export type ChartStatus = 'ready' | 'loading' | 'empty' | 'error'
+
+/** The data behind a chart as a real table (#60): the same numbers, readable without the canvas or a pointer. */
+export interface ChartTable { caption: string; head: string[]; rows: ReactNode[][] }
 
 /** Heights shared by the compact (< 640 px) and regular layouts; builders receive the matching pixel value for label de-collision. */
 export const chartHeight = (compact: boolean, regular = 280, small = 240) => (compact ? small : regular)
@@ -17,9 +21,13 @@ export const chartHeight = (compact: boolean, regular = 280, small = 240) => (co
  * Card + title + chart canvas with a skeleton / empty / error state laid over it. The canvas element stays mounted
  * (ECharts needs it to init), the state covers it. `children` render below the canvas (legend, table toggle).
  */
-export function ChartFrame({ chartRef, title, sub, aria, height, status = 'ready', message, className, children, option, name }: {
+export function ChartFrame({ chartRef, title, sub, aria, height, status = 'ready', message, className, children, option, name, summary, table }: {
   chartRef: Ref<HTMLDivElement>; title: ReactNode; sub?: ReactNode; aria: string; height: number
   status?: ChartStatus; message?: ReactNode; className?: string; children?: ReactNode
+  /** One visible sentence with the chart's takeaway, for everyone (not only screen readers). */
+  summary?: ReactNode
+  /** The chart's data; adds a "View as table" disclosure under the chart. */
+  table?: ChartTable
   /** The same option the inline chart uses; when given (and status is ready) an Expand button opens it in a large dialog. */
   option?: EChartsCoreOption; name?: string
 }) {
@@ -40,8 +48,27 @@ export function ChartFrame({ chartRef, title, sub, aria, height, status = 'ready
           </div>
         )}
       </div>
+      {summary && status === 'ready' && <p className="mt-1.5 text-[.82rem] text-muted-foreground">{summary}</p>}
       {children}
+      {table && status === 'ready' && table.rows.length > 0 && <DataTable table={table} />}
     </Card>
+  )
+}
+
+/** Native disclosure (keyboard and screen-reader friendly by default); the table scrolls inside a fixed height. */
+function DataTable({ table }: { table: ChartTable }) {
+  return (
+    <details className="mt-2 text-[.85rem]">
+      <summary className="cursor-pointer">View as table</summary>
+      <div className="mt-1.5 max-h-72 overflow-auto">
+        <Table aria-label={table.caption} className="whitespace-nowrap text-[.82rem]">
+          <thead><tr className="border-b border-border">{table.head.map((h, i) => <TableHead key={h} scope="col" className={i === 0 ? 'text-left' : undefined}>{h}</TableHead>)}</tr></thead>
+          <TableBody>{table.rows.map((r, i) => (
+            <TableRow key={i}>{r.map((c, j) => (j === 0 ? <TableHead key={j} scope="row" className="text-left font-normal">{c}</TableHead> : <TableCell key={j}>{c}</TableCell>))}</TableRow>
+          ))}</TableBody>
+        </Table>
+      </div>
+    </details>
   )
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { mosClass, upsideClass } from './format'
 import { explain, verdictOf } from './verdict'
 
 describe('verdictOf thresholds (MoS = 1 - price/value)', () => {
@@ -41,11 +42,27 @@ describe('reliability', () => {
 describe('explain', () => {
   const impl = { noun: 'year-one revenue growth', implied: 0.2, current: 0.09 }
   it('premium with the market-implied clause', () => {
-    expect(explain(347.86, 199.63, 'our base value', impl)).toBe('At $347.86 the price is 74% above our base value of $199.63; the market is pricing in about 20% year-one revenue growth vs our 9%.')
+    expect(explain(347.86, 199.63, "Mosa's value", impl)).toBe("At $347.86 the price is 74% above Mosa's value of $199.63; the market is pricing in about 20% year-one revenue growth vs Mosa's 9%.")
   })
   it('discount, user value, no reverse solve', () => {
     expect(explain(75, 100, 'your value')).toBe('At $75.00 the price is 25% below your value of $100.00.')
     expect(explain(75, 100, 'your value', impl)).toContain('vs your 9%')
   })
-  it('about equal', () => expect(explain(100.4, 100, 'our base value')).toContain('about equal to'))
+  it('about equal', () => expect(explain(100.4, 100, "Mosa's value")).toContain('about equal to'))
+})
+
+describe('value colours use the verdict bands', () => {
+  const tone = { under: 'text-undervalued', fair: '', over: 'text-overvalued' } as const
+  it('upside and MoS colours agree with the verdict at every price', () => {
+    for (let price = 50; price <= 200; price += 0.5) {
+      const v = verdictOf(price, 100)
+      if (v.kind === 'nm') continue
+      expect(upsideClass(v.upside)).toBe(tone[v.kind])
+      expect(mosClass(v.mos)).toBe(tone[v.kind])
+    }
+  })
+  it('+20% upside is Fair and uncoloured (was blue at the old 15% line)', () => {
+    expect(verdictOf(100, 120).kind).toBe('fair')
+    expect(upsideClass(0.2)).toBe('')
+  })
 })

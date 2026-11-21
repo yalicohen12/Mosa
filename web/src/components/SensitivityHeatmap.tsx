@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import type { SensitivityGrid } from '../api/types'
-import { axisFmt, heatCss, heatmapOption, HEAT_RANGE, lerpGrid, paramLabel } from '../charts/options'
+import { axisFmt, heatCss, heatmapOption, HEAT_RANGE, lerpGrid, naReason, naText, paramLabel } from '../charts/options'
 import { fmtSignedPct, fmtUsd } from '../format'
 import { useTween } from '../motion/useTween'
 import { PENDING_DELAY_MS } from '../motion/tokens'
@@ -28,11 +28,12 @@ function HeatTable({ grid, onPick }: { grid: SensitivityGrid; onPick: (xi: numbe
               {row.map((v, xi) => {
                 const u = grid.upside[yi][xi], base = yi === by && xi === bx
                 const text = v == null ? 'n/a' : `$${Math.round(v)}`
+                const why = v == null ? naReason(grid, yi, xi) : undefined
                 return (
                   <td key={xi} className="p-0">
                     <button
-                      type="button" disabled={v == null} onClick={() => onPick(xi, yi)} style={{ background: heatCss(u) }}
-                      aria-label={`${xl} ${axisFmt(grid.x.param, grid.x.values[xi])}, ${yl} ${axisFmt(grid.y.param, grid.y.values[yi])}: ${v == null ? 'not available' : `${fmtUsd(v, 1)} per share, ${fmtSignedPct(u, 0)} versus price`}${base ? ', base case' : ''}. Apply.`}
+                      type="button" disabled={v == null} onClick={() => onPick(xi, yi)} style={{ background: v == null ? NA_BG : heatCss(u) }} title={why}
+                      aria-label={`${xl} ${axisFmt(grid.x.param, grid.x.values[xi])}, ${yl} ${axisFmt(grid.y.param, grid.y.values[yi])}: ${v == null ? `not available, ${why}` : `${fmtUsd(v, 1)} per share, ${fmtSignedPct(u, 0)} versus price${base ? ', base case' : ''}. Apply`}.`}
                       className={cn('w-full min-w-11 cursor-pointer rounded px-1 py-1.5 text-foreground outline-ring transition-transform duration-[120ms] hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-offset-1 active:scale-95 disabled:cursor-default disabled:opacity-60 motion-reduce:transition-none', base && 'outline outline-2 outline-foreground')}
                     >{text}</button>
                   </td>
@@ -46,9 +47,15 @@ function HeatTable({ grid, onPick }: { grid: SensitivityGrid; onPick: (xi: numbe
   )
 }
 
+/** Hatched background for infeasible cells, matching the canvas decal. */
+const NA_BG = 'repeating-linear-gradient(135deg, var(--card) 0 4px, var(--border) 4px 5px)'
+
+/** Distinct reasons among the empty cells, for the legend. */
+const naReasons = (g: SensitivityGrid) => [...new Set(g.values.flatMap((row, yi) => row.flatMap((v, xi) => (v == null ? [g.na_reason?.[yi]?.[xi] ?? 'invalid'] : []))))]
+
 const pct = (u: number) => `${u > 0 ? '+' : u < 0 ? '−' : ''}${Math.round(Math.abs(u) * 100)}%`
 
-export function SensitivityHeatmap({ grid, stale, error, onPick }: { grid: SensitivityGrid | undefined; stale: boolean; error?: unknown; onPick: (x: number, y: number, xp: string, yp: string) => void }) {
+export const SensitivityHeatmap = memo(function SensitivityHeatmap({ grid, stale, error, onPick }: { grid: SensitivityGrid | undefined; stale: boolean; error?: unknown; onPick: (x: number, y: number, xp: string, yp: string) => void }) {
   const t = useChartTheme()
   const compact = useCompact()
   const height = chartHeight(compact, 360, 320)
@@ -76,10 +83,16 @@ export function SensitivityHeatmap({ grid, stale, error, onPick }: { grid: Sensi
             <div className="flex justify-between tabular-nums"><span>{pct(-HEAT_RANGE)} (overvalued)</span><span>0% = price</span><span>{pct(HEAT_RANGE)} (undervalued)</span></div>
           </div>
           <span className="flex items-center gap-1.5"><i className="inline-block size-3 rounded-sm border-2 border-foreground" aria-hidden="true" />Base case</span>
+          {naReasons(grid).length > 0 && (
+            <span className="flex basis-full items-start gap-1.5">
+              <i className="mt-0.5 inline-block size-3 shrink-0 rounded-sm border border-border" style={{ background: NA_BG }} aria-hidden="true" />
+              <span>n/a: {naReasons(grid).map(naText).join('; ')}.</span>
+            </span>
+          )}
           <Button variant="link" aria-expanded={table} onClick={() => setTable((v) => !v)}>{table ? 'Hide table' : 'View as table'}</Button>
         </div>
         {table && <HeatTable grid={grid} onPick={pick} />}
       </>}
     </ChartFrame>
   )
-}
+})

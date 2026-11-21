@@ -1,0 +1,34 @@
+# Weekly dependency update PRs against dev (the integration branch). Minor and patch bumps are grouped per
+# ecosystem so CI runs once per group instead of once per package; major bumps stay separate for review.
+version: 2
+updates:
+  - package-ecosystem: uv  # updates pyproject.toml and uv.lock; re-export requirements.txt (CI checks it matches)
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      python-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /web
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      web-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

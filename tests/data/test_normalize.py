@@ -155,3 +155,175 @@ def test_sector_routing_insurers_and_asset_managers():
     assert sector_model(6324) == "unsupported" and sector_model(6331) == "unsupported"
     assert sector_model(6282) == "fcff"
     assert all(sector_model(s) == "residual_income" for s in (6021, 6199, 6141, 6211))
+
+
+def test_da_from_components_when_no_combined_tag():
+    # MSFT/AVGO/ORCL style: Depreciation and AmortizationOfIntangibleAssets as separate lines -> summed
+    f = normalize(mk([_fy("Depreciation", 30), _fy("AmortizationOfIntangibleAssets", 5)]), ticker="T", cik=1, today=date(2025, 6, 1))
+    assert f.annual[-1].income.da == 35
+    assert any(x.code == "da_components" for x in f.quality.flags) and not any(x.code == "da_partial" for x in f.quality.flags)
+
+
+def test_da_components_take_larger_depreciation_line_not_sum():
+    # AMD style: OtherDepreciationAndAmortization (0.75) already includes Depreciation (0.52); adding both would double count
+    f = normalize(mk([_fy("Depreciation", 52), _fy("OtherDepreciationAndAmortization", 75), _fy("AmortizationOfIntangibleAssets", 230)]),
+                  ticker="T", cik=1, today=date(2025, 6, 1))
+    assert f.annual[-1].income.da == 305
+
+
+def test_combined_da_tag_wins_and_depreciation_alone_is_partial():
+    f = normalize(mk([_fy("DepreciationDepletionAndAmortization", 40), _fy("Depreciation", 30), _fy("AmortizationOfIntangibleAssets", 5)]),
+                  ticker="T", cik=1, today=date(2025, 6, 1))
+    assert f.annual[-1].income.da == 40 and not any(x.code.startswith("da_") for x in f.quality.flags)
+    g = normalize(mk([_fy("Depreciation", 30)]), ticker="T", cik=1, today=date(2025, 6, 1))
+    assert g.annual[-1].income.da == 30 and any(x.code == "da_partial" for x in g.quality.flags)
+
+
+def test_bridge_balance_items():
+    bal = [INST("PreferredStockValue", [("2024-12-31", 300)]), INST("EquityMethodInvestments", [("2024-12-31", 400)]),
+           INST("DefinedBenefitPensionPlanLiabilitiesNoncurrent", [("2024-12-31", 900)]),
+           INST("OtherPostretirementDefinedBenefitPlanLiabilitiesNoncurrent", [("2024-12-31", 300)]),
+           INST("DefinedBenefitPlanAssetsForPlanBenefitsNoncurrent", [("2024-12-31", 200)])]
+    f = normalize(mk(bal), ticker="T", cik=1, today=date(2025, 6, 1))
+    b = f.annual[-1].balance
+    assert (b.preferred, b.equity_investments, b.pension_net_liability) == (300, 400, 1000)  # 900 + 300 - 200
+    from app.engine.inputs import base_from_fundamentals
+    base = base_from_fundamentals(f.model_copy(update={"shares_outstanding": 1e6}), 10.0)
+    assert base.preferred == 300 / 1e6 and base.equity_investments == 400 / 1e6 and base.pension_deficit == 1000 / 1e6
+
+
+def test_pension_liability_tag_precedence():
+    combined = [INST("PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent", [("2024-12-31", 700)]),
+                INST("DefinedBenefitPensionPlanLiabilitiesNoncurrent", [("2024-12-31", 500)])]  # component of the combined line
+    assert normalize(mk(combined), ticker="T", cik=1, today=date(2025, 6, 1)).annual[-1].balance.pension_net_liability == 700
+    funded_only = [INST("DefinedBenefitPlanFundedStatusOfPlan", [("2024-12-31", -250)])]
+    assert normalize(mk(funded_only), ticker="T", cik=1, today=date(2025, 6, 1)).annual[-1].balance.pension_net_liability == 250
+    assert normalize(mk(), ticker="T", cik=1, today=date(2025, 6, 1)).annual[-1].balance.pension_net_liability is None
+
+
+def test_antidilutive_securities_warning():
+    # loss-makers report diluted = basic; the excluded awards are surfaced so per-share value is not silently overstated
+    from app.engine.inputs import base_from_fundamentals
+    anti = fact("AntidilutiveSecuritiesExcludedFromComputationOfEarningsPerShareAmount",
+                [r("2024-01-01", "2024-12-31", 20e6, "2025-02-01")], unit="shares")
+    shares = fact("WeightedAverageNumberOfDilutedSharesOutstanding", [r("2024-01-01", "2024-12-31", 100e6, "2025-02-01")], unit="shares")
+    f = normalize(mk([anti, shares]), ticker="T", cik=1, today=date(2025, 6, 1))
+    assert f.antidilutive_excluded == 20e6
+    w = [x for x in base_from_fundamentals(f.model_copy(update={"shares_outstanding": 100e6}), 10.0).warnings if "anti-dilutive" in x]
+    assert w and "20%" in w[0] and "17%" in w[0]  # 20M on 100M shares -> value up to 1 - 1/1.2 = 17% lower
+    small = normalize(mk([shares, fact(anti[1], [r("2024-01-01", "2024-12-31", 1e6, "2025-02-01")], unit="shares")]),
+                      ticker="T", cik=1, today=date(2025, 6, 1))
+    assert not [x for x in base_from_fundamentals(small.model_copy(update={"shares_outstanding": 100e6}), 10.0).warnings if "anti-dilutive" in x]
+
+
+def _sh(rows):
+    return fact("WeightedAverageNumberOfDilutedSharesOutstanding", rows, unit="shares")
+
+
+def test_split_inferred_from_restated_comparatives_and_applied_to_older_years():
+    # FY2023 first filed as 100 (2024-02), restated as 400 in the 2025 10-K after a 4:1 split; FY2022 only ever filed pre-split
+    shares = _sh([r("2022-01-01", "2022-12-31", 98, "2023-02-01"), r("2023-01-01", "2023-12-31", 100, "2024-02-01"),
+                  r("2023-01-01", "2023-12-31", 400, "2025-02-01"), r("2024-01-01", "2024-12-31", 410, "2025-02-01")])
+    rev = fact("Revenues", [r(f"{y}-01-01", f"{y}-12-31", 1000, f"{y + 1}-02-01") for y in (2022, 2023, 2024)])
+    f = normalize(build([rev, shares]), ticker="T", cik=1, today=date(2025, 6, 1))
+    by = {p.period.fiscal_year: p for p in f.annual}
+    assert by[2022].income.diluted_shares == 392 and by[2023].income.diluted_shares == 400 and by[2024].income.diluted_shares == 410
+    assert by[2022].period.shares_filed == date(2025, 2, 1)  # moved to the restated basis: price-split logic must not reapply it
+    assert any(x.code == "split_adjusted" and x.period == date(2022, 12, 31) for x in f.quality.flags)
+
+
+def test_split_ratio_detection():
+    from app.data.normalize import _nice_ratio
+    assert _nice_ratio(4.0002) == 4 and _nice_ratio(10.0) == 10 and _nice_ratio(1.5) == 1.5 and _nice_ratio(0.1) == 0.1
+    assert _nice_ratio(1.0015) is None and _nice_ratio(1.2) is None and _nice_ratio(3.3) is None and _nice_ratio(1000.0) is None
+
+
+def test_debt_missing_flagged_when_interest_paid_without_debt_tags():
+    base = [_fy("InterestExpense", 50)]  # 50 / 1000 revenue: clearly borrowing
+    f = _cop_like(base, ebit=200)
+    assert any(x.code == "debt_missing" and x.severity == "critical" for x in f.quality.flags)
+    g = _cop_like(base + [fact("LongTermDebtNoncurrent", [r(None, "2024-12-31", 900, "2025-02-01")])], ebit=200)
+    assert not any(x.code == "debt_missing" for x in g.quality.flags)
+
+
+def test_long_term_notes_payable_and_combined_debt_fallbacks():
+    inst = lambda tag, v: fact(tag, [r(None, "2024-12-31", v, "2025-02-01")])  # noqa: E731
+    f = _cop_like([inst("DebtCurrent", 72), inst("LongTermNotesPayable", 1223)], ebit=200)  # ORCL style
+    assert f.annual[-1].balance.total_debt == 1295 and not any(x.code == "debt_missing" for x in f.quality.flags)
+    g = _cop_like([inst("DebtCurrent", 72), inst("DebtLongtermAndShorttermCombinedAmount", 1295)], ebit=200)
+    assert g.annual[-1].balance.debt_noncurrent == 1223
+    h = _cop_like([inst("LongTermDebtNoncurrent", 500), inst("LongTermNotesPayable", 200)], ebit=200)  # component: not added
+    assert h.annual[-1].balance.debt_noncurrent == 500
+
+
+def test_revenue_last_resort_tags_per_period():
+    # PFE 2014: total revenue only as SalesRevenueGoodsNet; later years use the standard tag, which wins where present
+    goods = fact("SalesRevenueGoodsNet", [r("2023-01-01", "2023-12-31", 900, "2024-02-01"), r("2024-01-01", "2024-12-31", 990, "2025-02-01")])
+    std = fact("RevenueFromContractWithCustomerExcludingAssessedTax", [r("2024-01-01", "2024-12-31", 1000, "2025-02-01")])
+    ni = fact("NetIncomeLoss", [r("2023-01-01", "2023-12-31", 50, "2024-02-01"), r("2024-01-01", "2024-12-31", 60, "2025-02-01")])
+    f = normalize(build([goods, std, ni]), ticker="T", cik=1, today=date(2025, 6, 1))
+    assert {p.period.fiscal_year: p.income.revenue for p in f.annual} == {2023: 900, 2024: 1000}
+
+
+def test_base_inputs_fall_back_to_annual_revenue_when_quarters_untagged():
+    # XOM 2014-16: the 10-K tags revenue, the 10-Qs don't, so TTM revenue is None while the FY has it
+    from app.engine.inputs import base_from_fundamentals
+    f = normalize(mk([_sh([r("2024-01-01", "2024-12-31", 100e6, "2025-02-01")])]), ticker="T", cik=1, today=date(2025, 6, 1))
+    income = f.ttm.income.model_copy(update={"revenue": None})
+    f = f.model_copy(update={"shares_outstanding": 100e6, "ttm": f.ttm.model_copy(update={"income": income})})
+    base = base_from_fundamentals(f, 10.0)
+    assert base.revenue_ttm == 460 / 1e6 and any("quarterly revenue not tagged" in w for w in base.warnings)
+
+
+def test_debt_line_only_in_10k_is_carried_into_later_quarters():
+    # ORCL: long-term notes tagged in the 10-K but not in the next 10-Q -> the quarter (and the valuation) must keep them
+    q = r(None, "2025-03-31", 0, "2025-05-01", "10-Q")
+    items = [
+        INST("LongTermNotesPayable", [("2024-12-31", 1000)]),
+        INST("DebtCurrent", [("2024-12-31", 50)]),
+        fact("NotesPayableCurrent", [r(None, "2025-03-31", 60, "2025-05-01", "10-Q")]),
+        fact("Assets", [r(None, "2024-12-31", 5000, "2025-02-01"), {**q, "val": 5100}]),
+    ]
+    f = normalize(mk(items), ticker="T", cik=1, today=date(2025, 6, 1))
+    lq = f.quarterly[-1]
+    assert lq.period.end == date(2025, 3, 31)
+    assert lq.balance.debt_noncurrent == 1000 and lq.balance.debt_current == 60  # carried, and current notes read
+    assert f.ttm.balance.total_debt == 1060
+    assert any(x.code == "debt_carried_forward" and x.field == "debt_noncurrent" for x in f.quality.flags)
+
+
+def test_old_debt_is_not_carried_past_a_year():
+    from app.data.normalize import carry_forward_debt
+    from app.data.models import BalanceSheet, CashFlow, IncomeStmt, Period, PeriodData
+
+    def pd(end, kind, debt):
+        return PeriodData(period=Period(start=end, end=end, kind=kind, fiscal_year=end.year, filed=end, first_filed=end),
+                          income=IncomeStmt(), balance=BalanceSheet(debt_noncurrent=debt), cashflow=CashFlow())
+    a = [pd(date(2023, 12, 31), "FY", 1000)]
+    q = [pd(date(2025, 3, 31), "Q", None)]
+    flags = []
+    carry_forward_debt(a, q, flags)
+    assert q[0].balance.debt_noncurrent is None and not flags
+
+
+def test_statement_values_carry_their_filing_source():
+    # #107: every statement value names the XBRL fact and accession it came from; computed ones are marked derived
+    f = normalize(mk([INST("Assets", [("2024-12-31", 5000)])]), ticker="T", cik=1, today=date(2025, 6, 1))
+    fy = f.annual[-1]
+    rev = fy.sources["revenue"]
+    assert (rev.tag, rev.accn, rev.form, rev.filed, rev.derived) == ("Revenues", "a-2025-02-01", "10-K", date(2025, 2, 1), False)
+    assert fy.sources["total_assets"].accn == "a-2025-02-01"
+    q4 = next(p for p in f.quarterly if p.period.end == date(2024, 12, 31))
+    assert q4.sources["revenue"].derived and q4.sources["revenue"].note  # Q4 = FY - 9M
+    q1 = f.quarterly[0]
+    assert q1.sources["revenue"].accn == "a-2024-05-01" and not q1.sources["revenue"].derived
+    assert "cfo" in fy.sources and "gross_profit" not in fy.sources  # computed lines have no single filing
+
+
+def test_carried_debt_source_points_at_the_original_filing():
+    q = r(None, "2025-03-31", 0, "2025-05-01", "10-Q")
+    items = [INST("LongTermNotesPayable", [("2024-12-31", 1000)]),
+             fact("Assets", [r(None, "2024-12-31", 5000, "2025-02-01"), {**q, "val": 5100}])]
+    f = normalize(mk(items), ticker="T", cik=1, today=date(2025, 6, 1))
+    src = f.quarterly[-1].sources["debt_noncurrent"]
+    assert src.accn == "a-2025-02-01" and src.derived and "carried" in (src.note or "")

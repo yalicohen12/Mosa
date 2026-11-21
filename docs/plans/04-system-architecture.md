@@ -450,7 +450,7 @@ Alembic needs SQLAlchemy models or Core metadata, and its SQLite support needs b
 3. Apply each pending file in a single transaction (`BEGIN IMMEDIATE ... COMMIT`) and insert the row.
 4. Run from `lifespan` at startup and from `python -m app.db migrate`. Take a `.backup` to `mosa.db.pre-NNNN` before applying.
 
-Repositories hold the SQL (parameterised, ANSI-leaning, using `ON CONFLICT ... DO UPDATE`, which Postgres shares). **Trigger to switch:** when Postgres is introduced (stage 3 in [16](#16-from-single-user-to-multi-user-hosted)), port the schema to SQLAlchemy Core + Alembic, starting from a baseline revision equal to the latest SQL migration. Record this as ADR 013.
+Repositories hold the SQL (parameterised, ANSI-leaning, using `ON CONFLICT ... DO UPDATE`, which Postgres shares). **Trigger to switch:** when Postgres is introduced (stage 3 in [16](#16-from-single-user-to-multi-user-hosted)), port the schema to SQLAlchemy Core + Alembic, starting from a baseline revision equal to the latest SQL migration. Record this as ADR 018.
 
 ### 5.5 Persistence API (shapes)
 
@@ -811,7 +811,7 @@ Engine headroom for hosting: with reverse at about 2 ms, one core serves about 3
 | 0. Local (now) | you, on localhost | `./dev.sh` or `docker compose` | `cache.db` + `mosa.db` | none, loopback bind | everything in phases 1-2 below | you want it from your phone or laptop away from home |
 | 1. Personal hosted | you, remote | 1 container or 1-replica StatefulSet behind Tailscale/Cloudflare Access/oauth2-proxy | same, plus nightly `.backup` | `proxy` (preferred) or `token` | TLS at the proxy, `auth_mode`, `/api/ready`, backups | a second person asks for an account |
 | 2. Small group (≤ 20 users, invite-only) | friends / an investment club | still 1 replica. SQLite is fine: writes are human-paced and reads are cheap | + Litestream to S3/MinIO | OIDC via proxy; `get_user()` → `user_id` | `user_id` passed through all repositories (columns already exist), admin role for jobs, per-user rate limits, **data-licensing review (F12)**, peer overrides per user | sustained concurrency where MC CPU saturates one pod, or a need for zero-downtime deploys |
-| 3. Public / multi-tenant | anyone | N API replicas + 1 worker deployment | **Postgres** (user state + `valuation_rows`), **Redis** (L1 cache, rate-limit buckets, single-flight locks, job queue via arq/RQ), data cache in Postgres or object storage | OIDC, real user table, quotas | SQLAlchemy Core + Alembic (ADR 013 trigger), shared EDGAR bucket in Redis (10 rps is **per IP across all replicas**), job worker separated from API, `/api/v1` prefix, licensed price data replacing yfinance | — |
+| 3. Public / multi-tenant | anyone | N API replicas + 1 worker deployment | **Postgres** (user state + `valuation_rows`), **Redis** (L1 cache, rate-limit buckets, single-flight locks, job queue via arq/RQ), data cache in Postgres or object storage | OIDC, real user table, quotas | SQLAlchemy Core + Alembic (ADR 018 trigger), shared EDGAR bucket in Redis (10 rps is **per IP across all replicas**), job worker separated from API, `/api/v1` prefix, licensed price data replacing yfinance | — |
 
 What to do now so stages 1-3 stay cheap (all included in the phases below): the `user_id` columns, repositories behind Protocols (Postgres becomes a new implementation, not a rewrite), the single job entrypoint, settings-driven auth mode, and stateless request handling apart from caches.
 
@@ -872,11 +872,11 @@ E1: data-licensing review (research, S). E2: per-user scoping and admin role (M)
 
 ## 18. New ADRs to record
 Add these to `docs/architecture/decisions.md` when each one lands:
-- **013 - Persistence:** a separate `mosa.db` for user state; a plain-SQL migration runner; switch to SQLAlchemy Core + Alembic when Postgres arrives.
-- **014 - Layering:** Controller → Service → Repository with the import-linter contract; the engine stays pure.
-- **015 - API contract:** pydantic is the source of truth; TS types and zod are generated from OpenAPI; there is no API path versioning until a third-party client exists.
-- **016 - Single worker:** one uvicorn worker per deployment while caches, rate limiters and the scheduler are in-process; multi-replica requires Redis + Postgres.
-- **017 - Upstream etiquette:** EDGAR ≤ 8 rps shared bucket, submissions-first change detection, Yahoo ≤ 2 rps with backoff.
+- **018 - Persistence:** a separate `mosa.db` for user state; a plain-SQL migration runner; switch to SQLAlchemy Core + Alembic when Postgres arrives.
+- **019 - Layering:** Controller → Service → Repository with the import-linter contract; the engine stays pure.
+- **020 - API contract:** pydantic is the source of truth; TS types and zod are generated from OpenAPI; there is no API path versioning until a third-party client exists.
+- **021 - Single worker:** one uvicorn worker per deployment while caches, rate limiters and the scheduler are in-process; multi-replica requires Redis + Postgres.
+- **022 - Upstream etiquette:** EDGAR ≤ 8 rps shared bucket, submissions-first change detection, Yahoo ≤ 2 rps with backoff.
 Also update `docs/architecture/api.md` (it is missing `montecarlo/defaults`, `peers`, `health`, and the new endpoints) and `overview.md` (repo layout).
 
 ## 19. Open questions

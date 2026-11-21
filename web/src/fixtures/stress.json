@@ -1,0 +1,244 @@
+{
+ "ticker": "AAPL",
+ "price": 342.55999755859375,
+ "base_value": 185.9405939076452,
+ "base_prob_above_price": 0.0825,
+ "n": 4000,
+ "results": [
+  {
+   "plan": {
+    "template": "gfc_2008",
+    "label": "2008 financial crisis",
+    "description": "Your company's own FY2008->FY2009 revenue change and peak-to-trough margin, with 2008's jump in the equity risk premium and corporate credit spreads.",
+    "basis": "own_history",
+    "revenue_change": null,
+    "recovery_path": [],
+    "margin_change": null,
+    "notes": [
+     "own history: revenue FY2008->FY2009 +14.4%, margin +4.3 pt",
+     "no revenue shock: the company's revenue held up in this episode, or year-1 growth is already lower",
+     "no margin shock: the margin did not fall in this episode"
+    ],
+    "sources": [
+     "Damodaran implied ERP: 4.37% at end-2007 -> 6.43% at end-2008",
+     "FRED BAA10Y: 2.52% on 2007-12-31 -> 5.82% on 2008-12-31",
+     "FRED DGS10 fell 4.04% -> 2.25% (flight to safety; not applied)"
+    ],
+    "patch": {
+     "label": "2008 financial crisis",
+     "ops": [
+      {
+       "field": "equity_risk_premium",
+       "op": "add",
+       "value": 0.020599999999999993,
+       "years": null
+      },
+      {
+       "field": "cost_of_debt_pretax",
+       "op": "add",
+       "value": 0.033,
+       "years": null
+      }
+     ],
+     "source": "stress",
+     "rationale": "Your company's own FY2008->FY2009 revenue change and peak-to-trough margin, with 2008's jump in the equity risk premium and corporate credit spreads."
+    }
+   },
+   "warnings": [],
+   "assumptions": {
+    "horizon_years": 10,
+    "revenue_growth_y1": 0.09343125989174013,
+    "revenue_growth_end": null,
+    "growth_path": null,
+    "ebit_margin_start": 0.3319451668010208,
+    "ebit_margin_target": 0.31925049590558197,
+    "margin_converge_years": 5,
+    "tax_rate": 0.1889866047443294,
+    "da_pct_rev_start": 0.028470157550028703,
+    "da_pct_rev_end": 0.028470157550028703,
+    "capex_pct_rev_start": 0.024531108139415735,
+    "capex_pct_rev_end": 0.024531108139415735,
+    "nwc_pct_delta_rev": 0.1669055555445022,
+    "sbc_pct_rev": 0.029865218166026997,
+    "sbc_treatment": "expense",
+    "wacc_override": null,
+    "risk_free": 0.0504,
+    "beta": 1.0683920533187667,
+    "equity_risk_premium": 0.06289999999999998,
+    "specific_premium": 0.0,
+    "cost_of_debt_pretax": 0.0945,
+    "debt_weight": 0.018391623124894882,
+    "terminal_method": "gordon",
+    "terminal_growth": 0.0479,
+    "exit_ebitda_multiple": 25.0,
+    "mid_year": true,
+    "growth_hold_years": 0,
+    "terminal_roic": 0.12475219866489067,
+    "terminal_wacc_delta": -0.0028397771866092085
+   },
+   "value": 132.3260311300066,
+   "value_change_pct": -0.288342430509114,
+   "prob_above_price": 0.0065,
+   "p10": 79.68005919862392,
+   "p50": 131.27991868915691,
+   "p90": 216.28289045769617
+  },
+  {
+   "plan": {
+    "template": "rates_2022",
+    "label": "2022 rate shock",
+    "description": "The 2022 repricing: the 10-year Treasury up 2.4 pt, a higher equity risk premium and slightly wider spreads. No operating shock.",
+    "basis": "market_only",
+    "revenue_change": null,
+    "recovery_path": [],
+    "margin_change": null,
+    "notes": [],
+    "sources": [
+     "FRED DGS10: 1.52% on 2021-12-31 -> 3.88% on 2022-12-30",
+     "Damodaran implied ERP: 4.24% at end-2021 -> 5.94% at end-2022",
+     "FRED BAA10Y: 1.85% on 2021-12-30 -> 1.99% on 2022-12-30"
+    ],
+    "patch": {
+     "label": "2022 rate shock",
+     "ops": [
+      {
+       "field": "risk_free",
+       "op": "add",
+       "value": 0.0236,
+       "years": null
+      },
+      {
+       "field": "equity_risk_premium",
+       "op": "add",
+       "value": 0.017,
+       "years": null
+      },
+      {
+       "field": "cost_of_debt_pretax",
+       "op": "add",
+       "value": 0.0013999999999999991,
+       "years": null
+      }
+     ],
+     "source": "stress",
+     "rationale": "The 2022 repricing: the 10-year Treasury up 2.4 pt, a higher equity risk premium and slightly wider spreads. No operating shock."
+    }
+   },
+   "warnings": [],
+   "assumptions": {
+    "horizon_years": 10,
+    "revenue_growth_y1": 0.09343125989174013,
+    "revenue_growth_end": null,
+    "growth_path": null,
+    "ebit_margin_start": 0.3319451668010208,
+    "ebit_margin_target": 0.31925049590558197,
+    "margin_converge_years": 5,
+    "tax_rate": 0.1889866047443294,
+    "da_pct_rev_start": 0.028470157550028703,
+    "da_pct_rev_end": 0.028470157550028703,
+    "capex_pct_rev_start": 0.024531108139415735,
+    "capex_pct_rev_end": 0.024531108139415735,
+    "nwc_pct_delta_rev": 0.1669055555445022,
+    "sbc_pct_rev": 0.029865218166026997,
+    "sbc_treatment": "expense",
+    "wacc_override": null,
+    "risk_free": 0.074,
+    "beta": 1.0683920533187667,
+    "equity_risk_premium": 0.0593,
+    "specific_premium": 0.0,
+    "cost_of_debt_pretax": 0.0629,
+    "debt_weight": 0.018391623124894882,
+    "terminal_method": "gordon",
+    "terminal_growth": 0.0479,
+    "exit_ebitda_multiple": 25.0,
+    "mid_year": true,
+    "growth_hold_years": 0,
+    "terminal_roic": 0.12475219866489067,
+    "terminal_wacc_delta": -0.0028397771866092085
+   },
+   "value": 107.77991269247654,
+   "value_change_pct": -0.4203529717345652,
+   "prob_above_price": 0.0005,
+   "p10": 67.19824169189975,
+   "p50": 106.98245294110738,
+   "p90": 170.41692092527344
+  },
+  {
+   "plan": {
+    "template": "covid_2020",
+    "label": "2020 pandemic",
+    "description": "Your company's own FY2019->FY2020 revenue and margin change, with the March 2020 widening in credit spreads.",
+    "basis": "own_history",
+    "revenue_change": null,
+    "recovery_path": [],
+    "margin_change": -0.004247028340900655,
+    "notes": [
+     "own history: revenue FY2019->FY2020 +5.5%, margin -0.4 pt",
+     "no revenue shock: the company's revenue held up in this episode, or year-1 growth is already lower"
+    ],
+    "sources": [
+     "FRED BAA10Y: 1.98% on 2019-12-31 -> 3.93% on 2020-03-31",
+     "Damodaran implied ERP fell from 5.20% (end-2019) to 4.72% (end-2020); no lasting ERP shock applied",
+     "FRED DGS10 fell 1.92% -> 0.70% (flight to safety; not applied)"
+    ],
+    "patch": {
+     "label": "2020 pandemic",
+     "ops": [
+      {
+       "field": "ebit_margin_start",
+       "op": "add",
+       "value": -0.004247028340900655,
+       "years": null
+      },
+      {
+       "field": "cost_of_debt_pretax",
+       "op": "add",
+       "value": 0.019500000000000003,
+       "years": null
+      }
+     ],
+     "source": "stress",
+     "rationale": "Your company's own FY2019->FY2020 revenue and margin change, with the March 2020 widening in credit spreads."
+    }
+   },
+   "warnings": [],
+   "assumptions": {
+    "horizon_years": 10,
+    "revenue_growth_y1": 0.09343125989174013,
+    "revenue_growth_end": null,
+    "growth_path": null,
+    "ebit_margin_start": 0.3276981384601202,
+    "ebit_margin_target": 0.31925049590558197,
+    "margin_converge_years": 5,
+    "tax_rate": 0.1889866047443294,
+    "da_pct_rev_start": 0.028470157550028703,
+    "da_pct_rev_end": 0.028470157550028703,
+    "capex_pct_rev_start": 0.024531108139415735,
+    "capex_pct_rev_end": 0.024531108139415735,
+    "nwc_pct_delta_rev": 0.1669055555445022,
+    "sbc_pct_rev": 0.029865218166026997,
+    "sbc_treatment": "expense",
+    "wacc_override": null,
+    "risk_free": 0.0504,
+    "beta": 1.0683920533187667,
+    "equity_risk_premium": 0.0423,
+    "specific_premium": 0.0,
+    "cost_of_debt_pretax": 0.081,
+    "debt_weight": 0.018391623124894882,
+    "terminal_method": "gordon",
+    "terminal_growth": 0.0479,
+    "exit_ebitda_multiple": 25.0,
+    "mid_year": true,
+    "growth_hold_years": 0,
+    "terminal_roic": 0.12475219866489067,
+    "terminal_wacc_delta": -0.0028397771866092085
+   },
+   "value": 184.6694800132041,
+   "value_change_pct": -0.0068361290438410105,
+   "prob_above_price": 0.0795,
+   "p10": 104.60987199286575,
+   "p50": 182.86779324477834,
+   "p90": 323.32355811909673
+  }
+ ]
+}

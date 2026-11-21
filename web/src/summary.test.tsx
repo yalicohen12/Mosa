@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { CompanyReady } from './api/types'
 import { AssumptionsLayout } from './components/AssumptionsLayout'
-import { SummaryTab, VerdictHero } from './components/Summary'
+import { ANCHOR, BAR_VAR, StickyVerdictBar, SummaryTab, VerdictHero } from './components/Summary'
 import fixture from './fixtures/company.json'
 import { buildVM, DEFAULT_TAB, fcffDrivers, resolveTab } from './summary'
 
@@ -30,8 +30,8 @@ describe('verdict hero', () => {
   it('shows verdict as text, the sentence, the range and the thresholds note', () => {
     wrap(<VerdictHero vm={mk()} notes={[]} />)
     expect(screen.getByText('Overvalued')).toBeTruthy()
-    expect(screen.getByText(/the price is 84% above our base value of \$147\.21; the market is pricing in about 22% year-one revenue growth vs our 7%/)).toBeTruthy()
-    expect(screen.getByRole('figure').getAttribute('aria-label')).toMatch(/bear \$100\.37.*bull \$206\.82; price \$270\.40/)
+    expect(screen.getByText(/the price is 84% above Mosa's value of \$147\.21; the market is pricing in about 22% year-one revenue growth vs Mosa's 7%/)).toBeTruthy()
+    expect(screen.getByRole('figure').getAttribute('aria-label')).toMatch(/price \$270\.40; bear to bull \$100 to \$207/)
     expect(screen.getByText(/Default thresholds/)).toBeTruthy()
   })
   it('low reliability keeps the verdict and adds a caveat', () => {
@@ -77,5 +77,50 @@ describe('mobile assumptions sheet', () => {
     expect(dlg.textContent).toContain('$147.21') // live value visible while editing
     fireEvent.click(screen.getByRole('button', { name: 'Close assumptions' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+  it('on a phone docks a result bar with the value and verdict, replacing the top sticky bar (#58)', () => {
+    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia
+    const { unmount } = wrap(<AssumptionsLayout vm={mk()} panel={<div>the panel</div>} title="Distributions"><div>results</div></AssumptionsLayout>)
+    const bar = screen.getByRole('region', { name: 'Result' })
+    expect(bar.textContent).toContain('$147.21')
+    expect(bar.textContent).toMatch(/Overvalued|Fair|Undervalued/)
+    expect(document.documentElement.hasAttribute('data-result-bar')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Distributions' }))
+    expect(screen.getByRole('button', { name: 'Close distributions' })).toBeTruthy()
+    unmount()
+    expect(document.documentElement.hasAttribute('data-result-bar')).toBe(false)
+  })
+})
+
+describe('sticky verdict bar offset', () => {
+  it('publishes its height while shown so sticky panels sit below it, and clears it on unmount', () => {
+    let fire: (top: number) => void = () => {}
+    const prevIO = globalThis.IntersectionObserver
+    globalThis.IntersectionObserver = class {
+      constructor(cb: (e: { isIntersecting: boolean; boundingClientRect: { top: number } }[]) => void) {
+        fire = (top) => cb([{ isIntersecting: false, boundingClientRect: { top } }])
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof IntersectionObserver
+    const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 44 })
+    const anchor = document.createElement('div')
+    anchor.id = ANCHOR
+    document.body.appendChild(anchor)
+    try {
+      const r = wrap(<StickyVerdictBar vm={mk()} />)
+      const v = () => document.documentElement.style.getPropertyValue(BAR_VAR)
+      expect(v()).toBe('0px')
+      act(() => fire(-100))
+      expect(v()).toBe('44px')
+      r.unmount()
+      expect(v()).toBe('')
+    } finally {
+      anchor.remove()
+      if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h)
+      globalThis.IntersectionObserver = prevIO
+    }
   })
 })

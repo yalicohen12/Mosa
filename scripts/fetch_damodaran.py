@@ -2,6 +2,7 @@
 
     pip install xlrd openpyxl     # only for this script (not an app dependency)
     python scripts/fetch_damodaran.py
+    python scripts/fetch_damodaran.py --history   # also erp_history.csv (every year) for the point-in-time backtest
 
 Sources (pages.stern.nyu.edu/~adamodar/pc/datasets/): histimpl.xlsx (implied ERP), betas.xls, margin.xls, vebitda.xls, pedata.xls.
 Columns used: Implied ERP (FCFE); unlevered beta corrected for cash; pre-tax lease-adjusted operating margin; EV/EBITDA and trailing PE
@@ -40,7 +41,7 @@ def industry_table(name: str, cols: dict[str, str], sheet="Industry Averages") -
     return out.drop_duplicates("industry").set_index("industry")
 
 
-def main(dest: Path) -> None:
+def main(dest: Path, history: bool = False) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     h = pd.read_excel(io.BytesIO(get("histimpl.xlsx")), sheet_name=0, header=None)
     hdr = next(i for i in range(len(h)) if str(h.iloc[i, 0]).strip() == "Year")
@@ -48,6 +49,9 @@ def main(dest: Path) -> None:
     erp_col = cols.index("Implied ERP (FCFE)")
     rows = h.iloc[hdr + 1:]
     rows = rows[pd.to_numeric(rows.iloc[:, 0], errors="coerce").notna() & pd.to_numeric(rows.iloc[:, erp_col], errors="coerce").notna()]
+    if history:  # one row per year; the year-end value counts as published 1 Jan of the next year (no look-ahead)
+        lines = [f"{int(float(r.iloc[0])) + 1},{float(r.iloc[erp_col]):.4f}" for _, r in rows.iterrows()]
+        (dest / "erp_history.csv").write_text("year,erp\n" + "\n".join(lines) + "\n")
     last = rows.iloc[-1]
     year_end, erp = int(float(last.iloc[0])), float(last.iloc[erp_col])
     (dest / "erp.csv").write_text(f"year,erp\n{year_end + 1},{erp:.4f}\n")  # year-end value is "published" 1 Jan the next year
@@ -60,4 +64,5 @@ def main(dest: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "data" / "damodaran")
+    args = [a for a in sys.argv[1:] if a != "--history"]
+    main(Path(args[0]) if args else Path(__file__).resolve().parent.parent / "data" / "damodaran", history="--history" in sys.argv)

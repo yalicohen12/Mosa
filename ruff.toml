@@ -1,0 +1,26 @@
+# Lint config (#4). The codebase uses long, dense lines, so line length is not enforced (no E501) and
+# `ruff format` is not used; the selected rules catch bugs and dead code, plus import order and modern syntax.
+target-version = "py312"
+line-length = 160
+extend-exclude = ["web", "data"]
+
+[lint]
+select = [
+    "E4", "E7", "E9",  # pycodestyle: imports, statements, syntax errors
+    "F",               # pyflakes: unused/undefined names, redefinitions
+    "I",               # isort
+    "UP",              # pyupgrade
+    "B",               # bugbear: likely bugs
+]
+ignore = [
+    "E731",  # lambda assignments are used deliberately for short local helpers
+    "B008",  # FastAPI Depends()/Query() in argument defaults is the framework idiom
+    "B905",  # zip() without strict=: lengths are equal by construction throughout
+    "UP046", "UP047",  # PEP 695 generics: optional modernisation, not a defect
+]
+
+[lint.isort]
+known-first-party = ["app", "tests", "scripts"]
+
+[lint.per-file-ignores]
+"tests/**" = ["F811"]  # pytest fixtures imported from another module and then requested by name

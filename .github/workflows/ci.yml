@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.15"
+          enable-cache: true
+      - name: Lockfile is current and requirements.txt matches it (#34)
+        run: |
+          uv lock --check
+          uv export --format requirements-txt --no-hashes --no-emit-project --locked -o requirements.txt
+          git diff --exit-code requirements.txt || { echo "::error::requirements.txt is stale: run the uv export command above"; exit 1; }
+      - run: uv sync --locked
+      - run: uv run --no-sync ruff check app tests scripts
+      - name: mypy (mypy.ini; baseline modules skipped, #321)
+        run: uv run --no-sync mypy
+
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.15"
+          enable-cache: true
+      - run: uv sync --locked --python ${{ matrix.python }}
+      - run: uv run --no-sync python -m pytest -q -m "not network"
+      - name: API contract (openapi.json and the generated web client) is committed and current (ADR 020)
+        if: matrix.python == '3.14'
+        run: uv run --no-sync python scripts/export_openapi.py --check
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: mosa:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test (health, readiness, request ID, SPA deep link, asset caching, non-root)
+        run: |
+          docker run -d --name mosa -p 127.0.0.1:8000:8000 -e SEC_USER_AGENT="mosa-ci ci@example.com" mosa:ci
+          for i in $(seq 1 30); do curl -fs localhost:8000/api/health && break; sleep 1; done
+          curl -fs localhost:8000/api/health | grep -q '"ok":true'
+          curl -fs localhost:8000/api/ready | grep -q '"ready":true'
+          curl -fsI localhost:8000/api/health | grep -qi '^x-request-id:'
+          curl -fsI localhost:8000/api/health | grep -qi '^server-timing: app;dur='
+          curl -fs localhost:8000/c/AAPL/dcf | grep -qi '<div id="root"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/api/nope)" = 404
+          asset=$(curl -fs localhost:8000/ | grep -oE '/assets/[^"]+[.]js' | head -1)
+          echo "asset: $asset"
+          curl -fsI "localhost:8000$asset" | grep -qi 'cache-control: public, max-age=31536000, immutable'
+          curl -fsI -H 'accept-encoding: br' "localhost:8000$asset" | grep -qi '^content-encoding: br'
+          test "$(docker exec mosa id -u)" != 0
+      - name: Container logs
+        if: always()
+        run: docker logs mosa || true

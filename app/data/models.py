@@ -1,132 +1,15 @@
-"""Canonical data models. USD whole dollars, shares in units, rates as decimals, missing = None (never 0)."""
+"""Canonical data models. USD whole dollars, shares in units, rates as decimals, missing = None (never 0).
+
+The per-company fundamentals the engine consumes live in app.engine.fundamentals (Apache-2.0, ADR 014) and are
+re-exported here, so the data layer and its callers keep importing them from app.data.models."""
 from __future__ import annotations
 
-from datetime import date, datetime
-from typing import Literal
+from datetime import date
 
 from pydantic import BaseModel
 
-
-class Flag(BaseModel):
-    code: str
-    severity: Literal["info", "warn", "critical"] = "info"
-    field: str | None = None
-    message: str = ""
-    period: date | None = None
-
-
-class Period(BaseModel):
-    start: date | None = None
-    end: date
-    kind: Literal["FY", "Q"]
-    fiscal_year: int
-    fiscal_quarter: int | None = None
-    filed: date                 # latest filing date of any fact feeding this period
-    first_filed: date | None = None  # earliest filing date (point-in-time multiples)
-    shares_filed: date | None = None  # filing the diluted share count comes from (split basis)
-    derived: bool = False
-
-
-class IncomeStmt(BaseModel):
-    revenue: float | None = None
-    cogs: float | None = None
-    gross_profit: float | None = None
-    ebit: float | None = None
-    da: float | None = None
-    sbc: float | None = None
-    interest_expense: float | None = None
-    pretax_income: float | None = None
-    income_tax: float | None = None
-    net_income: float | None = None
-    diluted_shares: float | None = None
-
-
-class BalanceSheet(BaseModel):
-    cash: float | None = None
-    short_term_investments: float | None = None
-    long_term_securities: float | None = None
-    debt_current: float | None = None
-    debt_noncurrent: float | None = None
-    finance_leases: float | None = None
-    operating_leases: float | None = None
-    total_assets: float | None = None
-    total_liabilities: float | None = None
-    equity: float | None = None
-    nci: float | None = None
-    current_assets: float | None = None
-    current_liabilities: float | None = None
-
-    @property
-    def total_debt(self) -> float | None:  # finance leases excluded (see spec 3.5)
-        if self.debt_current is None and self.debt_noncurrent is None:
-            return None
-        return (self.debt_current or 0.0) + (self.debt_noncurrent or 0.0)
-
-    @property
-    def cash_and_investments(self) -> float | None:
-        if self.cash is None and self.short_term_investments is None:
-            return None
-        return (self.cash or 0.0) + (self.short_term_investments or 0.0) + (self.long_term_securities or 0.0)
-
-
-class CashFlow(BaseModel):
-    cfo: float | None = None
-    capex: float | None = None   # POSITIVE = outflow
-    fcf: float | None = None
-
-
-class PeriodData(BaseModel):
-    period: Period
-    income: IncomeStmt = IncomeStmt()
-    balance: BalanceSheet = BalanceSheet()
-    cashflow: CashFlow = CashFlow()
-
-
-class Quality(BaseModel):
-    flags: list[Flag] = []
-    tags_used: dict[str, str] = {}
-
-
-class FinPeriod(BaseModel):
-    """One period of the residual-income inputs (financials only). All values in USD (not $M), shares in units. Null = not reported. See docs/specs/phase-5-contract.md."""
-    label: str  # "FY2024" | "TTM"
-    fiscal_year: int | None = None
-    equity_common: float | None = None  # StockholdersEquity - preferred - NCI
-    tangible_equity: float | None = None  # equity_common - goodwill - intangibles
-    net_income_common: float | None = None
-    diluted_shares: float | None = None
-    buybacks: float | None = None  # positive = cash spent
-    dividends_common: float | None = None  # positive = cash paid
-    nii: float | None = None  # optional diagnostics, never valuation inputs
-    provision: float | None = None
-    deposits: float | None = None
-    loans: float | None = None
-
-
-class Financials(BaseModel):
-    annual: list[FinPeriod] = []
-    ttm: FinPeriod | None = None
-
-
-class Fundamentals(BaseModel):
-    ticker: str
-    cik: int
-    name: str = ""
-    fiscal_year_end_month: int | None = None
-    currency: Literal["USD"] = "USD"
-    sector: str | None = None
-    industry: str | None = None
-    sic: int | None = None
-    sector_model: Literal["fcff", "residual_income", "unsupported"] = "fcff"
-    annual: list[PeriodData] = []
-    quarterly: list[PeriodData] = []
-    ttm: PeriodData | None = None
-    financials: Financials | None = None  # only when sector_model == "residual_income"
-    shares_outstanding: float | None = None
-    shares_outstanding_date: date | None = None
-    latest_filing: date
-    quality: Quality = Quality()
-    as_of: datetime
+from app.engine.fundamentals import (BalanceSheet, CashFlow, FactSource, Financials, FinPeriod, Flag, Fundamentals,  # noqa: F401
+                                     IncomeStmt, Period, PeriodData, Quality)
 
 
 class Bar(BaseModel):
@@ -158,6 +41,20 @@ class IndustryRow(BaseModel):
     operating_margin: float | None = None
     ev_ebitda: float | None = None
     pe: float | None = None
+
+
+class RatePoint(BaseModel):
+    value: float          # decimal: 0.0425 = 4.25%
+    as_of: date
+    source: str           # series and provider, e.g. "FRED DGS30" or "US Treasury par yield 30 Yr"
+
+
+class Rates(BaseModel):
+    """Market rates beyond the 10y risk-free (#109). Every field is optional: a missing series never blocks a valuation."""
+    curve: dict[str, RatePoint] = {}            # tenor ("1y", "5y", "10y", "20y", "30y") -> Treasury constant-maturity yield
+    breakeven_10y: RatePoint | None = None      # 10y breakeven inflation (FRED T10YIE)
+    baa_spread: RatePoint | None = None         # Moody's Baa corporate yield minus 10y Treasury (FRED BAA10Y), cross-check only
+    flags: list[Flag] = []
 
 
 class Macro(BaseModel):

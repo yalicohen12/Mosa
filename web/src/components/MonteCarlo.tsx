@@ -1,7 +1,13 @@
+import { InlineDisclaimer } from './Disclaimer'
+import { METHOD } from '../methodAnchors'
+import { HowLink } from './HowLink'
+import { Term } from './Term'
+import { mcStory } from '../narrative'
 import { useEffect, useMemo, useState } from 'react'
 import type { Model, MCConfig, MCResult, MCVarName, MCVariable, ReverseSolve } from '../api/types'
 import { fmtPct, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
-import { addPair, hasPair, isEdited, isStale, mcKey, mcRun, mcReset, MC_VARS, patchVar, removePair, setRho, switchDist } from '../mc'
+import { addPair, hasPair, isEdited, isStale, mcKey, mcRun, mcResetAction, mixWeights, MC_VARS, patchVar, removePair, setRho, switchDist } from '../mc'
+import { useWeights } from '../scenarioWeights'
 import { useAssumptions, useMC, useRI } from '../store'
 import { histogramOption, tornadoOption } from '../charts/options'
 import { useChartTheme, useCompact, useEChart } from '../theme'
@@ -10,13 +16,20 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { AnimatedNumber } from '../motion'
 import { ChartFrame, chartHeight } from './ChartFrame'
+import { AssumptionsLayout } from './AssumptionsLayout'
+import type { SummaryVM } from '../summary'
+import { IntInput } from './IntInput'
+import { ChangeMyMind } from './ChangeMyMind'
 import { Loading } from './Loading'
 import { ResultsCol, Split, Sub } from './Bits'
+import { ShareCard } from './ShareCard'
+import { StressCard } from './StressCard'
 
 type Unit = 'pct' | 'x'
 const toDisp = (v: number, u: Unit) => (u === 'pct' ? +(v * 100).toFixed(2) : +v.toFixed(2))
@@ -108,12 +121,14 @@ function Headline({ r }: { r: MCResult }) {
   return (
     <Card>
       <div className="grid grid-cols-2 items-end gap-4 min-[1100px]:grid-cols-[1.4fr_1fr_1fr_1fr] [&>div]:flex [&>div]:flex-col [&_strong]:text-xl [&_strong]:tabular-nums">
-        <div><Sub>P(value &gt; price)</Sub><strong className="!text-[2.6rem] leading-[1.1]"><AnimatedNumber value={r.prob_above_price} format={(n) => fmtPct(n, 0)} eps={5e-4} /></strong></div>
-        <div><Sub>Expected return</Sub><strong className={upsideClass(r.expected_return)}><AnimatedNumber value={r.expected_return} format={fmtSignedPct} eps={5e-5} /></strong><Sub className="text-[.78rem]">mean {fmtUsd(r.mean)}</Sub></div>
-        <div><Sub>Median value</Sub><strong><AnimatedNumber value={med} format={fmtUsd} /></strong><Sub className="text-[.78rem]">{vs(med)} ({fmtUsd(p)})</Sub></div>
-        <div><Sub>P10 downside</Sub><strong><AnimatedNumber value={p10} format={fmtUsd} /></strong><Sub className="text-[.78rem]">{vs(p10)}</Sub></div>
+        <div><Sub><Term id="p_above_price">P(value &gt; price)</Term><HowLink to={METHOD.mc} what="the probability that value exceeds price" /></Sub><strong className="!text-[2.6rem] leading-[1.1]"><AnimatedNumber value={r.prob_above_price} format={(n) => fmtPct(n, 0)} eps={5e-4} /></strong></div>
+        <div><Sub><Term id="expected_return">Expected return</Term></Sub><strong className={upsideClass(r.expected_return)}><AnimatedNumber value={r.expected_return} format={fmtSignedPct} eps={5e-5} /></strong><Sub className="text-[.78rem]">mean {fmtUsd(r.mean)}</Sub></div>
+        <div><Sub><Term id="percentile">Median value</Term></Sub><strong><AnimatedNumber value={med} format={fmtUsd} /></strong><Sub className="text-[.78rem]">{vs(med)} ({fmtUsd(p)})</Sub></div>
+        <div><Sub><Term id="percentile">P10 downside</Term></Sub><strong><AnimatedNumber value={p10} format={fmtUsd} /></strong><Sub className="text-[.78rem]">{vs(p10)}</Sub></div>
       </div>
-      {r.price_percentile != null && <p className="mt-3">The market price sits at the <strong>{Math.round(r.price_percentile * 100)}th percentile</strong> of your distribution.</p>}
+      {mcStory(r) && <p className="mt-3">{mcStory(r)}</p>}
+      {r.mixture && <p className="mt-1.5 text-[.9rem] text-muted-foreground">Scenario mix: {(['bear', 'base', 'bull'] as const).map((k) => `${(r.mixture?.counts[k] ?? 0).toLocaleString('en-US')} ${k}`).join(', ')} draws (weights {(['bear', 'base', 'bull'] as const).map((k) => Math.round((r.mixture?.weights[k] ?? 0) * 100)).join(' / ')}).</p>}
+      {r.price_percentile != null && <p className="mt-1.5">The market price sits at the <strong>{Math.round(r.price_percentile * 100)}th percentile</strong> of your distribution.</p>}
     </Card>
   )
 }
@@ -123,7 +138,7 @@ function PercentileTable({ r }: { r: MCResult }) {
     ...Object.entries(r.percentiles).map(([k, v]) => ({ label: k.toUpperCase(), v, kind: '' })),
     { label: 'Mean', v: r.mean, kind: 'mean' },
     ...(r.price != null ? [{ label: 'Market price', v: r.price, kind: 'mark' }] : []),
-    { label: 'Your DCF value', v: r.current_value, kind: 'mark accent' },
+    { label: 'Value at current inputs', v: r.current_value, kind: 'mark accent' },
   ].sort((x, y) => x.v - y.v)
   return (
     <Card>
@@ -150,7 +165,12 @@ function Histogram({ r }: { r: MCResult }) {
     <ChartFrame
       chartRef={ref} option={option} height={chartHeight(compact)} status={r.histogram.counts.some((c) => c > 0) ? 'ready' : 'empty'} message="No draws to show."
       title="Histogram" sub={`${r.n.toLocaleString()} draws · blue = value above the price, orange = below · dashed median${beyond ? ` · price ${fmtUsd(r.price, 0)} lies beyond the right edge (P99)` : ''}`}
-      aria={`Histogram of ${r.n} simulated values per share: median ${fmtUsd(r.percentiles.p50, 0)}, ${fmtPct(r.prob_above_price, 0)} of draws above the price${r.price != null ? ` of ${fmtUsd(r.price, 0)}` : ''}, DCF value ${fmtUsd(r.current_value, 0)}`}
+      aria={`Histogram of ${r.n} simulated values per share: median ${fmtUsd(r.percentiles.p50, 0)}, ${fmtPct(r.prob_above_price, 0)} of draws above the price${r.price != null ? ` of ${fmtUsd(r.price, 0)}` : ''}, value at current inputs ${fmtUsd(r.current_value, 0)}`}
+      summary={<>Median {fmtUsd(r.percentiles.p50, 0)}; 90% of draws between {fmtUsd(r.percentiles.p5, 0)} and {fmtUsd(r.percentiles.p95, 0)}{r.prob_above_price != null && <>; {fmtPct(r.prob_above_price, 0)} above the price</>}.</>}
+      table={{
+        caption: 'Simulated value per share by bin', head: ['Value per share', 'Draws', 'Share of draws'],
+        rows: r.histogram.counts.map((c, i) => [`${fmtUsd(r.histogram.edges[i], 0)} – ${fmtUsd(r.histogram.edges[i + 1], 0)}`, c.toLocaleString('en-US'), fmtPct(c / r.n, 1)]),
+      }}
     />
   )
 }
@@ -169,29 +189,31 @@ function Tornado({ r }: { r: MCResult }) {
       chartRef={ref} option={option} height={chartHeight(compact)} status={rows.length ? 'ready' : 'empty'} message="No input swings to show."
       title="Tornado" sub="value swing per input at ±1 sd (or low/high), others at centre · % = share of variance"
       aria={`Tornado chart of value sensitivity per input; largest swing: ${rows[0]?.label ?? 'none'}`}
+      summary={rows[0] && <>Largest swing: {rows[0].label}, {fmtUsd(Math.min(rows[0].low_value, rows[0].high_value), 0)} to {fmtUsd(Math.max(rows[0].low_value, rows[0].high_value), 0)} per share.</>}
+      table={{
+        caption: 'Value swing per input', head: ['Input', 'Low input', 'Value at low', 'High input', 'Value at high', 'Share of variance'],
+        rows: rows.map((x) => [x.label, x.low_input, fmtUsd(x.low_value, 0), x.high_input, fmtUsd(x.high_value, 0), fmtPct(x.variance_share, 0)]),
+      }}
     />
   )
 }
 
 function Breakeven({ r }: { r: MCResult }) {
   if (!r.breakeven) return null
-  const rows = Object.entries(r.breakeven) as [MCVarName, ReverseSolve][]
+  const rows = (Object.entries(r.breakeven) as [MCVarName, ReverseSolve][]).map(([k, s]) => ({
+    key: k, label: MC_VARS[k].label, unit: MC_VARS[k].unit, implied: s.solved ? s.implied ?? null : null, current: s.current,
+  }))
+  if (r.price == null) return null
   return (
     <Card>
       <CardTitle>How wrong can I be? <Sub>what the market price implies, one assumption at a time</Sub></CardTitle>
-      <ul className="m-0 grid list-disc gap-1 pl-5">
-        {rows.map(([k, s]) => {
-          const m = MC_VARS[k], u = m.unit
-          return <li key={k}>{s.solved && s.implied != null
-            ? <>Price implies {m.phrase} of <strong>{fmtU(s.implied, u)}</strong> <Sub>(yours {fmtU(s.current, u)})</Sub></>
-            : <>{m.label}: no solution <Sub>(yours {fmtU(s.current, u)}){s.reason ? ` - ${s.reason}` : ''}</Sub></>}</li>
-        })}
-      </ul>
+      <ChangeMyMind price={r.price} rows={rows} />
     </Card>
   )
 }
 
-export function MonteCarloTab({ ticker, model = 'fcff' }: { ticker: string; model?: Model }) {
+/** `vm`: when given, a phone gets the results first with the distributions in a bottom sheet (AssumptionsLayout). */
+export function MonteCarloTab({ ticker, model = 'fcff', name, priceDate, vm }: { ticker: string; model?: Model; name?: string | null; priceDate?: string | null; vm?: SummaryVM }) {
   const fcff = useAssumptions((s) => s.assumptions), ri = useRI((s) => s.assumptions)
   const a = model === 'ri' ? ri : fcff
   const mc = useMC()
@@ -202,31 +224,45 @@ export function MonteCarloTab({ ticker, model = 'fcff' }: { ticker: string; mode
     void mcRun(ticker, model)
   }, [ticker, a, model])
 
-  const key = mcKey(a, mc.config, mc.n, mc.seed)
+  const [weights] = useWeights(ticker)
+  const mix = mixWeights(mc.mix, model, weights)
+  const key = mcKey(a, mc.config, mc.n, mc.seed, mix)
   const stale = mc.result != null && isStale(mc.ranKey, key)
   const edited = isEdited(mc.config, mc.defaults)
   const recentre = edited && mc.defaultsKey !== JSON.stringify(a)
   const setCfg = (c: MCConfig) => mc.patch({ config: c })
   const r = mc.result
-  return (
-    <Split>
-      <Card as="aside" aria-label="Distributions" className="sticky top-2 max-h-[calc(100vh-16px)] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
+  const panel = (
+      <Card as="aside" aria-label="Distributions" className="sticky top-[calc(var(--verdict-bar-h,0px)+8px)] max-h-[calc(100vh-16px-var(--verdict-bar-h,0px)-var(--notice-h,0px))] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
         <div className="mb-2.5 flex flex-wrap gap-2">
           <Button variant="default" onClick={() => void mcRun(ticker, model)} disabled={mc.busy || !a}>
             {mc.busy && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}Run simulation
           </Button>
-          <Button disabled={mc.busy || !a} onClick={() => a && void mcReset(ticker, a, model)}>Reset distributions</Button>
+          <Button disabled={mc.busy || !a} onClick={() => a && void mcResetAction(ticker, a, model)}>Reset distributions</Button>
         </div>
-        <div className="mb-2 flex gap-3 text-[.88rem]">
-          <label className="flex items-center gap-1.5">Draws <Input className="w-24 text-right tabular-nums" type="number" min={500} max={50000} step={500} value={mc.n} onChange={(e) => mc.patch({ n: Math.min(50000, Math.max(500, Math.round(+e.target.value) || 500)) })} /></label>
-          <label className="flex items-center gap-1.5">Seed <Input className="w-24 text-right tabular-nums" type="number" step={1} value={mc.seed} onChange={(e) => mc.patch({ seed: Math.round(+e.target.value) || 0 })} /></label>
+        <div className="mb-2 flex flex-wrap gap-3 text-[.88rem]">
+          <label className="flex items-center gap-1.5">Draws <IntInput className="w-24 text-right tabular-nums" label="Draws (500 to 50,000)" min={500} max={50000} value={mc.n} onCommit={(n) => mc.patch({ n })} /></label>
+          <label className="flex items-center gap-1.5">Seed <IntInput className="w-24 text-right tabular-nums" label="Seed (0 or more)" min={0} max={2 ** 32 - 1} value={mc.seed} onCommit={(seed) => mc.patch({ seed })} /></label>
+          <Sub className="self-center">draws 500–50,000 · seed ≥ 0</Sub>
         </div>
+        {model !== 'ri' && (
+          <div className="mb-3 flex flex-col gap-1 text-[.88rem]">
+            <label className="flex items-center gap-2" htmlFor="mc-mix">
+              <Switch id="mc-mix" checked={mc.mix} onCheckedChange={(v) => mc.patch({ mix: v })} />Mix scenarios
+            </label>
+            <Sub>{mc.mix
+              ? `Draws bear, base and bull by your scenario weights (${Math.round(weights.bear * 100)} / ${Math.round(weights.base * 100)} / ${Math.round(weights.bull * 100)}) around these distributions and pools them; set the weights from Scenario-weighted in the header.`
+              : 'Off: every draw is centred on your current assumptions.'}</Sub>
+          </div>
+        )}
         {mc.config && <>
           {mc.config.variables.map((v) => <VarRow key={v.name} v={v} onChange={(nv) => setCfg(patchVar(mc.config!, v.name, nv))} />)}
           <CorrEditor cfg={mc.config} onChange={setCfg} />
         </>}
         {!mc.config && <Sub className="flex items-center gap-2"><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading default distributions…</Sub>}
       </Card>
+  )
+  const results = (
       <ResultsCol stale={mc.busy}>
         {mc.error && <Alert variant="critical" role="alert">Simulation failed: {mc.error}{r ? '. Showing the last successful run.' : ''}</Alert>}
         {stale && !mc.busy && <Alert variant="warn" role="status">
@@ -235,6 +271,7 @@ export function MonteCarloTab({ ticker, model = 'fcff' }: { ticker: string; mode
         </Alert>}
         {!r && !mc.error && <Loading skeleton="tab">Running simulation…</Loading>}
         {r && <>
+          <InlineDisclaimer />
           <Headline r={r} />
           <Histogram r={r} />
           <div className="grid grid-cols-1 items-start gap-3.5 min-[1100px]:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
@@ -242,6 +279,8 @@ export function MonteCarloTab({ ticker, model = 'fcff' }: { ticker: string; mode
             <Tornado r={r} />
           </div>
           <Breakeven r={r} />
+          {model !== 'ri' && <StressCard key={ticker} ticker={ticker} assumptions={fcff} onApply={useAssumptions.getState().applyPatch} />}
+          {!stale && <ShareCard ticker={ticker} name={name} priceDate={priceDate} model={model} result={r} assumptions={a} config={mc.config} />}
           {(r.warnings.length > 0) && <ul className="list-disc pl-5 text-[.85rem] text-warn">{r.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
           <p className="m-0 text-[.85em] text-muted-foreground">
             Median terminal value share {fmtPct(r.median_tv_share, 0)} · {fmtPct(r.rejection_rate, 1)} of draws rejected as infeasible.
@@ -249,6 +288,6 @@ export function MonteCarloTab({ ticker, model = 'fcff' }: { ticker: string; mode
           </p>
         </>}
       </ResultsCol>
-    </Split>
   )
+  return vm ? <AssumptionsLayout vm={vm} panel={panel} title="Distributions">{results}</AssumptionsLayout> : <Split>{panel}{results}</Split>
 }

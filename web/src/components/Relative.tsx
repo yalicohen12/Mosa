@@ -1,11 +1,16 @@
+import { InlineDisclaimer } from './Disclaimer'
+import { METHOD } from '../methodAnchors'
+import { HowLink } from './HowLink'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, putPeers } from '../api/client'
 import type { AnyReady, HistStats, MultipleKey, RelativeReady } from '../api/types'
 import { AnimatedNumber, SPRING } from '../motion'
 import { fmtBig, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
+import { isWeightFallback, useDcfWeight } from '../dcfWeight'
 import { useRelative } from '../hooks'
-import { axisName, CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multBars, multHeight, multsFor, pctileText, valueName, weightName } from '../relative'
+import { useAssumptions, useRI } from '../store'
+import { axisName, CHART_MULT, CORE, fieldAxisMin, fieldRows, FIN_MULT, MULT, multBars, multHeight, multsFor, pctileText, peerDraftSeed, valueName, weightName, withBlend } from '../relative'
 import { multipleOption, targetColor } from '../charts/options'
 import { axisText, categoryAxis, fmtAxisUsd, tooltip, valueAxis } from '../charts/kit'
 import { useChartTheme, useCompact, useEChart } from '../theme'
@@ -30,10 +35,14 @@ const NM = <Hint text="Not meaningful: non-positive denominator, or too few valu
 const x = (v: number | null | undefined) => (v == null ? NM : fmtX(v))
 
 export function RelativeTab({ company }: { company: AnyReady }) {
-  const [w, setW] = useState(0.5)
-  const q = useRelative(company.ticker, w)
-  const d = q.data
+  const [w, setW] = useDcfWeight(company.ticker)
   const ri = company.model === 'ri'
+  // the user's live DCF / RI inputs for this ticker, so the blend and the DCF bar follow edits made on the other tabs (#10)
+  const fcff = useAssumptions((s) => (s.ticker === company.ticker ? s.assumptions : null))
+  const riA = useRI((s) => (s.ticker === company.ticker ? s.assumptions : null))
+  const q = useRelative(company.ticker, ri ? riA : fcff)
+  // the weight re-blends locally: no request while the weight slider moves (#72)
+  const d = useMemo(() => (q.data?.status === 'ready' ? withBlend(q.data, w) : q.data), [q.data, w])
   return (
     <div className="flex flex-col gap-3.5">
       {q.isPending && <Loading skeleton="tab">Loading peers and multiples for {company.ticker}… the first load of a ticker takes about 10 seconds.</Loading>}
@@ -42,13 +51,13 @@ export function RelativeTab({ company }: { company: AnyReady }) {
       {d?.status === 'ready' && d.ticker === company.ticker && (
         <div className={cn('flex flex-col gap-3.5 transition-opacity', q.stale && 'opacity-60')} aria-busy={q.stale}>
           <div className="grid grid-cols-1 items-start gap-3.5 min-[1100px]:grid-cols-[minmax(280px,380px)_minmax(0,1fr)]">
-            <BlendCard r={d} w={w} setW={setW} ri={ri} />
+            <BlendCard r={d} w={w} setW={setW} ri={ri} stale={q.stale} />
             <FootballField r={d} ri={ri} />
           </div>
           <MultiplesVsPeers r={d} ticker={company.ticker} ri={ri} />
           <MultiplesTable r={d} company={company} ri={ri} />
           <HistoryCharts r={d} ri={ri} />
-          <PeersPanel r={d} ticker={company.ticker} fetching={q.isFetching} ri={ri} />
+          <PeersPanel r={d} ticker={company.ticker} ri={ri} />
           <p className="m-0 text-[.85em] text-muted-foreground">
             Caveats: peer sets are rough (industry lists padded by sector, picked by size) so edit them; own-history multiples use restated
             financials; EV excludes operating leases (ADR 011, consistent with US-GAAP EBITDA/EBIT after lease cost), unlike the DCF bridge.
@@ -59,7 +68,7 @@ export function RelativeTab({ company }: { company: AnyReady }) {
   )
 }
 
-function BlendCard({ r, w, setW, ri }: { r: RelativeReady; w: number; setW: (n: number) => void; ri: boolean }) {
+function BlendCard({ r, w, setW, ri, stale }: { r: RelativeReady; w: number; setW: (n: number) => void; ri: boolean; stale: boolean }) {
   const b = r.blended
   const up = b ? b.mid / r.price - 1 : null
   const used = b?.dcf_weight
@@ -75,15 +84,16 @@ function BlendCard({ r, w, setW, ri }: { r: RelativeReady; w: number; setW: (n: 
         <span>{weightName(ri)} weight <strong>{Math.round(w * 100)}%</strong> · relative {Math.round((1 - w) * 100)}%</span>
         <input id="dcfw" className="w-full accent-primary" type="range" min={0} max={1} step={0.05} value={w} onChange={(e) => setW(+e.target.value)} />
       </label>
-      {used != null && used !== w && <Sub className="block">Weight used: {Math.round(used * 100)}% (the other side is unavailable).</Sub>}
+      {used != null && isWeightFallback(used, w, stale) && <Sub className="block">Weight used: {Math.round(used * 100)}% (the other side is unavailable).</Sub>}
       <dl className="mt-2 text-[.82rem] [&_dd]:m-0 [&_dd]:text-muted-foreground [&_dt]:mt-1.5 [&_dt]:font-semibold">
         <dt>Rule</dt>
         <dd>Mix = w × {valueName(ri).toLowerCase()} + (1 − w) × relative, applied to bear / base / bull (low / mid / high).</dd>
         <dt>Relative feeds on</dt>
         <dd>Median of peer-implied values over the usable profit multiples ({(r.relative_value?.basis ?? CORE).map((k) => LBL[k]).join(', ') || 'none'}). {ri ? 'Financials use P/E, P/B and P/TBV only.' : 'P/B, P/S and EV/Sales are shown but excluded because they ignore margins.'}</dd>
-        <dt>{valueName(ri)}</dt>
+        <dt>{valueName(ri)}{r.dcf_source === 'live' ? ' (your current assumptions)' : r.dcf_source === 'defaults' ? ' (default scenarios)' : ''}</dt>
         <dd>{r.dcf ? `${fmtUsd(r.dcf.low, 0)} / ${fmtUsd(r.dcf.mid, 0)} / ${fmtUsd(r.dcf.high, 0)}` : 'unavailable'}; relative {r.relative_value ? `${fmtUsd(r.relative_value.low, 0)} / ${fmtUsd(r.relative_value.mid, 0)} / ${fmtUsd(r.relative_value.high, 0)}` : 'unavailable'}.</dd>
       </dl>
+      <InlineDisclaimer className="mt-2" />
     </Card>
   )
 }
@@ -107,12 +117,13 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
           return q.bar ? `<strong>${q.label}</strong><br/>Low <b>${fmtUsd(q.bar.low)}</b><br/>Mid <b>${fmtUsd(q.bar.mid)}</b><br/>High <b>${fmtUsd(q.bar.high)}</b> per share` : `${q.label}: n/m`
         },
       }),
-      xAxis: valueAxis(t, fmtAxisUsd, { min: 0, axisLabel: { ...axisText(t), hideOverlap: true, formatter: fmtAxisUsd } }),
+      xAxis: valueAxis(t, fmtAxisUsd, { min: fieldAxisMin(rows), axisLabel: { ...axisText(t), hideOverlap: true, formatter: fmtAxisUsd } }),
       yAxis: categoryAxis(t, cats, { inverse: true, axisLabel: { ...axisText(t), color: (_v: string, i: number) => (rows[i].bar ? t.text : t.muted), width: compact ? 104 : 178, overflow: 'truncate', fontSize: 12 } }),
       series: [
-        { id: 'ff-base', type: 'bar', stack: 'ff', silent: true, itemStyle: { color: 'transparent' }, data: rows.map((q) => (q.bar ? q.bar.low : 0)), tooltip: { show: false } },
+        // stackStrategy 'all': a negative low and the positive range stack together, so a range that crosses zero draws from low to high
+        { id: 'ff-base', type: 'bar', stack: 'ff', stackStrategy: 'all', silent: true, itemStyle: { color: 'transparent' }, data: rows.map((q) => (q.bar ? q.bar.low : 0)), tooltip: { show: false } },
         {
-          id: 'ff-range', type: 'bar', stack: 'ff', barWidth: 20,
+          id: 'ff-range', type: 'bar', stack: 'ff', stackStrategy: 'all', barWidth: 20,
           data: rows.map((q) => ({ value: q.bar ? q.bar.high - q.bar.low : 0, itemStyle: { color: color[q.kind], opacity: q.kind === 'blend' ? 1 : 0.8 } })),
           markLine: { symbol: 'none', silent: true, data: lines },
         },
@@ -123,7 +134,7 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
   const ref = useEChart(option)
   return (
     <ChartFrame
-      chartRef={ref} option={option} title="Football field" sub="per-share value; tick = median / base" height={rows.length * 34 + 64}
+      chartRef={ref} option={option} title="Football field" sub={<>per-share value; tick = median / base<HowLink to={METHOD.relative} what="the football field" /></>} height={rows.length * 34 + 64}
       aria={`Football field of value ranges for ${r.ticker} against price ${fmtUsd(r.price)}`}
     >
       <div className="mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-[.78rem] text-muted-foreground">
@@ -189,8 +200,8 @@ function HistChart({ k, r }: { k: MultipleKey; r: RelativeReady }) {
     return {
       grid: { left: 40, right: 44, top: 22, bottom: 22 },
       tooltip: tooltip(t, { trigger: 'axis', valueFormatter: (v: number) => fmtX(v) }),
-      xAxis: { type: 'time', splitNumber: 4, axisLabel: { ...axisText(t, 10), hideOverlap: true, formatter: '{yyyy}' }, axisLine: { lineStyle: { color: t.border } }, axisTick: { show: false }, splitLine: { show: false } },
-      yAxis: valueAxis(t, (v) => `${v}x`, { scale: true, axisLabel: { ...axisText(t, 10), formatter: (v: number) => `${v}x` } }),
+      xAxis: { type: 'time', splitNumber: 4, axisLabel: { ...axisText(t), hideOverlap: true, formatter: '{yyyy}' }, axisLine: { lineStyle: { color: t.border } }, axisTick: { show: false }, splitLine: { show: false } },
+      yAxis: valueAxis(t, (v) => `${v}x`, { scale: true, axisLabel: { ...axisText(t), formatter: (v: number) => `${v}x` } }),
       series: [
         {
           id: 'hist', type: 'line', name: LBL[k], showSymbol: false, data, lineStyle: { color: t['chart-line'], width: 1.5 }, itemStyle: { color: t['chart-line'] },
@@ -208,6 +219,8 @@ function HistChart({ k, r }: { k: MultipleKey; r: RelativeReady }) {
       message={<>{NM} not enough positive history for {LBL[k]}.</>} name={`${LBL[k]} vs own history`}
       title={LBL[k]} sub={st ? pctileText(st.percentile) : ''}
       aria={`${LBL[k]} history for ${r.ticker}${st ? `, now ${fmtX(st.current)}, median ${fmtX(st.median)}` : ''}`}
+      summary={st && <>Now {fmtX(st.current)}; median {fmtX(st.median)}, middle half {fmtX(st.p25)} to {fmtX(st.p75)}.</>}
+      table={{ caption: `${LBL[k]} history for ${r.ticker}`, head: ['Quarter end', LBL[k]], rows: r.history.series.filter((p) => p[k] != null).map((p) => [p.date, fmtX(p[k])]) }}
     />
   )
 }
@@ -221,10 +234,12 @@ function HistoryCharts({ r, ri }: { r: RelativeReady; ri: boolean }) {
   )
 }
 
-function PeersPanel({ r, ticker, fetching, ri }: { r: RelativeReady; ticker: string; fetching: boolean; ri: boolean }) {
+function PeersPanel({ r, ticker, ri }: { r: RelativeReady; ticker: string; ri: boolean }) {
   const MULTS = multsFor(ri)
   const qc = useQueryClient()
-  const current = useMemo(() => r.peers.rows.map((p) => p.ticker), [r.peers.rows])
+  // A saved override keeps tickers the server skipped (no data yet), so the next Apply doesn't silently drop them.
+  const current = useMemo(() => peerDraftSeed(r.peers), [r.peers])
+  const skipped = useMemo(() => new Map(r.peers.skipped.map((s) => [s.ticker, s.reason])), [r.peers.skipped])
   const [draft, setDraft] = useState<string[]>(current)
   const [input, setInput] = useState('')
   const [err, setErr] = useState<string | null>(null)
@@ -232,9 +247,11 @@ function PeersPanel({ r, ticker, fetching, ri }: { r: RelativeReady; ticker: str
   useEffect(() => setDraft(current), [key]) // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMutation({
     mutationFn: (t: string[] | null) => putPeers(ticker, t),
+    // returning the promise keeps the mutation pending until the new peer set has loaded; after that, refetches
+    // caused by the weight slider no longer lock the editor (isSuccess stayed true forever)
     onSuccess: () => qc.invalidateQueries({ queryKey: ['relative', ticker] }),
   })
-  const busy = m.isPending || (fetching && m.isSuccess)
+  const busy = m.isPending
   const dirty = draft.join(',') !== key
   const add = () => {
     const parts = input.toUpperCase().split(/[\s,;]+/).filter(Boolean)
@@ -266,7 +283,7 @@ function PeersPanel({ r, ticker, fetching, ri }: { r: RelativeReady; ticker: str
       <div className="mt-3 border-t border-border pt-2.5">
         <h3 className="mb-2.5 text-[.95rem]">Edit peer set</h3>
         <div className="flex flex-wrap items-center gap-1.5">
-          {draft.map((t) => <Badge key={t} variant="outline" className="py-0.5 pl-3 pr-1 text-[.85rem]">{t} <Button variant="ghost" size="icon" className="size-5 min-h-0 min-w-0" aria-label={`Remove ${t}`} disabled={busy} onClick={() => setDraft(draft.filter((d) => d !== t))}><X className="size-3" aria-hidden="true" /></Button></Badge>)}
+          {draft.map((t) => <Badge key={t} variant="outline" className="py-0.5 pl-3 pr-1 text-[.85rem]" title={skipped.get(t)}><span className={cn(skipped.has(t) && 'text-muted-foreground line-through')}>{t}</span> <Button variant="ghost" size="icon" className="size-5 min-h-0 min-w-0" aria-label={`Remove ${t}`} disabled={busy} onClick={() => setDraft(draft.filter((d) => d !== t))}><X className="size-3" aria-hidden="true" /></Button></Badge>)}
           {draft.length === 0 && <Sub>No peers: apply to reset to the default set.</Sub>}
         </div>
         <form className="mt-2 flex flex-wrap items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); add() }}>
@@ -300,6 +317,8 @@ function MultChart({ r, k, large, onFocus }: { r: RelativeReady; k: MultipleKey;
       title={large ? `${LBL[k]}: ${r.ticker} vs peers` : onFocus ? <button type="button" className="cursor-pointer underline-offset-2 hover:underline" onClick={onFocus} aria-label={`Show ${LBL[k]} in the large chart`}>{LBL[k]}</button> : LBL[k]}
       sub={me == null ? 'target n/m' : <>{r.ticker} {fmtX(me)}{vs != null && <> · <span style={{ color: targetColor(me, st?.median, t) }}>{fmtSignedPct(vs, 0)} vs median</span></>}</>}
       aria={`${LBL[k]} for ${r.ticker}${me != null ? ` ${fmtX(me)}` : ' not meaningful'} against ${bars.filter((b) => !b.target).length} peers${st ? `, peer median ${fmtX(st.median)}, 25th to 75th ${fmtX(st.p25)} to ${fmtX(st.p75)}` : ''}`}
+      summary={large && st ? <>{r.ticker} {me == null ? 'n/m' : fmtX(me)} against a peer median of {fmtX(st.median)} ({bars.filter((b) => !b.target).length} peers).</> : undefined}
+      table={{ caption: `${LBL[k]}: ${r.ticker} vs peers`, head: ['Company', LBL[k]], rows: bars.map((b) => [b.target ? `${b.ticker} (this company)` : b.ticker, fmtX(b.v)]) }}
     />
   )
 }

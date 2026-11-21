@@ -6,8 +6,11 @@ import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import type { TermId } from '../glossary'
+import { Term } from './Term'
 import { fmtPct } from '../format'
 import { PENDING_DELAY_MS } from '../motion/tokens'
+import { marketStance, STANCE_TEXT } from '../reverse'
 import { useDelayedFlag } from '../motion/useDelayedFlag'
 
 /** Small uppercase heading of a side panel. */
@@ -16,16 +19,16 @@ export const PanelTitle = ({ children }: { children: ReactNode }) => <h2 classNa
 /** Quiet secondary text, used inline after headings and labels. */
 export const Sub = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cn('text-[.85em] font-normal text-muted-foreground', className)}>{children}</span>
 
-export type BridgeRow = [label: string, value: ReactNode, total?: boolean]
+export type BridgeRow = [label: string, value: ReactNode, total?: boolean, term?: TermId]
 
 /** Two-column summary table (label left, number right); `total` rows are bold with a rule above. */
 export function BridgeTable({ rows, label }: { rows: BridgeRow[]; label: string }) {
   return (
     <Table aria-label={label}>
       <TableBody>
-        {rows.map(([l, v, total]) => (
+        {rows.map(([l, v, total, term]) => (
           <TableRow key={l} className="border-0">
-            <TableHead scope="row" className={cn('px-0 py-[3px] text-left font-normal', total && 'border-t border-border font-bold')}>{l}</TableHead>
+            <TableHead scope="row" className={cn('px-0 py-[3px] text-left font-normal', total && 'border-t border-border font-bold')}>{term ? <Term id={term}>{l}</Term> : l}</TableHead>
             <TableCell className={cn('px-0 py-[3px]', total && 'border-t border-border font-bold')}>{v}</TableCell>
           </TableRow>
         ))}
@@ -59,7 +62,7 @@ export function ReverseTable({ rows, label }: { rows: { key: string; label: stri
           <TableRow key={r.key}>
             <TableHead scope="row" className="px-2 py-[5px] text-left">{r.label}</TableHead>
             {r.implied != null && r.delta != null
-              ? <><TableCell className="py-[5px]">{fmtPct(r.implied, 2)}</TableCell><TableCell className="py-[5px]">{fmtPct(r.current, 2)}</TableCell><TableCell className="py-[5px]">{r.delta > 0 ? '▲' : '▼'} {Math.abs(r.delta).toFixed(2)} pt</TableCell></>
+              ? <><TableCell className="py-[5px]">{fmtPct(r.implied, 2)}</TableCell><TableCell className="py-[5px]">{fmtPct(r.current, 2)}</TableCell><TableCell className="py-[5px]">{r.delta > 0 ? '▲' : '▼'} {Math.abs(r.delta).toFixed(2)} pt <Sub className="block">{STANCE_TEXT[marketStance(r.key, r.delta)]}</Sub></TableCell></>
               : <><TableCell className="py-[5px] text-muted-foreground">{r.note ?? 'No solution'}</TableCell><TableCell className="py-[5px]">{fmtPct(r.current, 2)}</TableCell><TableCell /></>}
           </TableRow>
         ))}

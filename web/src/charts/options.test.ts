@@ -73,11 +73,11 @@ describe('kit', () => {
 
 describe('priceValueOption', () => {
   const prices: [string, number][] = [['2024-01-01', 100], ['2024-06-01', 120], ['2025-01-01', 110]]
-  const base = { t, prices, sv: { bear: 80, base: 130, bull: 160 }, label: 'DCF', price: 110, height: 280 }
+  const base = { t, prices, sv: { bear: 80, base: 130, bull: 160 }, label: 'Mosa value', price: 110, height: 280 }
   it('marks bear/base/bull, price and the live value with semantic colours and non-overlapping labels', () => {
     const o = priceValueOption({ ...base, live: 131, compact: false }) as Any
     const lines = o.series[1].markLine.data as Any[]
-    expect(lines.map((l) => l.label.formatter)).toEqual(['Bull $160', 'Base $130', 'Bear $80', 'Price $110', 'Your DCF $131'])
+    expect(lines.map((l) => l.label.formatter)).toEqual(['Bull $160', 'Base $130', 'Bear $80', 'Price $110', 'Mosa value $131'])
     expect(lines[0].lineStyle.color).toBe(t.under) // +45 % vs price
     expect(lines[2].lineStyle.color).toBe(t.over) // -27 %
     expect(lines[4].lineStyle.color).toBe(t.accent)
@@ -110,11 +110,18 @@ const grid: SensitivityGrid = {
 }
 
 describe('heatmap', () => {
-  it('outlines the base case, greys unavailable cells, formats axes in % and has no entrance/update animation of its own', () => {
+  it('outlines the base case, hatches unavailable cells, formats axes in % and has no entrance/update animation of its own', () => {
     const o = heatmapOption({ t, grid, values: grid.values, upside: grid.upside, compact: false }) as Any
     const d = o.series[0].data as Any[]
     expect(d[1].itemStyle.borderWidth).toBe(3)
-    expect(d[2].itemStyle.color).toBe(t.border)
+    expect(d).toHaveLength(3)
+    // #266: empty cells get their own labelled, hatched series instead of a blank gap
+    const na = o.series[1]
+    expect(na.data.map((c: Any) => c.value.slice(0, 2))).toEqual([[0, 1]])
+    expect(na.label.formatter()).toBe('n/a')
+    expect(na.itemStyle.decal).toBeTruthy()
+    // every heatmap series needs its own visualMap, or ECharts throws "Heatmap must use with visualMap" (dev build)
+    expect(o.visualMap.map((v: Any) => v.seriesIndex)).toEqual([0, 1])
     expect(o.xAxis.data).toEqual(['8.0%', '9.0%'])
     expect(o.yAxis.data).toEqual(['2.00%', '3.00%'])
     expect(o.animation).toBe(false)
@@ -144,7 +151,7 @@ describe('histogram and tornado', () => {
     expect(bars.map((b) => b.itemStyle.color)).toEqual([t.over, t.over, t.under, t.under]) // mids 25,75 < 110 < 125,175
     expect(o.series[0].markArea.label.formatter).toBe('P(value > price) 60%')
     const texts = o.series[0].markLine.data.map((l: Any) => l.label.formatter).filter(Boolean)
-    expect(texts).toEqual(['Median $100', 'DCF $120', 'Price $110'])
+    expect(texts).toEqual(['Median $100', 'Current inputs $120', 'Price $110'])
   })
   it('omits the price band when the price is off-chart', () => {
     const o = histogramOption({ t, r: { ...r, price: 900 }, compact: true }) as Any

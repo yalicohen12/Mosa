@@ -7,6 +7,14 @@ describe('cn (reduced tailwind-merge)', () => {
     expect(cn('size-6', 'size-5', false && 'x')).toBe('size-5')
     expect(cn('px-4 py-3.5', 'p-3.5')).toBe('p-3.5')
   })
+  it('keeps row and column gaps, and side radii, as separate utilities', () => {
+    // the header stats lost their column gap ("$147.21−45.6%−83.7%") because gap-x and gap-y were one group
+    expect(cn('flex gap-x-[22px] gap-y-2')).toBe('flex gap-x-[22px] gap-y-2')
+    expect(cn('gap-x-2', 'gap-x-4')).toBe('gap-x-4')
+    expect(cn('gap-x-2 gap-y-1', 'gap-3')).toBe('gap-3')
+    expect(cn('rounded-t-xl rounded-b-none')).toBe('rounded-t-xl rounded-b-none')
+    expect(cn('rounded-t-xl', 'rounded-md')).toBe('rounded-md')
+  })
   it('never confuses text size, colour and alignment, or border width and colour', () => {
     expect(cn('text-sm text-foreground text-right')).toBe('text-sm text-foreground text-right')
     expect(cn('text-foreground', 'text-primary')).toBe('text-primary')

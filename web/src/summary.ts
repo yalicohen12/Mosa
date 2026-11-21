@@ -1,10 +1,11 @@
 import type { AnyReady, Assumptions, ReverseSolve, RIAssumptions } from './api/types'
-import { fmtPct } from './format'
+import { fmtPct, fmtUsd } from './format'
 import type { ScenarioName } from './store'
-import { explain, verdictOf, type Implied, type Verdict } from './verdict'
+import { valueName, valueRange, valueWho } from './mosaValue'
+import { explain, VERDICT_LABEL, verdictOf, type Implied, type Verdict } from './verdict'
 
 // ---- Tabs: Summary is the landing tab; every older URL keeps working ----
-export const TAB_IDS = ['summary', 'overview', 'dcf', 'mc', 'rel'] as const
+export const TAB_IDS = ['summary', 'overview', 'dcf', 'mc', 'rel', 'financials', 'quality'] as const
 export type Tab = (typeof TAB_IDS)[number]
 export const DEFAULT_TAB: Tab = 'summary'
 /** `/c/AAPL` and unknown tabs redirect to the default tab (query string kept by the caller); old deep links (/dcf, /mc, ...) resolve as before. */
@@ -20,14 +21,14 @@ export interface SummaryVM {
   price: number
   model: 'fcff' | 'ri'
   value: number
-  valueName: string // "Base value" ...
+  valueName: string // "Mosa value" / "Your value" (mosaValue.ts)
+  /** bear-to-bull range, widened to include the value */
   bear: number; bull: number
   verdict: Verdict
   sentence: string | null
   drivers: Driver[]
 }
 
-const NAMES = { base: ['Base value', 'our base value'], bear: ['Bear value', 'our bear value'], bull: ['Bull value', 'our bull value'], custom: ['Your value', 'your value'] } as const
 
 const implied = (s: ReverseSolve | { solved: boolean; implied: number | null; current: number } | undefined, noun: string): Implied | null =>
   s?.solved && s.implied != null ? { noun, implied: s.implied, current: s.current } : null
@@ -35,13 +36,13 @@ const implied = (s: ReverseSolve | { solved: boolean; implied: number | null; cu
 export function buildVM(company: AnyReady, scenario: ScenarioName, live: { value?: number; reverse?: Implied | null }, drivers: Driver[]): SummaryVM {
   const sv = company.scenario_values
   const value = live.value ?? sv[scenario === 'custom' ? 'base' : scenario]
-  const [valueName, who] = NAMES[scenario]
+  const range = valueRange(sv, value)
   const verdict = verdictOf(company.price, value, company.reliability)
   return {
-    ticker: company.ticker, name: company.name, sector: company.sector, industry: company.industry, asOf: company.as_of, price: company.price,
+    ticker: company.ticker, name: company.name, sector: company.sector ?? '', industry: company.industry ?? '', asOf: company.as_of, price: company.price,
     model: company.model === 'ri' ? 'ri' : 'fcff',
-    value, valueName, bear: sv.bear, bull: sv.bull, verdict,
-    sentence: verdict.kind === 'nm' ? null : explain(company.price, value, who, live.reverse),
+    value, valueName: valueName(scenario), bear: range.low, bull: range.high, verdict,
+    sentence: verdict.kind === 'nm' ? null : explain(company.price, value, valueWho(scenario), live.reverse),
     drivers,
   }
 }
@@ -67,3 +68,9 @@ export function riDrivers(a: RIAssumptions | null, prov: Record<string, string>)
     { key: 'pay', label: 'Payout ratio', value: fmtPct(a.payout), note: prov.payout, tab: 'dcf', field: 'payout-n' },
   ]
 }
+
+/** The one sentence read out when a valuation settles (#80): value, price and verdict, never the drag frames. */
+export const settledText = (vm: SummaryVM) =>
+  vm.verdict.kind === 'nm'
+    ? `${vm.ticker}: ${VERDICT_LABEL.nm}.`
+    : `${vm.ticker} ${vm.valueName.toLowerCase()} ${fmtUsd(vm.value)}, price ${fmtUsd(vm.price)}: ${VERDICT_LABEL[vm.verdict.kind]}.`

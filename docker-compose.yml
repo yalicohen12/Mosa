@@ -1,0 +1,19 @@
+# docker compose up -d   ->  http://localhost:8000
+# Needs SEC_USER_AGENT ("Name email") in .env next to this file (copy .env.example).
+# Data persists in the named volume mosa-data (a named volume keeps the image's ownership, so the non-root
+# container user can write; a host bind mount would need chown to uid 10001 first).
+services:
+  mosa:
+    build: .
+    image: mosa:local
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    ports:
+      - "127.0.0.1:8000:8000"   # localhost only (ADR 012); the app has no login
+    volumes:
+      - mosa-data:/data
+    restart: unless-stopped
+
+volumes:
+  mosa-data:

@@ -13,13 +13,17 @@ RUN npm run build
 FROM python:3.14-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH=/opt/venv/bin:$PATH \
     DATA_DIR=/data
 WORKDIR /app
 
-COPY requirements.txt ./
-RUN pip install -r requirements.txt
+# runtime dependencies only, exactly as pinned in uv.lock (no test or lint tools in the image)
+COPY --from=ghcr.io/astral-sh/uv:0.8.15 /uv /usr/local/bin/uv
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-cache
 
 COPY app/ app/
 COPY scripts/ scripts/

@@ -2,7 +2,7 @@
 # ecosystem so CI runs once per group instead of once per package; major bumps stay separate for review.
 version: 2
 updates:
-  - package-ecosystem: pip
+  - package-ecosystem: uv  # updates pyproject.toml and uv.lock; re-export requirements.txt (CI checks it matches)
     directory: /
     target-branch: dev
     schedule:

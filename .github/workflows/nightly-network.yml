@@ -28,18 +28,18 @@ jobs:
         run: echo "::notice::SEC_USER_AGENT secret is not set; live-data tests skipped. An owner can add it under Settings > Secrets and variables > Actions."
       - uses: actions/checkout@v4
         if: env.SEC_USER_AGENT != ''
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v6
         if: env.SEC_USER_AGENT != ''
         with:
-          python-version: "3.14"
-          cache: pip
+          version: "0.8.15"
+          enable-cache: true
       - if: env.SEC_USER_AGENT != ''
-        run: pip install -r requirements.txt
+        run: uv sync --locked
       - name: Live-data tests
         if: env.SEC_USER_AGENT != ''
         env:
           RUN_NETWORK: "1"
-        run: python -m pytest -q -m network
+        run: uv run --no-sync python -m pytest -q -m network
       - name: Open or update the failure issue
         if: failure() && github.event_name == 'schedule'
         env:

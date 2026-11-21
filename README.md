@@ -40,15 +40,17 @@ docker compose up -d --build      # then open http://localhost:8000
 Or run from source with Tilt or `./dev.sh`, below.
 
 ## Prerequisites
-- Python 3.12+ (tested on 3.14)
+- [uv](https://docs.astral.sh/uv/) (installs the pinned Python 3.14 from `.python-version` if you don't have it); Python 3.12+ is supported
 - Node.js 20+ with npm
 
 ## Setup (once)
 ```bash
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt
+uv sync                  # .venv with the exact versions in uv.lock, including test and lint tools
 npm --prefix web ci
 ```
+Without uv: `python -m venv .venv && .venv/bin/pip install -r requirements.txt` (exported from `uv.lock`, same pins).
+Dependencies live in `pyproject.toml`; after changing them run `uv lock` and
+`uv export --format requirements-txt --no-hashes --no-emit-project --locked -o requirements.txt` (CI checks both are current).
 
 ## Run
 With [Tilt](https://tilt.dev) (recommended): copy `.env.example` to `.env`, set `SEC_USER_AGENT`, then
@@ -93,7 +95,7 @@ Set these in the environment or in `.env` (see `.env.example`); the environment 
 RUN_NETWORK=1 SEC_USER_AGENT="..." .venv/bin/pytest -m network     # live data tests
 npm --prefix web test                                              # vitest
 npm --prefix web run lint                                          # oxlint
-.venv/bin/pip install -r requirements-dev.txt && .venv/bin/ruff check app tests scripts && .venv/bin/mypy   # lint + types
+.venv/bin/ruff check app tests scripts && .venv/bin/mypy           # lint + types
 ```
 
 CI runs lint, types, the offline tests and the web build on every PR. The live-data tests also run nightly (`Nightly network tests` workflow) once a repository owner adds the `SEC_USER_AGENT` secret (Settings > Secrets and variables > Actions); until then that workflow skips with a notice. Dependabot opens grouped weekly update PRs against `dev`.

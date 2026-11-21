@@ -2,6 +2,7 @@ import { InlineDisclaimer } from './Disclaimer'
 import { METHOD } from '../methodAnchors'
 import { HowLink } from './HowLink'
 import { Term } from './Term'
+import { mcStory } from '../narrative'
 import { useEffect, useMemo, useState } from 'react'
 import type { Model, MCConfig, MCResult, MCVarName, MCVariable, ReverseSolve } from '../api/types'
 import { fmtPct, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
@@ -118,7 +119,8 @@ function Headline({ r }: { r: MCResult }) {
         <div><Sub><Term id="percentile">Median value</Term></Sub><strong><AnimatedNumber value={med} format={fmtUsd} /></strong><Sub className="text-[.78rem]">{vs(med)} ({fmtUsd(p)})</Sub></div>
         <div><Sub><Term id="percentile">P10 downside</Term></Sub><strong><AnimatedNumber value={p10} format={fmtUsd} /></strong><Sub className="text-[.78rem]">{vs(p10)}</Sub></div>
       </div>
-      {r.price_percentile != null && <p className="mt-3">The market price sits at the <strong>{Math.round(r.price_percentile * 100)}th percentile</strong> of your distribution.</p>}
+      {mcStory(r) && <p className="mt-3">{mcStory(r)}</p>}
+      {r.price_percentile != null && <p className="mt-1.5">The market price sits at the <strong>{Math.round(r.price_percentile * 100)}th percentile</strong> of your distribution.</p>}
     </Card>
   )
 }

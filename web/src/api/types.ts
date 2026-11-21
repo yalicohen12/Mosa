@@ -294,6 +294,22 @@ export interface RIValuation {
   reverse: { roe_end?: { solved: boolean; implied: number | null; current: number }; cost_of_equity?: { solved: boolean; implied: number | null; current: number } } | null
 }
 
+export interface RerunStep { group: string; label: string; value_before: number; value_after: number; delta: number }
+export interface RerunPoint { value_per_share: number; price: number | null; price_as_of: string | null; data_version: string; margin_of_safety: number | null }
+/** A snapshot's thesis re-run on today's data; steps sum exactly to now - then (fixed order, see notes). */
+export interface Rerun {
+  snapshot_id: string
+  ticker: string
+  created_at: string
+  then: RerunPoint
+  now: RerunPoint
+  steps: RerunStep[]
+  mos_value_effect: number | null
+  mos_price_effect: number | null
+  defaults_value_now: number
+  notes: string[]
+}
+
 /** One watched company. value = today's scenario-weighted default value; new_filing = filed since you last looked. */
 export interface WatchRow {
   ticker: string

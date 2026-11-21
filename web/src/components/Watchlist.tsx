@@ -94,6 +94,14 @@ export function WatchlistPanel() {
                   <Link to={`/c/${r.ticker}`} className="font-medium">{r.ticker}</Link>
                   {r.name && <span className="ml-1.5 text-muted-foreground">{r.name}</span>}
                   {r.new_filing && <Badge variant="outline" className="ml-2" title={`Filed ${day(r.latest_filing)}, after you last looked`}>New filing</Badge>}
+                  {r.red_flags.length > 0 && (
+                    <Badge variant="critical" className="ml-2" asChild>
+                      <a href={r.red_flags[0].url} target="_blank" rel="noreferrer" title={r.red_flags.map((f) => `${f.filed}: ${f.title}`).join('\n')}
+                        aria-label={`${r.red_flags.length} red-flag 8-K filing${r.red_flags.length > 1 ? 's' : ''} in the last year: ${r.red_flags.map((f) => `${f.title}, filed ${f.filed}`).join('; ')}. Opens the latest on EDGAR`}>
+                        <span aria-hidden="true">⚑ </span>{r.red_flags.length > 1 ? `${r.red_flags.length} red flags` : 'Red flag'}
+                      </a>
+                    </Badge>
+                  )}
                   {r.error && <span className="ml-2 text-[.8rem] text-muted-foreground">({r.error})</span>}
                 </td>
                 <td className="text-right">{fmtUsd(r.price)}</td>

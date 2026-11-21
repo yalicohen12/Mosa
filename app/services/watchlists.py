@@ -24,6 +24,14 @@ class Quote:
     price: float | None
     value: float | None        # Mosa's scenario-weighted value per share from today's defaults
     latest_filing: str | None  # ISO date of the latest 10-K/10-Q used
+    red_flags: tuple["RedFlag", ...] = ()  # red 8-K items filed in the last year (#102)
+
+
+@dataclass(frozen=True)
+class RedFlag:
+    filed: str
+    title: str
+    url: str
 
 
 class Quoter(Protocol):
@@ -67,6 +75,7 @@ class WatchRow:
     last_snapshot_at: str | None
     last_snapshot_value: float | None
     error: str | None = None
+    red_flags: tuple[RedFlag, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -136,4 +145,5 @@ class WatchlistService:
         return WatchRow(ticker=item.ticker, name=q.name, price=q.price, value=q.value, margin_of_safety=mos,
                         latest_filing=q.latest_filing, seen_filing=item.seen_filing,
                         new_filing=bool(latest and looked and latest > looked), added_at=item.added_at,
-                        last_snapshot_at=item.last_snapshot_at, last_snapshot_value=item.last_snapshot_value, error=error)
+                        last_snapshot_at=item.last_snapshot_at, last_snapshot_value=item.last_snapshot_value, error=error,
+                        red_flags=q.red_flags)

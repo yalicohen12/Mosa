@@ -6,13 +6,14 @@ import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 from app import config
 from app.core.cache import TTLCache
 from app.core.errors import CompanyUnsupported, InvalidData, InvalidInput, RateLimited
 from app.core.ratelimit import TokenBucket
 from app.data.errors import DataError, InsufficientHistory, NoFinancials
+from app.data.events import Event
 from app.data.industry_map import industry_row
 from app.data.models import Fundamentals, Rates
 from app.data.normalize import unsupported_reason
@@ -110,6 +111,27 @@ def rate_context(r: Rates, a: Assumptions, prov: dict[str, str]) -> list[dict]:
     for x in r.flags:
         notes.append({"field": x.code, "severity": x.severity, "msg": x.message or x.code})
     return notes
+
+
+EVENT_DAYS = 365  # events shown in the data-quality panel: the last year (the events endpoint keeps three)
+EVENT_NOTES = 5
+RESTATE_NOTE_MIN = 0.05
+
+
+def event_notes(events: list[Event], today: date | None = None) -> list[dict]:
+    """Recent red 8-K items (warn) and large restatements (info) as data-quality notes (#102); amber 8-K items are too
+    routine for the panel and stay on GET /companies/{t}/events."""
+    cut = (today or date.today()) - timedelta(days=EVENT_DAYS)
+    notes: list[dict] = []
+    for e in events:
+        if e.filed < cut:
+            continue
+        if e.kind == "8-K" and e.severity == "red":
+            notes.append({"field": f"event:8-K {e.code}", "severity": "warn", "msg": f"{e.title}, filed {e.filed} ({e.url})"})
+        elif e.kind == "restatement" and abs(e.change or 0) >= RESTATE_NOTE_MIN \
+                and not any(n["field"] == f"event:restatement {e.code}" for n in notes):  # one note per concept (latest)
+            notes.append({"field": f"event:restatement {e.code}", "severity": "info", "msg": f"{e.title} ({e.url})"})
+    return notes[:EVENT_NOTES]
 
 
 class CompanyContextService:
@@ -226,6 +248,10 @@ class CompanyContextService:
             raw = ind.ev_ebitda
             dq.append({"field": "industry", "severity": "info", "msg": f"Damodaran industry: {ind.name} (unlevered beta {ind.unlevered_beta}"
                        + (f", EV/EBITDA {raw:.1f}x" + (f" clamped to {min(max(raw, 6), 25):g}x" if not 6 <= raw <= 25 else "") if raw else "") + ")"})
+        try:
+            dq += event_notes(self.market.events(ticker))
+        except DataError:
+            pass  # events are context; the valuation never waits on them
         weekly = [[x.date.isoformat(), round(x.close, 2)] for x in px.bars[::5][-262:]]  # ~5y of weekly closes
         if ri:
             rbase, payload = ri_context.build(f, px, macro, meta, dq, weekly)

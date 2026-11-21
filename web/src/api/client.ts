@@ -297,7 +297,7 @@ export async function watch(ticker: string): Promise<WatchRow> {
     const have = fixtureWatch.find((r) => r.ticker === ticker)
     if (have) return have
     const r: WatchRow = { ticker, name: null, price: 180, value: 200, margin_of_safety: 0.1, latest_filing: '2026-10-31', seen_filing: '2026-10-31',
-      new_filing: false, added_at: new Date().toISOString(), last_snapshot_at: null, last_snapshot_value: null, error: null }
+      new_filing: false, added_at: new Date().toISOString(), last_snapshot_at: null, last_snapshot_value: null, error: null, red_flags: [] }
     fixtureWatch.push(r)
     return r
   }

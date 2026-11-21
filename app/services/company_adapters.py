@@ -12,9 +12,10 @@ from app.engine.residual_income import RIAssumptions
 from app.engine.schemas import Assumptions
 from app.repositories.snapshots import SnapshotAssumptions
 from app.services.company_context import CompanyContextService, Payload, ri_assumptions
+from app.services.events import EventsService
 from app.services.rerun import Current
 from app.services.snapshots import Valued
-from app.services.watchlists import Quote, QuoteError
+from app.services.watchlists import Quote, QuoteError, RedFlag
 
 
 def data_version(p: Payload) -> str:
@@ -66,5 +67,9 @@ class CompanyQuoter:
         except DomainError as e:
             raise QuoteError(e.code, e.message, not_found=e.kind == "not_found") from e
         v = (p.get("scenario_values") or {}).get("blended")
+        try:
+            flags = tuple(RedFlag(filed=e.filed, title=e.title, url=e.url) for e in EventsService(self.companies.market).recent_red(ticker))
+        except DataError:
+            flags = ()  # events are context; a quote never fails on them
         return Quote(name=p.get("name"), price=p.get("price"), value=v if isinstance(v, (int, float)) and math.isfinite(v) else None,
-                     latest_filing=p.get("latest_filing"))
+                     latest_filing=p.get("latest_filing"), red_flags=flags)

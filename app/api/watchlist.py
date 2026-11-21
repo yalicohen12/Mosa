@@ -16,6 +16,12 @@ router = APIRouter(prefix="/api", tags=["watchlist"])
 from app.api.params import Ticker  # noqa: E402
 
 
+class RedFlagOut(BaseModel):
+    filed: str
+    title: str
+    url: str
+
+
 class WatchRowOut(BaseModel):
     ticker: str
     name: str | None
@@ -29,10 +35,11 @@ class WatchRowOut(BaseModel):
     last_snapshot_at: str | None
     last_snapshot_value: float | None
     error: str | None
+    red_flags: list[RedFlagOut] = []  # red 8-K items filed in the last year (#102)
 
     @classmethod
     def of(cls, r: WatchRow) -> "WatchRowOut":
-        return cls(**r.__dict__)
+        return cls(**{**r.__dict__, "red_flags": [RedFlagOut(**vars(f)) for f in r.red_flags]})
 
 
 class WatchlistOut(BaseModel):

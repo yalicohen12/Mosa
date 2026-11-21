@@ -16,6 +16,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from app import config
 from app.api import errors
 from app.api.baserates import router as baserates_router
+from app.api.events import router as events_router
 from app.api.export import router as export_router
 from app.api.financials import router as financials_router
 from app.api.limits import BodySizeLimit
@@ -87,6 +88,7 @@ app.include_router(financials_router)
 app.include_router(export_router)
 app.include_router(valuation_file_router)
 app.include_router(system_router)
+app.include_router(events_router)
 app.mount("/mcp", mcp_mount)
 
 

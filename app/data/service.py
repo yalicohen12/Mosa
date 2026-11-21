@@ -32,13 +32,20 @@ def get_fundamentals(ticker: str, *, refresh: bool = False) -> Fundamentals:
     stored = _stored(ticker)
     if stored and not refresh and cache.is_fresh(key, TTL):
         return stored  # within 24h: zero network calls
+    download = refresh or not cache.is_fresh(key, TTL)  # else the raw file is fresh (e.g. a normalizer upgrade): reuse it
+    accn = _latest_accession(cik) if download else None
+    if stored and accn is not None and accn == cache.marker(key):
+        cache.touch(key)  # no new 10-K/10-Q since the stored facts: one submissions request instead of a multi-MB download
+        return stored
     try:
-        facts = edgar.fetch_companyfacts(cik, refresh=refresh or not cache.is_fresh(key, TTL))
+        facts = edgar.fetch_companyfacts(cik, refresh=download)
     except DataError:
         if stored:
             stored.quality.flags.append(Flag(code="stale_data:edgar", severity="warn", message="refresh failed, serving cache"))
             return stored
         raise
+    if accn is not None and accn in edgar.accessions_in(facts):
+        cache.set_marker(key, accn)  # only once companyfacts includes that filing (it can lag submissions by minutes)
     stale = not cache.is_fresh(key, TTL)  # fetch fell back to an old raw file
     f = normalize.normalize(facts, ticker=ticker, cik=cik, name=name, sic=_sic(cik))
     if stale:
@@ -46,6 +53,14 @@ def get_fundamentals(ticker: str, *, refresh: bool = False) -> Fundamentals:
     else:
         _store(f)  # ponytail: no separate "same filed -> only bump fetched_at" shortcut; renormalizing is cheap
     return f
+
+
+def _latest_accession(cik: int) -> str | None:
+    """Newest financial filing for change detection; None if EDGAR can't say (then we fall back to a full fetch)."""
+    try:
+        return edgar.latest_financial_accession(cik)
+    except DataError:
+        return None
 
 
 def _sic(cik: int) -> int | None:

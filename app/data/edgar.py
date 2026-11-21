@@ -1,44 +1,44 @@
 """SEC EDGAR client: ticker->CIK, companyfacts, submissions. Rate limited, cached."""
 import json
-import threading
-import time
 from datetime import timedelta
 
 import httpx
 
 from app import config
+from app.core import ratelimit
 from app.data import cache
 from app.data.errors import EdgarUnavailable, NoFinancials, TickerNotFound
 from app.data.overrides import CIK_OVERRIDES
 
-MIN_GAP = 0.12  # seconds between requests => <= ~8 req/s
-_lock = threading.Lock()
-_last = 0.0
+FINANCIAL_FORMS = {"10-K", "10-Q", "10-K/A", "10-Q/A", "10-KT", "10-QT", "20-F", "20-F/A", "40-F", "40-F/A"}
+
+
+def _retry_after(r: httpx.Response) -> float | None:
+    v = r.headers.get("Retry-After")
+    try:
+        return float(v) if v is not None else None
+    except ValueError:  # HTTP-date form: fall back to jittered backoff
+        return None
 
 
 def _get(url: str) -> httpx.Response:
-    global _last
-    for attempt in range(4):
-        with _lock:  # ponytail: global spacing, not a token bucket; fine for one user
-            wait = MIN_GAP - (time.monotonic() - _last)
-            if wait > 0:
-                time.sleep(wait)
-            _last = time.monotonic()
+    """GET under the shared EDGAR bucket (8 req/s, burst 2; ADR 022), retrying 403/429/5xx and network errors with
+    jittered exponential backoff (or Retry-After). 404 is returned to the caller."""
+    def once() -> httpx.Response:
         try:
             r = httpx.get(url, headers={"User-Agent": config.sec_user_agent()}, timeout=30, follow_redirects=True)
         except httpx.HTTPError as e:
-            if attempt == 3:
-                raise EdgarUnavailable(str(e)) from e
-        else:
-            if r.status_code == 404:
-                return r
-            if r.status_code not in (403, 429) and r.status_code < 500:
-                r.raise_for_status()
-                return r
-            if attempt == 3:
-                raise EdgarUnavailable(f"{url} -> {r.status_code}")
-        time.sleep(2 ** attempt)
-    raise EdgarUnavailable(url)
+            raise ratelimit.Retryable(f"{url}: {e}") from e
+        if r.status_code == 404:
+            return r
+        if r.status_code in (403, 429) or r.status_code >= 500:  # SEC answers 403 when a client exceeds the fair-access rate
+            raise ratelimit.Retryable(f"{url} -> {r.status_code}", _retry_after(r))
+        r.raise_for_status()
+        return r
+    try:
+        return ratelimit.call_with_backoff(ratelimit.EDGAR, once)
+    except ratelimit.Retryable as e:
+        raise EdgarUnavailable(str(e)) from e
 
 
 def _cached_json(key: str, url: str, ttl: timedelta, refresh: bool):
@@ -72,8 +72,29 @@ def fetch_companyfacts(cik: int, *, refresh: bool = False, ttl: timedelta = time
     return _cached_json(f"companyfacts:{cik:010d}", f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json", ttl, refresh)
 
 
-def fetch_submissions(cik: int) -> dict:
-    return _cached_json(f"submissions:{cik:010d}", f"https://data.sec.gov/submissions/CIK{cik:010d}.json", timedelta(days=7), False)
+def fetch_submissions(cik: int, *, refresh: bool = False) -> dict:
+    return _cached_json(f"submissions:{cik:010d}", f"https://data.sec.gov/submissions/CIK{cik:010d}.json", timedelta(days=7), refresh)
+
+
+def latest_financial_accession(cik: int) -> str | None:
+    """Accession number of the newest 10-K/10-Q-type filing, from a fresh submissions request (one small EDGAR call).
+    No stale fallback: if EDGAR is down this raises, so callers never mistake an old answer for 'unchanged'."""
+    url = f"https://data.sec.gov/submissions/CIK{cik:010d}.json"
+    r = _get(url)
+    if r.status_code == 404:
+        raise NoFinancials(f"404 for {url}")
+    cache.put_raw(f"submissions:{cik:010d}", r.content)
+    recent = r.json().get("filings", {}).get("recent", {})
+    for form, accn in zip(recent.get("form", []), recent.get("accessionNumber", [])):  # SEC lists newest first
+        if form in FINANCIAL_FORMS:
+            return accn
+    return None
+
+
+def accessions_in(facts: dict) -> set[str]:
+    """Every accession number that contributed a fact to a companyfacts document."""
+    return {row["accn"] for ns in facts.get("facts", {}).values() for tag in ns.values()
+            for rows in tag.get("units", {}).values() for row in rows if "accn" in row}
 
 
 def list_tickers() -> list[dict]:

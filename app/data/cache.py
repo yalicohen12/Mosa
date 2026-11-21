@@ -58,3 +58,21 @@ def age(key: str) -> timedelta | None:
 def is_fresh(key: str, ttl: timedelta) -> bool:
     a = age(key)
     return a is not None and a < ttl
+
+
+def touch(key: str) -> None:
+    """Mark a raw entry as freshly checked without re-downloading it (upstream reported no change)."""
+    with db() as con:
+        con.execute("UPDATE raw_cache SET fetched_at=? WHERE key=?", (now().isoformat(), key))
+
+
+def marker(key: str) -> str | None:
+    """Change marker stored with a raw entry (for companyfacts: the newest financial-filing accession it contains)."""
+    with db() as con:
+        r = con.execute("SELECT latest_filed FROM raw_cache WHERE key=?", (key,)).fetchone()
+    return r[0] if r else None
+
+
+def set_marker(key: str, value: str | None) -> None:
+    with db() as con:
+        con.execute("UPDATE raw_cache SET latest_filed=? WHERE key=?", (value, key))

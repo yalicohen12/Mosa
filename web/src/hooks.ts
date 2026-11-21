@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useCoalesced } from './live'
 import { buildSearch, type Origin, type Rec } from './urlstate'
-import { getBaseRates, getCompany, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
+import { getBaseRates, getCompany, getFinancials, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
 import type { Assumptions, AxisSpec, RIAssumptions, SensParam } from './api/types'
 
 export function useDebouncedValue<T>(value: T, ms: number): T {
@@ -18,6 +18,10 @@ export function useDebouncedValue<T>(value: T, ms: number): T {
 /** Outside-view base rates for the slider strips: the universe changes weekly, so one fetch per ticker per session is plenty. */
 export const useBaseRates = (ticker: string, enabled = true) =>
   useQuery({ queryKey: ['baserates', ticker], queryFn: ({ signal }) => getBaseRates(ticker, signal), enabled, staleTime: 3600e3, retry: false, refetchOnReconnect: false })
+
+/** Normalised statements for the Financials tab; filings change at most daily. */
+export const useFinancials = (ticker: string) =>
+  useQuery({ queryKey: ['financials', ticker], queryFn: ({ signal }) => getFinancials(ticker, signal), staleTime: 3600e3, retry: false, refetchOnReconnect: false })
 
 export const useCompany = (ticker: string) =>
   useQuery({ queryKey: ['company', ticker], queryFn: ({ signal }) => getCompany(ticker, signal), staleTime: 3600e3, retry: false, refetchOnReconnect: false })

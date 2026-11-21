@@ -36,9 +36,11 @@ import { parseSearch, type Origin } from '../urlstate'
 // Heavy tabs load on demand (plan 07 4, #76); the default DCF tab stays in the route chunk.
 const MonteCarloTab = lazy(() => import('../components/MonteCarlo').then((m) => ({ default: m.MonteCarloTab })))
 const RelativeTab = lazy(() => import('../components/Relative').then((m) => ({ default: m.RelativeTab })))
+const FinancialsTab = lazy(() => import('../components/Financials').then((m) => ({ default: m.FinancialsTab })))
 
 const tabsFor = (ri: boolean): TabDef[] => [
   { id: 'summary', label: 'Summary' }, { id: 'overview', label: 'Overview' }, { id: 'dcf', label: ri ? 'Residual income' : 'DCF' }, { id: 'mc', label: 'Monte Carlo' }, { id: 'rel', label: 'Relative' },
+  { id: 'financials', label: 'Financials' },
 ]
 
 const CopyLink = () => (
@@ -123,6 +125,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
         )}
         <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
           {tab === 'rel' && <RelativeTab company={company} />}
+          {tab === 'financials' && <FinancialsTab ticker={company.ticker} />}
           {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} />}
         </Suspense>
         {tab === 'dcf' && (
@@ -175,6 +178,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
         {tab === 'overview' && <div className="flex flex-col gap-3.5"><PriceValueChart company={company} live={val.data?.value_per_share} label="RI" /><RIHistoryChart company={company} /></div>}
         <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
           {tab === 'rel' && <RelativeTab company={company} />}
+          {tab === 'financials' && <FinancialsTab ticker={company.ticker} />}
           {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} model="ri" />}
         </Suspense>
         {tab === 'dcf' && (

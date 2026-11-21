@@ -382,3 +382,31 @@ export interface CompanyBaseRates {
   sic2: number | null
   metrics: Partial<Record<BaseRateMetric, BaseRate>>
 }
+
+// ---- Financial statements (GET /api/companies/{t}/financials) ----
+export type StatementKind = 'income' | 'balance' | 'cashflow'
+export interface StatementLine { key: string; label: string; statement: StatementKind }
+export interface StatementColumn {
+  label: string
+  kind: 'FY' | 'Q' | 'TTM'
+  end: string
+  fiscal_year: number
+  fiscal_quarter: number | null
+  filed: string
+  /** some flow value is computed from year-to-date filings (e.g. Q4 = FY - 9M) rather than reported */
+  derived: boolean
+  /** whole USD; diluted_shares is a share count; null = not reported */
+  values: Record<string, number | null>
+}
+export interface StatementNote { line: string; severity: string; message: string; period_end: string | null }
+export interface Financials {
+  ticker: string
+  name: string
+  currency: string
+  unit: string
+  lines: StatementLine[]
+  annual: StatementColumn[]
+  quarterly: StatementColumn[]
+  ttm: StatementColumn | null
+  notes: StatementNote[]
+}

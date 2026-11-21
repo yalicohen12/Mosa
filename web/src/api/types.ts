@@ -342,3 +342,27 @@ export interface Snapshot {
   value_per_share: number
   created_at: string
 }
+
+export type BaseRateMetric = 'rev_cagr_1y' | 'rev_cagr_5y' | 'ebit_margin' | 'capex_pct_rev'
+
+/** One outside-view distribution: company-years of US filers in a size/industry peer group (GET /api/companies/{t}/baserates). */
+export interface BaseRate {
+  metric: string
+  group: { bucket: string | null; sic2: number | null; label: string; widened: boolean }
+  n: number
+  min_n: number
+  percentiles: Record<string, number> | null
+  quantiles: number[] | null // p1..p99; null when n < min_n
+  first_year: number | null
+  last_year: number | null
+}
+
+export interface CompanyBaseRates {
+  available: boolean
+  reason: string | null // universe_not_built | not_applicable_financials
+  as_of: string | null
+  note: string
+  bucket: string | null
+  sic2: number | null
+  metrics: Partial<Record<BaseRateMetric, BaseRate>>
+}

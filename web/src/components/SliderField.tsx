@@ -1,5 +1,5 @@
 import { Info, RotateCcw } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -62,9 +62,11 @@ interface Props {
   disabled?: boolean
   onChange: (v: number) => void
   onReset: () => void
+  /** context under the slider, e.g. the base-rate strip */
+  footer?: ReactNode
 }
 
-export function SliderField({ id, label, value, def, min, max, step, unit, provenance, error, disabled, onChange, onReset }: Props) {
+export function SliderField({ id, label, value, def, min, max, step, unit, provenance, error, disabled, onChange, onReset, footer }: Props) {
   const [txt, setTxt] = useState<string | null>(null)
   const capped = !!provenance && /clamped/.test(provenance)
   const changed = def != null && Math.abs(def - value) > 1e-9
@@ -96,6 +98,7 @@ export function SliderField({ id, label, value, def, min, max, step, unit, prove
         min={min} max={max} step={step} value={clamp(value, [min, max])}
         onChange={(e) => { setTxt(null); onChange(parseFloat(e.target.value)) }}
       />
+      {footer}
       {out && (
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[.78rem] text-destructive">
           Outside the allowed range {show(min, unit)}–{show(max, unit)}.

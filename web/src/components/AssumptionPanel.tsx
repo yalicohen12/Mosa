@@ -1,7 +1,10 @@
-import type { Assumptions, CompanyReady, ValuationResult } from '../api/types'
+import type { Assumptions, BaseRateMetric, CompanyReady, ValuationResult } from '../api/types'
+import { forecastCagr, growthByYear } from '../baserates'
 import { bounds, clamp, GROWTH_PATH_LIMITS } from '../bounds'
 import { fmtPct } from '../format'
+import { useBaseRates } from '../hooks'
 import { useAssumptions } from '../store'
+import { BaseRateStrip } from './BaseRateStrip'
 import { PctCell, SliderField, type Unit } from './SliderField'
 import { Card } from '@/components/ui/card'
 import { PanelTitle, Segmented, Section, Sub, ToggleField } from './Bits'
@@ -37,15 +40,18 @@ const WACC: Spec[] = [
   P('debt_weight', 'Debt weight'),
 ]
 
-// starting point for the custom path: the same linear fade the engine uses
-const fadePath = (a: Assumptions) => {
-  const end = a.revenue_growth_end ?? a.terminal_growth, n = a.horizon_years
-  return Array.from({ length: n }, (_, t) => a.revenue_growth_y1 + (end - a.revenue_growth_y1) * t / Math.max(n - 1, 1))
+// outside view under these sliders: which universe metric, and what it is called in the sentence
+const BASE_RATE: Partial<Record<NumKey, [BaseRateMetric, string]>> = {
+  revenue_growth_y1: ['rev_cagr_1y', 'one-year revenue growth'],
+  ebit_margin_target: ['ebit_margin', 'EBIT margin'],
+  capex_pct_rev_end: ['capex_pct_rev', 'capex as a share of revenue'],
 }
 
 export function AssumptionPanel({ company, result, errors }: { company: CompanyReady; result?: ValuationResult; errors: Record<string, string> }) {
   const { assumptions: a, scenario, defaults, origin, set, applyScenario, resetField, reset } = useAssumptions()
+  const rates = useBaseRates(company.ticker).data
   if (!a || !defaults) return null
+  const rate = (m: BaseRateMetric) => (rates?.available ? rates.metrics[m] : undefined)
   const def = defaults[origin]
   const prov = company.default_provenance
 
@@ -55,12 +61,16 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
     // with a custom per-year path the engine ignores the year-1 and final-year sliders (app/engine/dcf.py)
     const byPath = !!a.growth_path && (isEnd || s.key === 'revenue_growth_y1')
     const value = isEnd ? (a.revenue_growth_end ?? a.terminal_growth) : (a[s.key] as number)
+    const br = BASE_RATE[s.key]
+    // under a custom path the year-1 slider is ignored, so compare the path's first year instead
+    const brValue = s.key === 'revenue_growth_y1' && a.growth_path?.length ? a.growth_path[0] : value
     return (
       <SliderField
         key={s.key} id={s.key} label={s.label} unit={s.unit} step={s.step} min={min} max={max}
         value={value} def={isEnd ? (def.revenue_growth_end ?? def.terminal_growth) : (def[s.key] as number)}
         provenance={prov[s.key]} error={errors[s.key]} disabled={byPath}
         onChange={(v) => set(s.key, v as never)} onReset={() => resetField(s.key)}
+        footer={br && <BaseRateStrip rate={rate(br[0])} value={brValue} what={br[1]} />}
       />
     )
   }
@@ -75,7 +85,7 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
       {errors._ && <div className="text-[.8rem] text-destructive" role="alert">{errors._}</div>}
 
       <Section title="Growth">{GROWTH.map(field)}
-        <ToggleField id="growth-path" checked={!!a.growth_path} onChange={(on) => set('growth_path', on ? fadePath(a) : null)}>Custom growth per year</ToggleField>
+        <ToggleField id="growth-path" checked={!!a.growth_path} onChange={(on) => set('growth_path', on ? growthByYear(a) : null)}>Custom growth per year</ToggleField>
         {a.growth_path && <p className="text-[.78rem] text-muted-foreground">Year-1 and final-year growth are set by the per-year path below.</p>}
         {a.growth_path && (
           <div className="grid grid-cols-5 gap-x-1.5 gap-y-1 text-[.8rem]" role="group" aria-label="Revenue growth by year (%)">
@@ -84,6 +94,13 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
             ))}
           </div>
         )}
+        {rate('rev_cagr_5y') && (
+          <div className="pt-1.5">
+            <div className="text-[.88rem]">Forecast revenue CAGR, first {Math.min(5, a.horizon_years)} years <strong className="tabular-nums">{fmtPct(forecastCagr(a))}</strong></div>
+            <BaseRateStrip rate={rate('rev_cagr_5y')} value={forecastCagr(a)} what="five-year revenue CAGR" />
+          </div>
+        )}
+        {rates?.available && <p className="pt-1 text-[.72rem] text-muted-foreground">{rates.note}</p>}
       </Section>
       <Section title="Margins & reinvestment">
         {MARGINS.map(field)}

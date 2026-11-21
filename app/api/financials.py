@@ -18,6 +18,17 @@ class LineOut(BaseModel):
     statement: str  # income | balance | cashflow
 
 
+class SourceOut(BaseModel):
+    """The XBRL fact behind one statement cell (#107)."""
+    tag: str
+    accn: str
+    form: str
+    filed: date | None
+    derived: bool
+    note: str | None
+    url: str | None
+
+
 class ColumnOut(BaseModel):
     label: str
     kind: str  # FY | Q | TTM
@@ -27,11 +38,13 @@ class ColumnOut(BaseModel):
     filed: date
     derived: bool
     values: dict[str, float | None]
+    sources: dict[str, SourceOut] = {}
 
     @classmethod
     def of(cls, c: Column) -> "ColumnOut":
         return cls(label=c.label, kind=c.kind, end=c.end, fiscal_year=c.fiscal_year, fiscal_quarter=c.fiscal_quarter,
-                   filed=c.filed, derived=c.derived, values=c.values)
+                   filed=c.filed, derived=c.derived, values=c.values,
+                   sources={k: SourceOut(**vars(v)) for k, v in c.sources.items()})
 
 
 class NoteOut(BaseModel):

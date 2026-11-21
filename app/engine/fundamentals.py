@@ -81,11 +81,22 @@ class CashFlow(BaseModel):
     fcf: float | None = None
 
 
+class FactSource(BaseModel):
+    """Where one statement value came from (#107): the XBRL fact of the filing that reported it."""
+    tag: str                    # us-gaap concept, e.g. "Revenues"
+    accn: str = ""              # EDGAR accession number, e.g. "0000320193-26-000105"
+    form: str = ""              # 10-K / 10-Q / ...
+    filed: date | None = None
+    derived: bool = False       # computed from several facts (Q4 = FY - 9M, TTM sum, debt = total - current, carried forward)
+    note: str | None = None     # how it was derived, when it was
+
+
 class PeriodData(BaseModel):
     period: Period
     income: IncomeStmt = IncomeStmt()
     balance: BalanceSheet = BalanceSheet()
     cashflow: CashFlow = CashFlow()
+    sources: dict[str, FactSource] = {}  # statement field (revenue, cash, capex, ...) -> filing it came from
 
     @property
     def fcff(self) -> float | None:
@@ -160,6 +171,9 @@ def build_ttm(quarterly: list[PeriodData]) -> PeriodData | None:
     income.diluted_shares = sum(shares) / 4 if all(s is not None for s in shares) else None
     cash = CashFlow(cfo=add(cf, "cfo"), capex=add(cf, "capex"), fcf=add(cf, "fcf"))
     last = q[-1].period
+    bal_fields = set(BalanceSheet.model_fields)
+    sources = {k: (v if k in bal_fields else v.model_copy(update={"derived": True, "note": "sum of the last four quarters"}))
+               for k, v in q[-1].sources.items()}
     return PeriodData(period=Period(start=q[0].period.start, end=last.end, kind="Q", fiscal_year=last.fiscal_year,
                                     fiscal_quarter=last.fiscal_quarter, filed=last.filed, first_filed=last.first_filed, derived=True),
-                      income=income, balance=q[-1].balance, cashflow=cash)
+                      income=income, balance=q[-1].balance, cashflow=cash, sources=sources)

@@ -8,8 +8,8 @@ from datetime import date
 
 from pydantic import BaseModel
 
-from app.engine.fundamentals import (BalanceSheet, CashFlow, Financials, FinPeriod, Flag, Fundamentals, IncomeStmt,  # noqa: F401
-                                     Period, PeriodData, Quality)
+from app.engine.fundamentals import (BalanceSheet, CashFlow, FactSource, Financials, FinPeriod, Flag, Fundamentals,  # noqa: F401
+                                     IncomeStmt, Period, PeriodData, Quality)
 
 
 class Bar(BaseModel):

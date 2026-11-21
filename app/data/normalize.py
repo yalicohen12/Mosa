@@ -6,7 +6,8 @@ from datetime import date, datetime, timedelta, timezone
 from typing import NamedTuple
 
 from app.data.errors import NoFinancials
-from app.data.models import (BalanceSheet, CashFlow, FinPeriod, Financials, Flag, Fundamentals, IncomeStmt, Period, PeriodData, Quality)
+from app.data.models import (BalanceSheet, CashFlow, FactSource, FinPeriod, Financials, Flag, Fundamentals, IncomeStmt, Period, PeriodData,
+                              Quality)
 from app.engine.fundamentals import build_ttm  # noqa: F401  (re-exported: app.data.multiples)
 
 FORMS = {"10-K", "10-K/A", "10-Q", "10-Q/A"}
@@ -128,6 +129,7 @@ class Row(NamedTuple):
     tag: str
     start: date | None
     form: str = ""
+    accn: str = ""
 
 
 def _d(s: str) -> date:
@@ -159,10 +161,10 @@ def build_index(facts: dict) -> dict[str, dict[date, list[Row]]]:
                 fy_len = bool(r.get("start")) and 350 <= (_d(r["end"]) - _d(r["start"])).days <= 380
                 rank = (not fy_len or r["form"].startswith("10-K"), filed, FORM_RANK[r["form"]])  # a bad FY-length 10-Q row must not shadow the 10-K (FIX revenue)
                 if key not in best or rank > best[key][0]:
-                    best[key] = (rank, r["val"], filed, r["form"])
+                    best[key] = (rank, r["val"], filed, r["form"], r.get("accn", ""))
         byend: dict[date, list[Row]] = defaultdict(list)
-        for (s, e), (rank, val, filed, form) in sorted(best.items(), key=lambda kv: (kv[0][1], kv[0][0] or "")):
-            row = Row(float(val), filed, first[(s, e)], tag, _d(s) if s else None, form)
+        for (s, e), (rank, val, filed, form, accn) in sorted(best.items(), key=lambda kv: (kv[0][1], kv[0][0] or "")):
+            row = Row(float(val), filed, first[(s, e)], tag, _d(s) if s else None, form, accn)
             # comparatives in later filings start a day off (10-01 vs 09-30): same period, merge (latest value, earliest first_filed)
             twin = next((i for i, o in enumerate(byend[_d(e)]) if o.start and row.start and abs((o.start - row.start).days) <= 3), None)
             if twin is None:
@@ -175,11 +177,64 @@ def build_index(facts: dict) -> dict[str, dict[date, list[Row]]]:
     return out
 
 
+# balance-sheet field -> INST names that can feed it (first hits recorded while the balance sheet is built)
+BAL_SOURCES: dict[str, tuple[str, ...]] = {
+    "cash": ("cash",), "short_term_investments": ("short_term_investments",), "long_term_securities": ("long_term_securities",),
+    "debt_current": ("debt_current_total", "ltd_current", "st_borrowings", "commercial_paper", "notes_current"),
+    "debt_noncurrent": ("ltd_noncurrent", "ltd_cap_lease", "ltd_total", "ltd_notes", "debt_combined"),
+    "finance_leases": ("finance_lease", "finance_lease_c", "finance_lease_nc"),
+    "operating_leases": ("op_lease", "op_lease_c", "op_lease_nc"),
+    "total_assets": ("total_assets",), "total_liabilities": ("total_liabilities", "l_and_e"),
+    "equity": ("equity", "equity_incl_nci"), "nci": ("nci", "nci_redeemable"),
+    "current_assets": ("current_assets",), "current_liabilities": ("current_liabilities",),
+}
+
+
+def _src(rows: list[Row], exact: float | None = None, note: str | None = None) -> FactSource:
+    """Source of a value read from `rows`: the latest-filed fact; derived when several facts (or an adjustment) made it."""
+    r = max(rows, key=lambda x: x.filed)
+    derived = len(rows) > 1 or (exact is not None and abs(exact - r.val) > 0.5)
+    return FactSource(tag=" + ".join(dict.fromkeys(x.tag for x in rows)) if len(rows) > 1 else r.tag, accn=r.accn, form=r.form,
+                      filed=r.filed, derived=derived or note is not None, note=note)
+
+
+# income/cash-flow field -> FLOW field(s) its value is read from
+FLOW_SOURCES: dict[str, tuple[str, ...]] = {
+    "revenue": ("revenue",), "cogs": ("cogs",), "ebit": ("ebit",), "da": ("da",), "sbc": ("sbc",),
+    "interest_expense": ("interest_expense",), "pretax_income": ("pretax_income",), "income_tax": ("income_tax",),
+    "net_income": ("net_income",), "diluted_shares": ("diluted_shares",), "cfo": ("cfo",), "capex": ("capex",),
+}
+
+
+def _flow_sources(rows: dict[str, list[Row]], inc: IncomeStmt, cf: CashFlow) -> dict[str, FactSource]:
+    out: dict[str, FactSource] = {}
+    for fld, keys in FLOW_SOURCES.items():
+        v = getattr(inc, fld, None) if fld in IncomeStmt.model_fields else getattr(cf, fld, None)
+        if v is None:
+            continue
+        if fld == "da" and not rows.get("da"):  # built from components (no combined D&A tag)
+            got = [r for k in ("da_dep", "da_intang") for r in rows.get(k, [])]
+            if got:
+                out[fld] = _src(got, note="depreciation + intangible amortization")
+            continue
+        if fld == "ebit" and not rows.get("ebit"):  # derived: pretax + interest - non-operating items
+            got = [r for k in ("pretax_income", "interest_expense") for r in rows.get(k, [])]
+            if got:
+                out[fld] = _src(got, note="pretax income + interest expense, less non-operating items")
+            continue
+        got = [r for k in keys for r in rows.get(k, [])]
+        if got:
+            note = "derived from year-to-date facts" if len(got) > 1 else None
+            out[fld] = _src(got, note=note)
+    return out
+
+
 class _Ctx:
     def __init__(self, facts: dict):
         self.idx = build_index(facts)
         self.flags: list[Flag] = []
         self.tags_used: dict[str, str] = {}
+        self.inst_log: dict[str, Row] | None = None  # set while balance_with_sources records which facts were read
 
     # ---- durations
     def dur(self, field: str, end: date, cls: str, start: date | None = None) -> Row | None:
@@ -206,8 +261,27 @@ class _Ctx:
             cands = [e for e in byend if abs((e - end).days) <= 7 and any(r.start is None for r in byend[e])]
             if cands:
                 e = min(cands, key=lambda x: abs((x - end).days))
-                return next(r for r in byend[e] if r.start is None)
+                row = next(r for r in byend[e] if r.start is None)
+                if self.inst_log is not None:
+                    self.inst_log[name] = row
+                return row
         return None
+
+    def balance_with_sources(self, end: date) -> tuple[BalanceSheet, dict[str, FactSource]]:
+        """The balance sheet at `end` plus, per field, the filing fact(s) it was read from (#107)."""
+        self.inst_log = {}
+        try:
+            b = self.balance(end)
+            log = self.inst_log
+        finally:
+            self.inst_log = None
+        out: dict[str, FactSource] = {}
+        for fld, names in BAL_SOURCES.items():
+            rows = [log[n] for n in names if n in log]
+            v = getattr(b, fld)
+            if rows and v is not None:
+                out[fld] = _src(rows, exact=v)
+        return b, out
 
     def balance(self, end: date, record: bool = False) -> BalanceSheet:
         g = lambda n: (r.val if (r := self.inst(n, end)) else None)  # noqa: E731
@@ -292,18 +366,20 @@ def carry_forward_debt(annual: list[PeriodData], quarterly: list[PeriodData], fl
     or `missing:total_debt` still fire).
     """
     periods = sorted(annual + quarterly, key=lambda p: (p.period.end, p.period.kind != "FY"))
-    last: dict[str, tuple[float, date]] = {}
+    last: dict[str, tuple[float, date, FactSource | None]] = {}
     latest_q = quarterly[-1] if quarterly else None
     for p in periods:
         b = p.balance
         for fld in ("debt_current", "debt_noncurrent"):
             v = getattr(b, fld)
             if v is not None:
-                last[fld] = (v, p.period.end)
+                last[fld] = (v, p.period.end, p.sources.get(fld))
             elif p.period.kind != "FY" and fld in last and last[fld][0] > 0 \
                     and (p.period.end - last[fld][1]).days <= DEBT_CARRY_DAYS:
-                val, src = last[fld]
+                val, src, fs = last[fld]
                 setattr(b, fld, val)
+                if fs is not None:
+                    p.sources[fld] = fs.model_copy(update={"derived": True, "note": f"not tagged in this filing; carried from {src}"})
                 if p is latest_q:
                     flags.append(Flag(code="debt_carried_forward", severity="warn", field=fld, period=p.period.end,
                                       message=f"{fld} not tagged in this filing; using {val:,.0f} from the period ended {src}"))
@@ -341,6 +417,7 @@ def _quarter_ends(ctx: _Ctx, s: date) -> dict[int, date]:
 def _flow_period(ctx: _Ctx, s: date, ends: dict[int, date], k: int, fy_end: date | None):
     """Return ({field: value}, filed, first_filed, derived, flags) for fiscal quarter k of the year starting s."""
     vals: dict[str, float | None] = {}
+    used: dict[str, list[Row]] = {}
     filed, first, derived = [], [], False
     sh_filed = None
     shares_approx = False
@@ -382,9 +459,12 @@ def _flow_period(ctx: _Ctx, s: date, ends: dict[int, date], k: int, fy_end: date
             filed += [r.filed for r in rows]
             first += [r.first for r in rows]
         vals[f] = v
+        if rows and v is not None:
+            used[f] = rows
         if f == "diluted_shares" and rows:
             sh_filed = max(r.filed for r in rows)
     vals["_shares_filed"] = sh_filed
+    vals["_rows"] = used  # type: ignore[assignment]  # popped by build_quarterly for provenance
     return vals, (max(filed) if filed else None), (max(first) if first else None), derived, shares_approx
 
 
@@ -417,9 +497,12 @@ def build_annual(ctx: _Ctx, fys) -> list[PeriodData]:
     out = []
     for s, e in fys:
         vals, filed, first, sh_filed = {}, [], [], None
+        rows: dict[str, list[Row]] = {}
         for f in FLOW:
             r = ctx.dur(f, e, "FY", s)
             vals[f] = r.val if r else None
+            if r:
+                rows[f] = [r]
             if f == "diluted_shares" and r:
                 sh_filed = r.filed
             if r and f != "gross_reported":
@@ -427,8 +510,10 @@ def build_annual(ctx: _Ctx, fys) -> list[PeriodData]:
         if not filed:
             continue
         inc, cf = _mk(vals, None)
+        bal, bsrc = ctx.balance_with_sources(e)
         out.append(PeriodData(period=Period(start=s, end=e, kind="FY", fiscal_year=_fiscal_label(e), filed=max(filed),
-                                            first_filed=ctx.first_known(e) or max(first), shares_filed=sh_filed), income=inc, balance=ctx.balance(e), cashflow=cf))
+                                            first_filed=ctx.first_known(e) or max(first), shares_filed=sh_filed), income=inc, balance=bal, cashflow=cf,
+                              sources={**_flow_sources(rows, inc, cf), **bsrc}))
     return out[-10:]
 
 
@@ -454,11 +539,13 @@ def build_quarterly(ctx: _Ctx, fys) -> list[PeriodData]:
                     ctx.flags.append(Flag(code=f"quarter_gap:{ends[k]}", severity="warn", message=f"no data for Q{k} ending {ends[k]}"))
                 continue
             first = ctx.first_known(ends[k]) or first
+            rows = vals.pop("_rows")
             inc, cf = _mk(vals, None)
+            bal, bsrc = ctx.balance_with_sources(ends[k])
             ps = s if k == 1 else (ends[k - 1] + timedelta(days=1) if k - 1 in ends else None)
             out.append(PeriodData(period=Period(start=ps, end=ends[k], kind="Q", fiscal_year=label, fiscal_quarter=k, filed=filed,
                                                 first_filed=first, shares_filed=vals.get("_shares_filed"), derived=derived or k == 4),
-                                  income=inc, balance=ctx.balance(ends[k]), cashflow=cf))
+                                  income=inc, balance=bal, cashflow=cf, sources={**_flow_sources(rows, inc, cf), **bsrc}))
             if approx:
                 ctx.flags.append(Flag(code="q4_shares_approx", period=ends[k], message="Q4 weighted shares approximated"))
     return out[-40:]
@@ -519,6 +606,8 @@ def split_adjust(periods: list[PeriodData], events: list[tuple[date, float]], fl
             k *= n
         p.income.diluted_shares = v * k
         p.period.shares_filed = max(b for b, _ in later)
+        if (fs := p.sources.get("diluted_shares")) is not None:
+            p.sources["diluted_shares"] = fs.model_copy(update={"derived": True, "note": f"restated x{k:g} for later stock splits"})
         flags.append(Flag(code="split_adjusted", field="diluted_shares", period=p.period.end,
                           message=f"diluted shares x{k:g} for splits filed after {basis}"))
 

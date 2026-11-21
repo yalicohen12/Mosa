@@ -39,6 +39,7 @@ class ExportMeta:
     engine_version: str
     data_lines: Sequence[tuple[str, str]]       # (label, value) rows describing the data version / latest filing
     provenance: Sequence[tuple[str, str]]       # (assumption, where its default came from)
+    filings: Sequence[tuple[str, str, str | None]] = ()  # (input, "XBRL tag, form, filed, accession", EDGAR link) (#107)
 
 
 class _Sheet:
@@ -235,11 +236,19 @@ def _provenance(ws: Worksheet, m: ExportMeta) -> None:
         ("Where each default assumption came from", ""),
         *m.provenance,
         ("", ""),
+        *((("Where each reported input came from", ""), *((k, v) for k, v, _ in m.filings), ("", "")) if m.filings else ()),
         ("Notice", DISCLAIMER),
     ]
     ws.cell(1, 1, "Provenance").font = HEAD
+    links = {k: u for k, _, u in m.filings if u}
+    heads = ("Where each default assumption came from", "Where each reported input came from", "Notice")
     for i, (k, v) in enumerate(rows, start=3):
-        ws.cell(i, 1, k).font = HEAD if k in ("Where each default assumption came from", "Notice") else Font()
+        ws.cell(i, 1, k).font = HEAD if k in heads else Font()
         ws.cell(i, 2, v)
+        if k in links and v:
+            c = ws.cell(i, 3, "Open filing")
+            c.hyperlink = links[k]
+            c.style = "Hyperlink"
     ws.column_dimensions["A"].width = 40
     ws.column_dimensions["B"].width = 110
+    ws.column_dimensions["C"].width = 14

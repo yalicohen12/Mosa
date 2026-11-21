@@ -28,6 +28,24 @@ LINES: list[tuple[str, str, str]] = [
 ]
 
 
+EDGAR_ARCHIVE = "https://www.sec.gov/Archives/edgar/data/{cik}/{nodash}/{accn}-index.htm"
+
+
+@dataclass(frozen=True)
+class CellSource:
+    tag: str
+    accn: str
+    form: str
+    filed: date | None
+    derived: bool
+    note: str | None
+    url: str | None  # the filing's EDGAR index page
+
+
+def filing_url(cik: int, accn: str) -> str | None:
+    return EDGAR_ARCHIVE.format(cik=cik, nodash=accn.replace("-", ""), accn=accn) if accn and cik else None
+
+
 @dataclass(frozen=True)
 class Column:
     label: str
@@ -38,6 +56,7 @@ class Column:
     filed: date
     derived: bool  # at least one flow value is computed (e.g. Q4 = FY - 9M) rather than reported
     values: dict[str, float | None]
+    sources: dict[str, CellSource] = field(default_factory=dict)  # line key -> filing the value came from (#107)
 
 
 @dataclass(frozen=True)
@@ -64,11 +83,14 @@ def _values(p: PeriodData) -> dict[str, float | None]:
     return {k: getattr(src[s], k) for k, _, s in LINES}
 
 
-def _column(p: PeriodData, kind: str) -> Column:
+def _column(p: PeriodData, kind: str, cik: int = 0) -> Column:
     pr = p.period
     label = "TTM" if kind == "TTM" else f"Q{pr.fiscal_quarter} FY{pr.fiscal_year}" if kind == "Q" else f"FY{pr.fiscal_year}"
+    vals = _values(p)
+    src = {k: CellSource(tag=x.tag, accn=x.accn, form=x.form, filed=x.filed, derived=x.derived, note=x.note, url=filing_url(cik, x.accn))
+           for k, x in p.sources.items() if vals.get(k) is not None}
     return Column(label=label, kind=kind, end=pr.end, fiscal_year=pr.fiscal_year, fiscal_quarter=pr.fiscal_quarter,
-                  filed=pr.filed, derived=pr.derived, values=_values(p))
+                  filed=pr.filed, derived=pr.derived, values=vals, sources=src)
 
 
 class FinancialsService:
@@ -82,6 +104,6 @@ class FinancialsService:
         notes = [Note(line=x.field, severity=x.severity, message=x.message or x.code, period_end=x.period)
                  for x in f.quality.flags if x.field in keys and x.severity in ("warn", "critical")]
         return Statements(ticker=f.ticker, name=f.name, currency=f.currency,
-                          annual=[_column(p, "FY") for p in f.annual],
-                          quarterly=[_column(p, "Q") for p in f.quarterly[-self._max_q:]],
-                          ttm=_column(f.ttm, "TTM") if f.ttm else None, notes=notes)
+                          annual=[_column(p, "FY", f.cik) for p in f.annual],
+                          quarterly=[_column(p, "Q", f.cik) for p in f.quarterly[-self._max_q:]],
+                          ttm=_column(f.ttm, "TTM", f.cik) if f.ttm else None, notes=notes)

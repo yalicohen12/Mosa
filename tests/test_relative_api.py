@@ -100,7 +100,8 @@ def test_peers_hardening(fake_data):
 
 def test_search_limits_and_host_allowlist(fake_data):
     fake_data.ticker_rows = [{"ticker": f"A{i}", "name": "Acme"} for i in range(100)]
-    assert len(client.get("/api/tickers/search?q=a").json()) == 10
+    r = client.get("/api/tickers/search?q=a")
+    assert len(r.json()) == 10 and r.headers["cache-control"] == "private, max-age=300"  # #74
     for bad in ("limit=-1", "limit=0", "limit=51"):
         assert client.get(f"/api/tickers/search?q=a&{bad}").status_code == 422
     assert client.get("/api/tickers/search?q=" + "a" * 41).status_code == 422

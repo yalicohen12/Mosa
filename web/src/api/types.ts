@@ -116,6 +116,8 @@ export interface SensitivityGrid {
   upside: (number | null)[][]
   price: number | null
   base_cell: [number, number] // [y_idx, x_idx]
+  /** why a cell has no value ([y][x]): growth_above_risk_free | spread_too_small | invalid; null where the cell has a value */
+  na_reason?: (string | null)[][] | null
 }
 
 export interface HistoryRow {

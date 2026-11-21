@@ -110,11 +110,17 @@ const grid: SensitivityGrid = {
 }
 
 describe('heatmap', () => {
-  it('outlines the base case, greys unavailable cells, formats axes in % and has no entrance/update animation of its own', () => {
+  it('outlines the base case, hatches unavailable cells, formats axes in % and has no entrance/update animation of its own', () => {
     const o = heatmapOption({ t, grid, values: grid.values, upside: grid.upside, compact: false }) as Any
     const d = o.series[0].data as Any[]
     expect(d[1].itemStyle.borderWidth).toBe(3)
-    expect(d[2].itemStyle.color).toBe(t.border)
+    expect(d).toHaveLength(3)
+    // #266: empty cells get their own labelled, hatched series instead of a blank gap
+    const na = o.series[1]
+    expect(na.data.map((c: Any) => c.value.slice(0, 2))).toEqual([[0, 1]])
+    expect(na.label.formatter()).toBe('n/a')
+    expect(na.itemStyle.decal).toBeTruthy()
+    expect(o.visualMap.seriesIndex).toBe(0)
     expect(o.xAxis.data).toEqual(['8.0%', '9.0%'])
     expect(o.yAxis.data).toEqual(['2.00%', '3.00%'])
     expect(o.animation).toBe(false)

@@ -85,17 +85,28 @@ export const heatCss = (u: number | null) => {
   return `color-mix(in srgb, var(${u >= 0 ? '--heat-under' : '--heat-over'}) ${p}%, var(--card))`
 }
 
+/** Why a heatmap cell has no value, in words (#266). The engine sends a code per empty cell; older payloads have none. */
+const NA_TEXT: Record<string, string> = {
+  growth_above_risk_free: 'terminal growth is above the risk-free rate, which no company can sustain forever',
+  spread_too_small: 'the discount rate is too close to terminal growth, so the terminal value is undefined',
+  invalid: 'the model has no finite value for these inputs',
+}
+export const naText = (code: string | null | undefined) => NA_TEXT[code ?? 'invalid'] ?? NA_TEXT.invalid
+export const naReason = (grid: SensitivityGrid, yi: number, xi: number) => naText(grid.na_reason?.[yi]?.[xi])
+
 type Cell = [number, number, number | null, number | null]
 export interface HeatmapInput { t: ChartTheme; grid: SensitivityGrid; values: Grid2; upside: Grid2; compact: boolean }
 
 export function heatmapOption({ t, grid, values, upside, compact }: HeatmapInput) {
   const [by, bx] = grid.base_cell
-  const data = values.flatMap((row, yi) => row.map((v, xi) => {
+  const cells = values.flatMap((row, yi) => row.map((v, xi) => {
     const itemStyle: Record<string, unknown> = {}
-    if (v == null) itemStyle.color = t.border
     if (yi === by && xi === bx) { itemStyle.borderColor = t.text; itemStyle.borderWidth = 3 }
     return { value: [xi, yi, v, upside[yi]?.[xi] ?? null] as Cell, itemStyle }
   }))
+  // infeasible cells: their own series (outside the visual map) so they render as hatched "n/a" instead of a blank gap
+  const data = cells.filter((c) => c.value[2] != null)
+  const na = cells.filter((c) => c.value[2] == null)
   const xl = paramLabel(grid.x.param), yl = paramLabel(grid.y.param)
   return {
     animation: false, // the colour tween is driven by useTween (ECharts re-creates heatmap cells instead of morphing them)
@@ -104,17 +115,23 @@ export function heatmapOption({ t, grid, values, upside, compact }: HeatmapInput
     tooltip: tooltip(t, {
       formatter: (p: { value: Cell }) => {
         const [xi, yi, v, u] = p.value
-        return `${xl} <b>${axisFmt(grid.x.param, grid.x.values[xi])}</b> · ${yl} <b>${axisFmt(grid.y.param, grid.y.values[yi])}</b><br/>${v == null ? 'n/a' : `<b>${fmtUsd(v, 1)}</b>/share (${fmtSignedPct(u, 0)} vs price)`}`
+        return `${xl} <b>${axisFmt(grid.x.param, grid.x.values[xi])}</b> · ${yl} <b>${axisFmt(grid.y.param, grid.y.values[yi])}</b><br/>${v == null ? `n/a: ${naReason(grid, yi, xi)}` : `<b>${fmtUsd(v, 1)}</b>/share (${fmtSignedPct(u, 0)} vs price)`}`
       },
     }),
     xAxis: categoryAxis(t, grid.x.values.map((v) => axisFmt(grid.x.param, v)), { name: xl, nameLocation: 'middle', nameGap: 26, nameTextStyle: axisText(t), axisLine: { show: false }, splitArea: { show: false } }),
     yAxis: categoryAxis(t, grid.y.values.map((v) => axisFmt(grid.y.param, v)), { name: yl, nameTextStyle: axisText(t), axisLine: { show: false } }),
-    visualMap: { show: false, type: 'continuous', dimension: 3, min: -HEAT_RANGE, max: HEAT_RANGE, inRange: { color: [t['heat-over'], t.surface, t['heat-under']] }, outOfRange: { color: t.border } },
+    visualMap: { show: false, type: 'continuous', seriesIndex: 0, dimension: 3, min: -HEAT_RANGE, max: HEAT_RANGE, inRange: { color: [t['heat-over'], t.surface, t['heat-under']] }, outOfRange: { color: t.border } },
     series: [{
       id: 'sens', type: 'heatmap', data,
       label: { show: true, color: t.text, fontSize: compact ? 10 : 11, fontFamily: FONT, formatter: (p: { value: Cell }) => (p.value[2] == null ? '' : `$${Math.round(p.value[2])}`) },
       itemStyle: { borderColor: t.surface, borderWidth: 1 },
       emphasis: { itemStyle: { borderColor: t.text, borderWidth: 2 } },
+    }, {
+      id: 'sens-na', type: 'heatmap', data: na, silent: false,
+      label: { show: true, color: t.muted, fontSize: compact ? 10 : 11, fontFamily: FONT, formatter: () => 'n/a' },
+      itemStyle: { color: t.surface, borderColor: t.border, borderWidth: 1,
+        decal: { symbol: 'rect', symbolSize: 1, color: t.border, dashArrayX: [1, 0], dashArrayY: [2, 5], rotation: -Math.PI / 4 } },
+      emphasis: { disabled: true },
     }],
   }
 }

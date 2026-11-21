@@ -61,6 +61,19 @@ def test_sensitivity_invalid_cells_are_none_and_exit_axis():
     assert g3.values[1][2] == pytest.approx(value(BASE, A(), reverse=False).value_per_share, rel=1e-12)
 
 
+def test_sensitivity_says_why_cells_are_empty():
+    # #266: empty cells used to render as blank rows with no explanation
+    g = sensitivity(BASE, A(wacc_override=0.04, terminal_growth=0.03, risk_free=0.04))
+    assert g.na_reason is not None
+    for vr, rr in zip(g.values, g.na_reason):
+        for v, r in zip(vr, rr):
+            assert (v is None) == (r is not None)
+    assert any(r == "spread_too_small" for row in g.na_reason for r in row)
+    g2 = sensitivity(BASE, A(risk_free=0.025, terminal_growth=0.025))  # upper rows have g above the risk-free cap
+    assert any(r == "growth_above_risk_free" for row in g2.na_reason for r in row)
+    assert all(r is None for row in sensitivity(BASE, A(terminal_method="exit_multiple")).na_reason for r in row)
+
+
 # --- one set of override rules (#81): reverse, heatmap and value() must agree when growth fades to g
 FADE = dict(mid_year=True, horizon_years=10, revenue_growth_end=None, terminal_growth=0.02)
 FIELD = {"revenue_growth_y1": "revenue_growth_y1", "ebit_margin_target": "ebit_margin_target", "wacc": "wacc_override",

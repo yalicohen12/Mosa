@@ -7,7 +7,7 @@ checksum in schema_migrations; editing an applied file is refused at startup.
 import hashlib
 import re
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app import config
@@ -67,7 +67,7 @@ def migrate(con: sqlite3.Connection, directory: Path = MIGRATIONS_DIR, backup_di
         con.backup(dst)
         dst.close()
     for v, name, sql, checksum in pending:
-        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        now = datetime.now(UTC).isoformat(timespec="seconds")
         try:
             # the inlined values are controlled (int, [a-z0-9_] name, hex digest, ISO time), so this is injection-safe
             con.executescript(f"BEGIN IMMEDIATE;\n{sql}\n;INSERT INTO schema_migrations VALUES "

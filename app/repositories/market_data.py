@@ -4,7 +4,8 @@ so tests inject a fake instead of monkeypatching module globals."""
 from typing import Protocol
 
 from app.data import beta as beta_mod
-from app.data import edgar, macro as macro_mod, peers, prices, service
+from app.data import edgar, peers, prices, service
+from app.data import macro as macro_mod
 from app.data.models import Fundamentals, Macro, PriceHistory
 
 

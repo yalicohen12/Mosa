@@ -1,6 +1,5 @@
 import csv
 import importlib.util
-import math
 import os
 import sys
 from pathlib import Path

@@ -17,8 +17,8 @@ FILE_SCHEMA = ROOT / "docs" / "schemas" / "mosa.valuation-1.schema.json"  # the 
 
 def render() -> dict[Path, str]:
     from app.main import app
-    from scripts.api_codegen import generate
     from app.services.valuation_file import MosaValuationFile
+    from scripts.api_codegen import generate
     spec = app.openapi()
     file_schema = {"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "mosa.valuation/1",
                    **MosaValuationFile.model_json_schema()}

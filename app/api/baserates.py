@@ -1,7 +1,7 @@
 """Base-rate controller (ADR 019): HTTP shapes and wiring only; rules live in BaseRateService, SQL in UniverseRepository."""
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from app.api.deps import Companies
@@ -11,6 +11,7 @@ from app.universe.repository import UniverseRepository
 
 router = APIRouter(prefix="/api", tags=["baserates"])
 from app.api.params import Ticker  # noqa: E402
+
 Metric = Literal["rev_cagr_1y", "rev_cagr_3y", "rev_cagr_5y", "ebit_margin", "ebit_margin_change_5y", "capex_pct_rev"]
 Bucket = Literal["<1B", "1B-10B", "10B-100B", "100B+"]
 assert set(Metric.__args__) == set(baserates.METRICS) and set(Bucket.__args__) == {b[0] for b in baserates.SIZE_BUCKETS}

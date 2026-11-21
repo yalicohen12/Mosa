@@ -6,7 +6,7 @@ from dataclasses import replace
 from app.engine.dcf import value
 from app.engine.montecarlo import run
 from app.engine.schemas import LIMITS
-from tests.engine.test_dcf_golden import A, BASE
+from tests.engine.test_dcf_golden import BASE, A
 
 
 def _json_finite(model) -> None:

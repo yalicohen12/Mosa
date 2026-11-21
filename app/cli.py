@@ -11,7 +11,7 @@ import argparse
 import json
 import sys
 from collections.abc import Callable, Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -121,7 +121,7 @@ def run(args: argparse.Namespace, tools: ToolService) -> object:
 def _export(tools: ToolService, ticker: str, scenario: Scenario, sets: dict[str, float]) -> Json:
     a, res = tools.full_value(ticker, scenario, sets)
     head = tools.company(ticker)
-    return {"mosa_export": 1, "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    return {"mosa_export": 1, "exported_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "ticker": ticker.upper(), "scenario": scenario, "overrides": sets, "as_of": head.get("as_of"),
             "data_version": head.get("data_version"), "assumptions": a.model_dump(mode="json"),
             "result": res.model_dump(mode="json"), "note": "Model output for research, not investment advice."}

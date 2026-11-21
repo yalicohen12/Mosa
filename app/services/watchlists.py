@@ -9,7 +9,7 @@ Rules:
 - A company whose data can't be loaded still shows as a row with an error, so one bad ticker never hides the list."""
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 
 from app.repositories.watchlists import WatchItemRecord
@@ -77,7 +77,7 @@ class Watchlist:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
 def _day(iso: str | None) -> date | None:

@@ -1,6 +1,6 @@
 """Universe storage, SEC frames adapter and refresh service (offline, hand-written frames fixture)."""
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -16,7 +16,7 @@ from app.universe.sources.sec_frames import SERIES, SecFramesSource, parse_frame
 
 FIXTURE = json.loads((Path(__file__).parent / "frame_revenues_cy2023.json").read_text())
 REV = FrameJob("us-gaap", "Revenues", "USD", "CY2023")
-T0 = datetime(2026, 11, 21, tzinfo=timezone.utc)
+T0 = datetime(2026, 11, 21, tzinfo=UTC)
 
 
 class FakeSec:

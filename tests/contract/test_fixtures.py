@@ -22,6 +22,6 @@ def test_fixture_validates(name: str) -> None:
 
 def test_terminal_row_has_no_pv() -> None:
     from app.engine.dcf import value
-    from tests.engine.test_dcf_golden import A, BASE
+    from tests.engine.test_dcf_golden import BASE, A
     t = value(BASE, A(), reverse=False).forecast_terminal
     assert t.pv_fcff is None and t.discount_factor is None and t.discount_period is None

@@ -4,22 +4,22 @@ Fundamentals, price, macro and beta come from the MarketData repository; the eng
 scenarios and their values. Raises domain errors (app.core.errors) or data errors (app.data.errors); never HTTP."""
 import math
 import time
-from datetime import date
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 
 from app import config
 from app.core.cache import TTLCache
-from app.core.ratelimit import TokenBucket
 from app.core.errors import CompanyUnsupported, InvalidData, InvalidInput, RateLimited
+from app.core.ratelimit import TokenBucket
 from app.data.errors import DataError, InsufficientHistory, NoFinancials
-from app.engine.errors import Unsupported  # base class: catches the engine's and the data layer's
 from app.data.industry_map import industry_row
 from app.data.models import Fundamentals
 from app.data.normalize import unsupported_reason
 from app.engine import residual_income as ri_eng
 from app.engine.dcf import value
 from app.engine.defaults import MacroInputs, derive_assumptions, scenarios
+from app.engine.errors import Unsupported  # base class: catches the engine's and the data layer's
 from app.engine.inputs import BaseInputs, base_from_fundamentals
 from app.engine.schemas import LIMITS, MIN_SPREAD, Assumptions
 from app.repositories.market_data import MarketData

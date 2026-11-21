@@ -5,7 +5,7 @@ win) and renamed to peers.json.imported, so the user's peer sets survive and the
 import json
 import sqlite3
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app import config
 from app.core import db
@@ -14,7 +14,7 @@ LEGACY_FILE = "peers.json"
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
 class PeerOverrideRepository:

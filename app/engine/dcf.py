@@ -1,14 +1,14 @@
 """FCFF DCF. Array-friendly: every ParamArrays field is a scalar or an (n,) array, no Python loops over draws."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 from datetime import date
-import math
 
 import numpy as np
 
 from app.engine.inputs import BaseInputs
-from app.engine.schemas import (MIN_SPREAD, Assumptions, Bridge, ForecastRow, TerminalInfo, ValuationResult)
+from app.engine.schemas import MIN_SPREAD, Assumptions, Bridge, ForecastRow, TerminalInfo, ValuationResult
 
 
 @dataclass

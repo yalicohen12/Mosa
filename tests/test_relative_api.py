@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.data.errors import EdgarUnavailable, TickerNotFound
-from app.data.models import Bar, FinPeriod, Financials, PriceHistory
+from app.data.models import Bar, Financials, FinPeriod, PriceHistory
 from app.main import app
 from tests.engine.test_defaults import company
 from tests.fakes import FakeMarketData, injected

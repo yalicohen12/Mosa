@@ -4,7 +4,7 @@ The server always recomputes the value from the submitted assumptions; a client 
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Protocol
 
 from app.engine.schemas import ASSUMPTIONS_VERSION
@@ -30,7 +30,7 @@ class SnapshotStore(Protocol):
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
 class SnapshotService:

@@ -13,8 +13,8 @@ from app.services.rerun import CannotRerun, RerunService, SnapshotNotFound
 from app.services.snapshots import SnapshotService
 
 router = APIRouter(prefix="/api", tags=["snapshots"])
-from app.api.params import Ticker  # noqa: E402
 from app.api.limits import compute_limit  # noqa: E402
+from app.api.params import Ticker  # noqa: E402
 
 
 class SnapshotCreate(BaseModel):

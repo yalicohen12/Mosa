@@ -2,7 +2,7 @@
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.data.errors import DataError
 from app.universe import baserates
@@ -23,7 +23,7 @@ class RefreshReport:
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def default_years(n: int, today: datetime | None = None) -> list[int]:

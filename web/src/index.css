@@ -35,8 +35,29 @@
     --heat-under: #2c4466; --heat-over: #6b3f25; --chart-line: #9fb3c8;
   }
 }
+/* Reduced motion: no movement. Animations and transforms stop; colour/opacity transitions stay as short cross-fades
+   (<= 150 ms), which WCAG 2.3.3 and Apple's guidance treat as safe and which keep state changes readable. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important;
+    transition-property: opacity, color, background-color, border-color !important; transition-duration: 150ms !important; }
+  /* press feedback without the scale */
+  button:not(:disabled):active, [role='tab']:active, [role='radio']:active { transform: none !important; }
+}
+
+/* Reduced transparency: translucent, blurred surfaces (verdict bar, disclaimer) become solid; forced-colors gets the same. */
+@custom-variant reduce-transparency { @media (prefers-reduced-transparency: reduce) { @slot; } @media (forced-colors: active) { @slot; } }
+
+/* Higher contrast on request: stronger boundaries and secondary text, every surface bordered, links always underlined. */
+@media (prefers-contrast: more) {
+  :root { --border: #8a8f96; --input: #4a5057; --muted-foreground: #3f454b; --secondary-foreground: #2f353b; }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root { --border: #7c858e; --input: #aab2ba; --muted-foreground: #c3c9cf; --secondary-foreground: #d0d5da; }
+}
+/* Forced colours (Windows High Contrast): colour-only cues get an outline so they survive the system palette. */
+@media (forced-colors: active) {
+  [data-cue] { forced-color-adjust: none; outline: 1px solid CanvasText; }
+  :focus-visible { outline: 2px solid Highlight !important; }
 }
 
 /* Tailwind theme: shadcn colour names point at the tokens above, so light/dark and the domain colours stay single-sourced. */

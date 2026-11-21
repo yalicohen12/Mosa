@@ -1,5 +1,6 @@
 import type { ECharts, EChartsCoreOption } from 'echarts/core'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useMedia } from './media'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { chartMotion } from './charts/kit'
 import { usePrefersReducedMotion } from './motion/useSpring'
 
@@ -27,13 +28,7 @@ export function useChartTheme(): ChartTheme {
   return t
 }
 
-/** Live `matchMedia` match, e.g. `useMedia('(max-width: 639px)')` for the compact chart layouts. */
-export function useMedia(q: string) {
-  return useSyncExternalStore(
-    (cb) => { const mq = window.matchMedia?.(q); mq?.addEventListener('change', cb); return () => mq?.removeEventListener('change', cb) },
-    () => !!window.matchMedia?.(q).matches, () => false,
-  )
-}
+export { useMedia }
 export const useCompact = () => useMedia('(max-width: 639px)')
 
 // Merge mode: marks tween from their current state (series matched by id); replaceMerge makes series wholesale-replace so no stale marks linger.

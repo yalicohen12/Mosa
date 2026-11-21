@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { DEFAULT_DCF_WEIGHT } from './dcfWeight'
+import { useMedia } from './media'
 import { useCoalesced } from './live'
 import { buildSearch, type Origin, type Rec } from './urlstate'
 import { getBaseRates, getCompany, getFinancials, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
@@ -34,18 +35,8 @@ export function useTickerSearch(q: string) {
   return { ...r, settled: d === q.trim() && !r.isPlaceholderData && !r.isFetching }
 }
 
-/** Live `matchMedia` match (false where unsupported, e.g. jsdom). */
-export function useMediaQuery(query: string): boolean {
-  const get = () => typeof window.matchMedia === 'function' && window.matchMedia(query).matches
-  const [m, setM] = useState(get)
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia(query), on = () => setM(mq.matches)
-    on(); mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [query])
-  return m
-}
+/** Live `matchMedia` match (false where unsupported, e.g. jsdom); same implementation as `useMedia`. */
+export const useMediaQuery = useMedia
 
 export function useDocTitle(title: string) {
   useEffect(() => { document.title = title }, [title])

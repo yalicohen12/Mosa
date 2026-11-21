@@ -84,7 +84,7 @@ export function SliderField({ id, label, value, def, min, max, step, unit, prove
         <Label htmlFor={`${id}-n`} className="flex-1 text-[.88rem]">{label}</Label>
         {capped && <Badge variant="warn">capped</Badge>}
         {provenance && <Provenance text={provenance} />}
-        {changed && <span className="size-[7px] rounded-full bg-primary" title="differs from default" aria-hidden="true" />}
+        {changed && <span data-cue className="size-[7px] rounded-full bg-primary" title="differs from default" aria-hidden="true" />}
         <Input
           id={`${id}-n`} className={cn('w-[5.5rem] px-1.5 py-0.5 text-right tabular-nums', error && 'border-destructive')} type="number" aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} inputMode="decimal" disabled={disabled}
           step={unit === 'pct' ? step * 100 : step} min={toDisp(min, unit)} max={toDisp(max, unit)}

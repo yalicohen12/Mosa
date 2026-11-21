@@ -1,15 +1,10 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { REDUCED_MOTION, useMedia } from '../media'
 import { atRest, step, type SpringState } from './spring'
 import { SPRING, type SpringConfig } from './tokens'
 
-const MQ = '(prefers-reduced-motion: reduce)'
-const sub = (cb: () => void) => {
-  const mq = window.matchMedia?.(MQ)
-  mq?.addEventListener('change', cb)
-  return () => mq?.removeEventListener('change', cb)
-}
-export const prefersReducedMotion = () => !!window.matchMedia?.(MQ).matches
-export const usePrefersReducedMotion = () => useSyncExternalStore(sub, prefersReducedMotion, () => false)
+export const prefersReducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.(REDUCED_MOTION).matches
+export const usePrefersReducedMotion = () => useMedia(REDUCED_MOTION)
 
 /**
  * Presentation value that springs toward `target`. Interrupt-safe: a new target re-targets from the current

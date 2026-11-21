@@ -139,7 +139,7 @@ function ReadyCompany({ company, tab }: { company: CompanyReady; tab: Tab }) {
         ticker={company.ticker} tab={tab} vm={vm} model="fcff" live={live}
         panel={<AssumptionPanel company={company} result={val.data} errors={errs} />}
         heroControls={<HeroControls store={store} sv={company.scenario_values} />}
-        notesPanel={<><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
+        banner={<ReliabilityBanner reliability={company.reliability} />} caveats={<WarningsPanel notes={notes} />}
         freshness={<FreshnessStrip company={company} />}
         toolbar={<><WatchButton ticker={company.ticker} /><CopyLink /></>}
         story={<ImpliedStory r={val.data} history={company.history} />}

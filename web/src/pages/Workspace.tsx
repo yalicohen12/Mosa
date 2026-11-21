@@ -1,16 +1,18 @@
-// Company page layout: a left rail (views + live verdict) and, on the Valuation view, one dense canvas
-// (stat tiles, chart, bridge, reverse DCF, sensitivity, forecast) beside a sticky assumptions column.
-// Monte Carlo and Relative are their own views. Phone: the rail becomes a scrolling top row and the assumptions open in the sheet.
-import type { ReactNode } from 'react'
+// Company page layout: a left rail (views + live verdict). The Valuation view answers "cheap or dear, and why?" on one screen
+// (verdict, one sentence, price vs value, the three drivers), then offers the working in four sub-tabs; the assumptions live in a
+// drawer. Monte Carlo, Relative, Financials and Quality are their own views. Phone: the rail becomes a scrolling top row.
+import { SlidersHorizontal } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { fmtSignedPct, fmtUsd } from '../format'
-import { useMediaQuery } from '../hooks'
 import type { Model } from '../api/types'
 import type { SummaryVM } from '../summary'
-import { AssumptionsLayout, MOBILE } from '../components/AssumptionsLayout'
 import { Sub } from '../components/Bits'
-import { DriversStrip, McTeaser, VerdictChip } from '../components/Summary'
+import { DriversStrip, McTeaser, VerdictChip, VerdictCompact } from '../components/Summary'
 
 export interface Pieces {
   ticker: string
@@ -20,7 +22,8 @@ export interface Pieces {
   live: object | null
   panel: ReactNode        // assumptions panel
   heroControls: ReactNode // scenario chips + modified status
-  notesPanel: ReactNode   // data-quality warnings
+  banner: ReactNode       // low-reliability banner: stays on the first screen
+  caveats: ReactNode      // data-quality notes: behind "Data and caveats"
   freshness: ReactNode    // data freshness strip
   toolbar: ReactNode      // watch + copy link
   story: ReactNode        // what the price implies, against history
@@ -49,11 +52,37 @@ const Tile = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 )
 
+/** Assumptions in a right-hand drawer; a link from a driver ("Edit growth", `#field`) opens it and focuses the field. */
+function AssumptionsDrawer({ vm, panel }: { vm: SummaryVM; panel: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const { hash, key } = useLocation()
+  useEffect(() => { if (hash) setOpen(true) }, [hash, key])
+  useEffect(() => {
+    if (!hash || !open) return
+    const id = setTimeout(() => { const el = document.getElementById(hash.slice(1)); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }) }, 80)
+    return () => clearTimeout(id)
+  }, [hash, key, open])
+  return (
+    <>
+      <Button variant="default" onClick={() => setOpen(true)}><SlidersHorizontal aria-hidden="true" />Adjust assumptions</Button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent aria-describedby={undefined} className="co-theme !inset-y-0 !left-auto !right-0 !top-0 !bottom-auto h-dvh max-h-none w-[min(420px,100vw)] rounded-none border-l border-t-0">
+          <div className="border-b border-border px-4 py-3 pr-14"><SheetTitle className="sr-only">Assumptions</SheetTitle><VerdictCompact vm={vm} /></div>
+          <div className="overflow-y-auto p-3">{panel}</div>
+        </SheetContent>
+      </Sheet>
+    </>
+  )
+}
+
+const SUBTABS = [['value', 'Value'], ['risk', 'Risk and odds'], ['earnings', 'Earnings and returns'], ['notes', 'My notes']] as const
+
 function Valuation(p: Pieces) {
   const { vm } = p
   const nm = vm.verdict.kind === 'nm'
   return (
-    <div className="flex min-w-0 flex-col gap-3.5">
+    <div className="flex min-w-0 flex-col gap-4">
+      {/* layer 1: the answer */}
       <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3">
         <Tile label={vm.valueName}>{fmtUsd(vm.value)}</Tile>
         <Tile label="Price">{fmtUsd(vm.price)}</Tile>
@@ -62,42 +91,42 @@ function Valuation(p: Pieces) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <VerdictChip kind={vm.verdict.kind} className="px-3 py-1 text-base" />
         {p.heroControls}
+        <span className="ml-auto"><AssumptionsDrawer vm={vm} panel={p.panel} /></span>
       </div>
-      {vm.sentence && <p className="m-0 text-sm text-muted-foreground">{vm.sentence}</p>}
-      {p.freshness}
-      {p.notesPanel}
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 min-[900px]:grid-cols-2">
-        <div className="flex flex-col gap-3.5 min-[900px]:col-span-2">{p.resultsCol(<>{p.alerts}{p.story}{p.chart}</>)}</div>
-        <div className="min-w-0">{p.valuation}</div>
-        <div className="min-w-0">{p.reverse}</div>
-        <div className="min-w-0 min-[900px]:col-span-2">{p.heatmap}</div>
-        <div className="min-w-0 min-[900px]:col-span-2">{p.forecast}</div>
-        <div className="min-w-0 min-[900px]:col-span-2">{p.earnings}</div>
-        {!nm && <div className="min-[900px]:col-span-2"><McTeaser vm={vm} model={p.model} live={p.live} /></div>}
-        {!nm && <div className="flex min-w-0 flex-col gap-3.5 min-[900px]:col-span-2">{p.snapshots}</div>}
-      </div>
+      {vm.sentence && <p className="m-0 text-base">{vm.sentence}</p>}
+      {p.banner}
+      {p.resultsCol(<>{p.alerts}{p.chart}</>)}
+      {!nm && <DriversStrip vm={vm} />}
+      <details className="rounded-[10px] border border-border bg-card px-3.5 py-2 text-sm">
+        <summary className="cursor-pointer font-medium">Data and caveats</summary>
+        <div className="mt-2 flex flex-col gap-2.5">{p.freshness}{p.caveats}</div>
+      </details>
+      {/* layer 2: the working, one section at a time */}
+      <Tabs defaultValue="value" className="mt-1">
+        <TabsList aria-label="Valuation detail" className="flex-wrap border-b border-border pb-2">
+          {SUBTABS.map(([id, label]) => <TabsTrigger key={id} value={id}>{label}</TabsTrigger>)}
+        </TabsList>
+        <TabsContent value="value" className="mt-3.5 flex flex-col gap-3.5">
+          {p.story}
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 min-[900px]:grid-cols-2"><div className="min-w-0">{p.valuation}</div><div className="min-w-0">{p.reverse}</div></div>
+          {p.forecast}
+        </TabsContent>
+        <TabsContent value="risk" className="mt-3.5 flex flex-col gap-3.5">
+          {p.heatmap}
+          {!nm && <McTeaser vm={vm} model={p.model} live={p.live} />}
+        </TabsContent>
+        <TabsContent value="earnings" className="mt-3.5">{p.earnings}</TabsContent>
+        <TabsContent value="notes" className="mt-3.5 flex flex-col gap-3.5">{p.snapshots}</TabsContent>
+      </Tabs>
     </div>
   )
 }
 
 export function Workspace(p: Pieces) {
   const { search } = useLocation()
-  const mobile = useMediaQuery(MOBILE)
   const view = viewOf(p.tab)
   const nm = p.vm.verdict.kind === 'nm'
-  const main = view === 'val'
-    ? (mobile
-      ? <AssumptionsLayout vm={p.vm} panel={p.panel}><Valuation {...p} /></AssumptionsLayout>
-      : (
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3.5 min-[1100px]:grid-cols-[minmax(0,1fr)_340px]">
-          <Valuation {...p} />
-          <aside aria-label="Assumptions" className="min-w-0 min-[1100px]:sticky min-[1100px]:top-3 min-[1100px]:max-h-[calc(100dvh-1.5rem)] min-[1100px]:overflow-y-auto">
-            {!nm && <div className="mb-3 [&_ul]:!grid-cols-1"><DriversStrip vm={p.vm} /></div>}
-            {p.panel}
-          </aside>
-        </div>
-      ))
-    : <div className="flex min-w-0 flex-col gap-3.5">{p.heavyView}</div>
+  const main = view === 'val' ? <Valuation {...p} /> : <div className="flex min-w-0 flex-col gap-3.5">{p.heavyView}</div>
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 min-[1100px]:grid-cols-[176px_minmax(0,1fr)]">
       <nav aria-label="Valuation views" className="flex flex-col gap-3 min-[1100px]:sticky min-[1100px]:top-3">

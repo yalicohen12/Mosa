@@ -11,6 +11,8 @@ import { AnimatedNumber, SPRING } from '../motion'
 import { BridgeTable, ReverseTable, Sub, TvBar, type BridgeRow } from './Bits'
 import { METHOD } from '../methodAnchors'
 import { HowLink } from './HowLink'
+import { Term } from './Term'
+import type { TermId } from '../glossary'
 import { CompanyHeaderView } from './Header'
 
 export const TV_WARN = 0.75
@@ -35,9 +37,9 @@ export const ValuationSummary = memo(function ValuationSummary({ r }: { r: Valua
   const b = r.bridge, t = r.terminal
   const share = t.tv_share_of_ev ?? 0
   const rows: BridgeRow[] = [
-    ['Σ PV of FCFF', fmtM(r.sum_pv_fcff)],
-    ['PV of terminal value', fmtM(t.pv_tv)],
-    ['Enterprise value', fmtM(r.enterprise_value), true],
+    ['Σ PV of FCFF', fmtM(r.sum_pv_fcff), false, 'fcff'],
+    ['PV of terminal value', fmtM(t.pv_tv), false, 'terminal_value'],
+    ['Enterprise value', fmtM(r.enterprise_value), true, 'enterprise_value'],
     ['− Debt', fmtM(b.debt)],
     ['− Leases', fmtM(b.leases)],
     ['− Minorities', fmtM(b.minorities)],
@@ -45,9 +47,9 @@ export const ValuationSummary = memo(function ValuationSummary({ r }: { r: Valua
     ...(b.pension_deficit_after_tax ? [['− Pension deficit (after tax)', fmtM(b.pension_deficit_after_tax)] satisfies BridgeRow] : []),
     ['+ Cash & investments', fmtM(b.cash_and_investments)],
     ...(b.equity_investments ? [['+ Equity-method investments', fmtM(b.equity_investments)] satisfies BridgeRow] : []),
-    ['Equity value', fmtM(r.equity_value), true],
+    ['Equity value', fmtM(r.equity_value), true, 'equity_value'],
     ['÷ Diluted shares (M)', fmtM(r.diluted_shares)],
-    ['Value per share', <AnimatedNumber value={r.value_per_share} format={fmtUsd} spring={SPRING.track} />, true],
+    ['Value per share', <AnimatedNumber value={r.value_per_share} format={fmtUsd} spring={SPRING.track} />, true, 'value_per_share'],
   ]
   return (
     <Card>
@@ -61,23 +63,23 @@ export const ValuationSummary = memo(function ValuationSummary({ r }: { r: Valua
   )
 })
 
-type RowDef = { label: string; get: (r: ForecastRow) => ReactNode; hist?: (h: CompanyReady['history'][number]) => ReactNode }
+type RowDef = { label: string; term?: TermId; get: (r: ForecastRow) => ReactNode; hist?: (h: CompanyReady['history'][number]) => ReactNode }
 const STICKY = 'sticky left-0 z-[1] bg-card'
 export const ForecastTable = memo(function ForecastTable({ r, company }: { r: ValuationResult; company: CompanyReady }) {
   const hist = company.history.filter((h) => h.label !== 'TTM').slice(-3)
   const rows: RowDef[] = [
     { label: 'Revenue', get: (x) => num(x.revenue), hist: (h) => num(h.revenue) },
     { label: 'Growth', get: (x) => num(x.growth, (v) => fmtPct(v)) },
-    { label: 'EBIT margin', get: (x) => num(x.ebit_margin, (v) => fmtPct(v)), hist: (h) => num(h.ebit_margin, (v) => fmtPct(v)) },
+    { label: 'EBIT margin', term: 'ebit_margin', get: (x) => num(x.ebit_margin, (v) => fmtPct(v)), hist: (h) => num(h.ebit_margin, (v) => fmtPct(v)) },
     { label: 'EBIT', get: (x) => num(x.ebit) },
     { label: 'Taxes', get: (x) => num(x.taxes) },
-    { label: 'NOPAT', get: (x) => num(x.nopat) },
-    { label: 'D&A', get: (x) => num(x.da) },
-    { label: 'Capex', get: (x) => num(-x.capex) },
-    { label: 'Δ NWC', get: (x) => num(-x.delta_nwc) },
+    { label: 'NOPAT', term: 'nopat', get: (x) => num(x.nopat) },
+    { label: 'D&A', term: 'da', get: (x) => num(x.da) },
+    { label: 'Capex', term: 'capex', get: (x) => num(-x.capex) },
+    { label: 'Δ NWC', term: 'nwc', get: (x) => num(-x.delta_nwc) },
     ...(r.forecast.some((x) => x.sbc_addback) ? [{ label: 'SBC add-back', get: (x: ForecastRow) => num(x.sbc_addback) }] : []),
-    { label: 'FCFF', get: (x) => num(x.fcff), hist: (h) => num(h.fcf) },
-    { label: 'Discount factor', get: (x) => (x.discount_factor == null ? '–' : x.discount_factor.toFixed(4)) },
+    { label: 'FCFF', term: 'fcff', get: (x) => num(x.fcff), hist: (h) => num(h.fcf) },
+    { label: 'Discount factor', term: 'discount_factor', get: (x) => (x.discount_factor == null ? '–' : x.discount_factor.toFixed(4)) },
     { label: 'PV of FCFF', get: (x) => num(x.pv_fcff) },
   ]
   const T = r.forecast_terminal
@@ -95,7 +97,7 @@ export const ForecastTable = memo(function ForecastTable({ r, company }: { r: Va
         <TableBody>
           {rows.map((row) => (
             <TableRow key={row.label}>
-              <TableHead scope="row" className={cn(STICKY, 'text-left')}>{row.label}</TableHead>
+              <TableHead scope="row" className={cn(STICKY, 'text-left')}>{row.term ? <Term id={row.term}>{row.label}</Term> : row.label}</TableHead>
               {hist.map((h) => <TableCell key={h.label} className={H}>{row.hist ? row.hist(h) : ''}</TableCell>)}
               {r.forecast.map((x) => <TableCell key={x.year_index}>{row.get(x)}</TableCell>)}
               {T && <TableCell className="border-l-2 border-border italic">{row.get(T)}</TableCell>}

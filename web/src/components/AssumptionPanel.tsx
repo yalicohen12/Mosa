@@ -10,7 +10,10 @@ import { PctCell, SliderField, type Unit } from './SliderField'
 import { Card } from '@/components/ui/card'
 import { PanelTitle, Segmented, Section, Sub, ToggleField } from './Bits'
 import { METHOD } from '../methodAnchors'
+import { waccBreakdown } from '../explain'
+import type { TermId } from '../glossary'
 import { HowLink } from './HowLink'
+import { Term } from './Term'
 import { ScenarioPicker } from './ScenarioStatus'
 
 type NumKey = { [K in keyof Assumptions]-?: NonNullable<Assumptions[K]> extends number ? K : never }[keyof Assumptions]
@@ -50,6 +53,15 @@ const BASE_RATE: Partial<Record<NumKey, [BaseRateMetric, string]>> = {
   capex_pct_rev_end: ['capex_pct_rev', 'capex as a share of revenue'],
 }
 
+// glossary entry behind each field label (shown with the provenance in the field's info popover)
+const TERM: Partial<Record<NumKey, TermId>> = {
+  revenue_growth_y1: 'revenue_growth', revenue_growth_end: 'revenue_growth', ebit_margin_start: 'ebit_margin', ebit_margin_target: 'ebit_margin',
+  tax_rate: 'tax_rate', da_pct_rev_start: 'da', da_pct_rev_end: 'da', capex_pct_rev_start: 'capex', capex_pct_rev_end: 'capex',
+  nwc_pct_delta_rev: 'nwc', sbc_pct_rev: 'sbc', risk_free: 'risk_free', beta: 'beta', equity_risk_premium: 'erp',
+  specific_premium: 'cost_of_equity', cost_of_debt_pretax: 'cost_of_debt', debt_weight: 'debt_weight', terminal_growth: 'terminal_growth',
+  exit_ebitda_multiple: 'exit_multiple',
+}
+
 interface RowProps {
   k: NumKey; label: string; step: number; unit: Unit
   value: number; def: number | undefined; min: number; max: number
@@ -64,7 +76,7 @@ const FieldRow = memo(function FieldRow({ k, label, step, unit, value, def, min,
   return (
     <SliderField
       id={k} label={label} unit={unit} step={step} min={min} max={max} value={value} def={def}
-      provenance={provenance} error={error} disabled={disabled}
+      provenance={provenance} term={TERM[k]} error={error} disabled={disabled}
       onChange={(v) => onSet(k, v)} onReset={() => onReset(k)}
       footer={what && <BaseRateStrip rate={rate} value={brValue} what={what} />}
     />
@@ -133,10 +145,10 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
         </div>
       </Section>
       <Section title="Discount rate">
-        <div className="py-1 text-[.9rem]">WACC <strong>{fmtPct(waccOn ? a.wacc_override : result?.wacc, 2)}</strong> <Sub>{waccOn ? 'override' : 'computed'}</Sub><HowLink to={METHOD.wacc} what="WACC" /></div>
+        <div className="py-1 text-[.9rem]"><Term id="wacc" live={!waccOn && result ? waccBreakdown(a, result.wacc) : undefined}>WACC</Term> <strong>{fmtPct(waccOn ? a.wacc_override : result?.wacc, 2)}</strong> <Sub>{waccOn ? 'override' : 'computed'}</Sub><HowLink to={METHOD.wacc} what="WACC" /></div>
         <ToggleField id="wacc-override" kind="switch" checked={waccOn} onChange={(on) => set('wacc_override', on ? +clamp(result?.wacc ?? 0.09, [wlo, whi]).toFixed(4) : null)}>Override WACC</ToggleField>
         {waccOn
-          ? <SliderField id="wacc_override" label="WACC" unit="pct" step={0.001} min={wlo} max={whi} value={a.wacc_override!} def={def.wacc_override} error={errors.wacc_override}
+          ? <SliderField id="wacc_override" label="WACC" term="wacc" unit="pct" step={0.001} min={wlo} max={whi} value={a.wacc_override!} def={def.wacc_override} error={errors.wacc_override}
               onChange={(v) => set('wacc_override', v)} onReset={() => resetField('wacc_override')} />
           : WACC.map(field)}
       </Section>

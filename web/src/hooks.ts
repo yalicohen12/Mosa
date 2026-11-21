@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { DEFAULT_DCF_WEIGHT } from './dcfWeight'
 import { useMedia } from './media'
+import { useDragging, useSettled } from './drag'
 import { useCoalesced } from './live'
 import { buildSearch, parseSearch, type Origin, type Rec } from './urlstate'
 import { getBaseRates, getCompany, getFinancials, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
@@ -86,26 +87,39 @@ function useLive<T>(q: { data: T | undefined; isFetching: boolean; error: Error 
   return { data: good.current, stale: pending || q.isFetching, error: q.error, retry }
 }
 
+/** Keeps the latest reverse-DCF table for this ticker, so results computed without it (mid-drag) still show one. */
+function useHeldReverse<T extends { reverse?: unknown }>(ticker: string, data: T | undefined): T | undefined {
+  const [held, setHeld] = useState<{ ticker: string; reverse: T['reverse'] } | null>(null)
+  const rev = data?.reverse
+  if (rev != null && (held?.ticker !== ticker || held.reverse !== rev)) setHeld({ ticker, reverse: rev })
+  if (!data || rev != null || held?.ticker !== ticker) return data
+  return { ...data, reverse: held.reverse }
+}
+
 export function useValuation(ticker: string, a: Assumptions | null) {
   const [d, settle, pending] = useCoalesced(a, ticker)
+  const reverse = !useDragging() // mid-drag: skip the reverse solves; release re-requests with them (#62)
   const q = useQuery({
-    queryKey: ['valuation', ticker, JSON.stringify(d)],
-    queryFn: ({ signal }) => getValuation(ticker, d!, signal),
+    queryKey: ['valuation', ticker, JSON.stringify(d), reverse],
+    queryFn: ({ signal }) => getValuation(ticker, d!, signal, { reverse }),
     enabled: !!d, placeholderData: keepPreviousData, retry: false,
   })
   settle(q.isFetching)
-  return useLive(q, pending)
+  const live = useLive(q, pending)
+  return { ...live, data: useHeldReverse(ticker, live.data) }
 }
 
 export function useRIValuation(ticker: string, a: RIAssumptions | null) {
   const [d, settle, pending] = useCoalesced(a, ticker)
+  const reverse = !useDragging()
   const q = useQuery({
-    queryKey: ['valuation-ri', ticker, JSON.stringify(d)],
-    queryFn: ({ signal }) => getRIValuation(ticker, d!, signal),
+    queryKey: ['valuation-ri', ticker, JSON.stringify(d), reverse],
+    queryFn: ({ signal }) => getRIValuation(ticker, d!, signal, { reverse }),
     enabled: !!d, placeholderData: keepPreviousData, retry: false,
   })
   settle(q.isFetching)
-  return useLive(q, pending)
+  const live = useLive(q, pending)
+  return { ...live, data: useHeldReverse(ticker, live.data) }
 }
 
 export const RI_AXES: { x: AxisSpec; y: AxisSpec } = {
@@ -114,7 +128,7 @@ export const RI_AXES: { x: AxisSpec; y: AxisSpec } = {
 }
 
 export function useRISensitivity(ticker: string, a: RIAssumptions | null) {
-  const [d, settle, pending] = useCoalesced(a, ticker)
+  const [d, settle, pending] = useCoalesced(useSettled(a), ticker) // the grid follows only settled inputs (#62)
   const q = useQuery({
     queryKey: ['sensitivity-ri', ticker, JSON.stringify(d)],
     queryFn: ({ signal }) => getSensitivity(ticker, { model: 'ri', assumptions: d!, ...RI_AXES }, signal),
@@ -130,7 +144,7 @@ export const DEFAULT_AXES: { x: AxisSpec; y: AxisSpec } = {
 }
 
 export function useSensitivity(ticker: string, a: Assumptions | null) {
-  const [d, settle, pending] = useCoalesced(a, ticker)
+  const [d, settle, pending] = useCoalesced(useSettled(a), ticker) // the grid follows only settled inputs (#62)
   const q = useQuery({
     queryKey: ['sensitivity', ticker, JSON.stringify(d)],
     queryFn: ({ signal }) => getSensitivity(ticker, { assumptions: d!, ...DEFAULT_AXES }, signal),

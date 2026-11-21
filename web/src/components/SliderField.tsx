@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { clamp, outOfBounds } from '../bounds'
+import { beginPointerDrag, keyStep } from '../drag'
 import { GLOSSARY, type TermId } from '../glossary'
 import { TermBody } from './Term'
 
@@ -72,6 +73,9 @@ interface Props {
   footer?: ReactNode
 }
 
+/** Keys that step a native range input: each one extends the keyboard drag phase (#62). */
+const STEP_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
+
 export function SliderField({ id, label, value, def, min, max, step, unit, provenance, term, error, disabled, onChange, onReset, footer }: Props) {
   const [txt, setTxt] = useState<string | null>(null)
   const capped = !!provenance && /clamped/.test(provenance)
@@ -103,6 +107,7 @@ export function SliderField({ id, label, value, def, min, max, step, unit, prove
         type="range" aria-label={`${label} slider`} disabled={disabled} className={cn('mt-1 block w-full', out ? 'accent-destructive' : 'accent-primary')} aria-invalid={out || undefined}
         min={min} max={max} step={step} value={clamp(value, [min, max])}
         onChange={(e) => { setTxt(null); onChange(parseFloat(e.target.value)) }}
+        onPointerDown={beginPointerDrag} onKeyDown={(e) => { if (STEP_KEYS.has(e.key)) keyStep() }}
       />
       {footer}
       {out && (

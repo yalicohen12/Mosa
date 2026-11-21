@@ -26,7 +26,7 @@ export const CompanyHeader = memo(function CompanyHeader({ company, result, note
   const tv = result?.terminal.tv_share_of_ev
   return (
     <CompanyHeaderView
-      company={company} notes={notes} store={store} valueLabel="DCF value" invalid={invalid}
+      company={company} notes={notes} store={store} model="fcff" invalid={invalid}
       value={result?.value_per_share} upside={result?.upside} mos={result?.margin_of_safety}
       tvBadge={tv != null && tv > TV_WARN ? `Terminal value is ${fmtPct(tv, 0)} of EV` : null}
     />

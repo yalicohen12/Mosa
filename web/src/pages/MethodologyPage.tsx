@@ -77,6 +77,7 @@ export default function MethodologyPage() {
         </Section>
 
         <Section id="m-verdict" title="Margin of safety and the verdict">
+          <p>One number is Mosa&apos;s value: the DCF (or residual-income) value of the inputs on screen. It is called &ldquo;Mosa value&rdquo; with the default inputs and &ldquo;Your value&rdquo; once you edit them, and the header, Summary, chart line and verdict all use it. Other figures are named for what they are: the bear, base and bull scenario values, the scenario-weighted value, the Relative tab&apos;s DCF + multiples mix, and the Monte Carlo median.</p>
           <p>Margin of safety = 1 − price ÷ value. By default a company is shown as Undervalued at {fmtSignedPct(MOS_UNDERVALUED, 0)} or more, Overvalued at {fmtSignedPct(MOS_OVERVALUED, 0).replace('-', '−')} or less, and Fair in between. These are display thresholds for orientation, not buy or sell signals. When data quality is low, the verdict is marked low-confidence or withheld.</p>
         </Section>
 

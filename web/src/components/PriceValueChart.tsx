@@ -9,7 +9,8 @@ const position = (p: number, bear: number, bull: number) =>
   p > bull ? 'the price is above even the bull case' : p < bear ? 'the price is below even the bear case' : 'the price sits inside the range'
 
 /** Memoised: re-renders when the live value changes, not on every slider frame (#77). */
-export const PriceValueChart = memo(function PriceValueChart({ company, live, label = 'DCF' }: { company: AnyReady; live?: number; label?: string }) {
+/** `label` is the headline value's canonical name (mosaValue.valueName): "Mosa value" or "Your value". */
+export const PriceValueChart = memo(function PriceValueChart({ company, live, label = 'Mosa value' }: { company: AnyReady; live?: number; label?: string }) {
   const t = useChartTheme()
   const compact = useCompact()
   const height = chartHeight(compact)
@@ -28,8 +29,8 @@ export const PriceValueChart = memo(function PriceValueChart({ company, live, la
     <ChartFrame
       chartRef={ref} option={option} title="Price vs value" sub="5y weekly" height={height} status={company.price_history.length ? 'ready' : 'empty'}
       message="No price history for this ticker."
-      aria={`Price history against bear ${fmtUsd(sv.bear, 0)}, base ${fmtUsd(sv.base, 0)} and bull ${fmtUsd(sv.bull, 0)} values for ${company.ticker}; current price ${fmtUsd(company.price)}${live != null ? `, your ${label} value ${fmtUsd(live, 0)}` : ''}`}
-      summary={<>Price {fmtUsd(company.price, 0)} against a bear-to-bull range of {fmtUsd(sv.bear, 0)} to {fmtUsd(sv.bull, 0)}{live != null && <>; your {label} value {fmtUsd(live, 0)}</>}; {position(company.price, sv.bear, sv.bull)}.</>}
+      aria={`Price history against bear ${fmtUsd(sv.bear, 0)}, base ${fmtUsd(sv.base, 0)} and bull ${fmtUsd(sv.bull, 0)} values for ${company.ticker}; current price ${fmtUsd(company.price)}${live != null ? `, ${label.toLowerCase()} ${fmtUsd(live, 0)}` : ''}`}
+      summary={<>Price {fmtUsd(company.price, 0)} against a bear-to-bull range of {fmtUsd(sv.bear, 0)} to {fmtUsd(sv.bull, 0)}{live != null && <>; {label.toLowerCase()} {fmtUsd(live, 0)}</>}; {position(company.price, sv.bear, sv.bull)}.</>}
       table={table}
     />
   )

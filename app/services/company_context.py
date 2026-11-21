@@ -218,7 +218,7 @@ class CompanyContextService:
                          "ebit_margin": i.ebit / rev if rev and i.ebit is not None else None,
                          "fcf": c.fcf / 1e6 if c.fcf is not None else None, "capex_pct": c.capex / rev if rev and c.capex is not None else None,
                          "da_pct": i.da / rev if rev and i.da is not None else None})
-        payload = {"status": "ready", **meta, "price_history": weekly, "history": hist, "data_quality": dq + ddq,
+        payload = {"status": "ready", "model": "fcff", **meta, "price_history": weekly, "history": hist, "data_quality": dq + ddq,
                    "default_assumptions": sc.model_dump(), "default_provenance": prov, "scenario_values": sv,
                    "limits": {k: list(v) for k, v in LIMITS.items()}, "min_wacc_spread": MIN_SPREAD}
         return Ctx(base, payload)

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -30,7 +31,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="Mosa", lifespan=lifespan)
+def _operation_id(route: APIRoute) -> str:
+    """OpenAPI operationId = the handler name (unique, checked by the client generator): readable generated client names."""
+    return route.name
+
+
+app = FastAPI(title="Mosa", lifespan=lifespan, generate_unique_id_function=_operation_id)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
 app.add_middleware(BodySizeLimit)  # 413 over 64 kB (#36)
 errors.install(app)

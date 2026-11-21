@@ -11,6 +11,7 @@ from app.engine.residual_income import RIAssumptions
 from app.engine.schemas import ScenarioSet
 
 Severity = Literal["info", "warn", "critical"]
+MultipleKey = Literal["pe", "pb", "ptbv", "ps", "ev_sales", "ev_ebitda", "ev_ebit", "ev_fcf"]
 
 
 class Strict(BaseModel):
@@ -31,11 +32,11 @@ class Reliability(Strict):
 
 
 class ScenarioValues(Strict):
-    """$/share for each default scenario and the 25/50/25 weighted value; null when not finite."""
-    bear: float | None
-    base: float | None
-    bull: float | None
-    blended: float | None
+    """$/share for each default scenario and the 25/50/25 weighted value (reliability flags a non-finite one as unusable)."""
+    bear: float
+    base: float
+    bull: float
+    blended: float
 
 
 class HistoryRow(Strict):
@@ -83,7 +84,7 @@ class DataVersion(Strict):
 
 class CompanyMeta(Strict):
     ticker: str
-    name: str | None
+    name: str
     sector: str | None
     industry: str | None
     sector_model: str
@@ -97,6 +98,7 @@ class CompanyMeta(Strict):
 class CompanyReady(CompanyMeta):
     """A company valued with the FCFF DCF."""
     status: Literal["ready"]
+    model: Literal["fcff"]
     price_history: list[tuple[str, float]]  # weekly [date, close]
     history: list[HistoryRow]
     data_quality: list[DataQualityNote]
@@ -149,7 +151,7 @@ class Range(Strict):
 
 
 class RangeWithBasis(Range):
-    basis: list[str]  # the core multiples the median was taken over
+    basis: list[MultipleKey]  # the core multiples the median was taken over
 
 
 class MultipleStats(Strict):

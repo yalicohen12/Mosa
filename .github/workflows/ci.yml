@@ -27,7 +27,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m pytest -q -m "not network"
-      - name: OpenAPI schema is committed and current (ADR 020)
+      - name: API contract (openapi.json and the generated web client) is committed and current (ADR 020)
         if: matrix.python == '3.14'
         run: python scripts/export_openapi.py --check
 

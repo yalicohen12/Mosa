@@ -643,15 +643,8 @@
             "type": "string"
           },
           "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "title": "Name",
+            "type": "string"
           },
           "price": {
             "title": "Price",
@@ -819,16 +812,14 @@
             "title": "Min Wacc Spread",
             "type": "number"
           },
+          "model": {
+            "const": "fcff",
+            "title": "Model",
+            "type": "string"
+          },
           "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "title": "Name",
+            "type": "string"
           },
           "price": {
             "title": "Price",
@@ -905,6 +896,7 @@
           "latest_filing",
           "data_version",
           "status",
+          "model",
           "price_history",
           "history",
           "data_quality",
@@ -2745,6 +2737,16 @@
         "properties": {
           "basis": {
             "items": {
+              "enum": [
+                "pe",
+                "pb",
+                "ptbv",
+                "ps",
+                "ev_sales",
+                "ev_ebitda",
+                "ev_ebit",
+                "ev_fcf"
+              ],
               "type": "string"
             },
             "title": "Basis",
@@ -3364,51 +3366,23 @@
       },
       "ScenarioValues": {
         "additionalProperties": false,
-        "description": "$/share for each default scenario and the 25/50/25 weighted value; null when not finite.",
+        "description": "$/share for each default scenario and the 25/50/25 weighted value (reliability flags a non-finite one as unusable).",
         "properties": {
           "base": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Base"
+            "title": "Base",
+            "type": "number"
           },
           "bear": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bear"
+            "title": "Bear",
+            "type": "number"
           },
           "blended": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Blended"
+            "title": "Blended",
+            "type": "number"
           },
           "bull": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bull"
+            "title": "Bull",
+            "type": "number"
           }
         },
         "required": [
@@ -4304,7 +4278,7 @@
   "paths": {
     "/api/baserates": {
       "get": {
-        "operationId": "baserate_api_baserates_get",
+        "operationId": "baserate",
         "parameters": [
           {
             "in": "query",
@@ -4394,7 +4368,7 @@
     },
     "/api/companies/{ticker}": {
       "get": {
-        "operationId": "company_api_companies__ticker__get",
+        "operationId": "company",
         "parameters": [
           {
             "in": "path",
@@ -4423,7 +4397,7 @@
                       "$ref": "#/components/schemas/CompanyUnsupported"
                     }
                   ],
-                  "title": "Response Company Api Companies  Ticker  Get"
+                  "title": "Response Company"
                 }
               }
             },
@@ -4445,7 +4419,7 @@
     },
     "/api/companies/{ticker}/baserates": {
       "get": {
-        "operationId": "company_baserates_api_companies__ticker__baserates_get",
+        "operationId": "company_baserates",
         "parameters": [
           {
             "in": "path",
@@ -4488,7 +4462,7 @@
     },
     "/api/companies/{ticker}/financials": {
       "get": {
-        "operationId": "financials_api_companies__ticker__financials_get",
+        "operationId": "financials",
         "parameters": [
           {
             "in": "path",
@@ -4531,7 +4505,7 @@
     },
     "/api/companies/{ticker}/montecarlo": {
       "post": {
-        "operationId": "mc_api_companies__ticker__montecarlo_post",
+        "operationId": "mc",
         "parameters": [
           {
             "in": "path",
@@ -4582,7 +4556,7 @@
     "/api/companies/{ticker}/montecarlo/defaults": {
       "post": {
         "description": "Default distributions + correlations centred on the given assumptions (to populate the editor).",
-        "operationId": "mc_defaults_api_companies__ticker__montecarlo_defaults_post",
+        "operationId": "mc_defaults",
         "parameters": [
           {
             "in": "path",
@@ -4632,7 +4606,7 @@
     },
     "/api/companies/{ticker}/peers": {
       "get": {
-        "operationId": "get_peers_api_companies__ticker__peers_get",
+        "operationId": "get_peers",
         "parameters": [
           {
             "in": "path",
@@ -4670,7 +4644,7 @@
         "summary": "Get Peers"
       },
       "put": {
-        "operationId": "put_peers_api_companies__ticker__peers_put",
+        "operationId": "put_peers",
         "parameters": [
           {
             "in": "path",
@@ -4779,7 +4753,7 @@
     "/api/companies/{ticker}/relative": {
       "get": {
         "description": "Defaults only: the DCF side is the default bear/base/bull scenario values. POST uses the user's live assumptions.",
-        "operationId": "relative_view_api_companies__ticker__relative_get",
+        "operationId": "relative_view",
         "parameters": [
           {
             "in": "path",
@@ -4817,7 +4791,7 @@
                       "$ref": "#/components/schemas/RelativeNotReady"
                     }
                   ],
-                  "title": "Response Relative View Api Companies  Ticker  Relative Get"
+                  "title": "Response Relative View"
                 }
               }
             },
@@ -4838,7 +4812,7 @@
       },
       "post": {
         "description": "Same view, with the DCF (or RI) side valued from the user's live assumptions. Peers and history stay cached;\nonly one valuation runs per request.",
-        "operationId": "relative_live_api_companies__ticker__relative_post",
+        "operationId": "relative_live",
         "parameters": [
           {
             "in": "path",
@@ -4874,7 +4848,7 @@
                       "$ref": "#/components/schemas/RelativeNotReady"
                     }
                   ],
-                  "title": "Response Relative Live Api Companies  Ticker  Relative Post"
+                  "title": "Response Relative Live"
                 }
               }
             },
@@ -4896,7 +4870,7 @@
     },
     "/api/companies/{ticker}/scenarios": {
       "get": {
-        "operationId": "list_scenarios_api_companies__ticker__scenarios_get",
+        "operationId": "list_scenarios",
         "parameters": [
           {
             "in": "path",
@@ -4917,7 +4891,7 @@
                   "items": {
                     "$ref": "#/components/schemas/ScenarioOut"
                   },
-                  "title": "Response List Scenarios Api Companies  Ticker  Scenarios Get",
+                  "title": "Response List Scenarios",
                   "type": "array"
                 }
               }
@@ -4941,7 +4915,7 @@
         ]
       },
       "post": {
-        "operationId": "create_scenario_api_companies__ticker__scenarios_post",
+        "operationId": "create_scenario",
         "parameters": [
           {
             "in": "path",
@@ -4997,7 +4971,7 @@
     },
     "/api/companies/{ticker}/sensitivity": {
       "post": {
-        "operationId": "sens_api_companies__ticker__sensitivity_post",
+        "operationId": "sens",
         "parameters": [
           {
             "in": "path",
@@ -5047,7 +5021,7 @@
     },
     "/api/companies/{ticker}/snapshots": {
       "get": {
-        "operationId": "list_snapshots_api_companies__ticker__snapshots_get",
+        "operationId": "list_snapshots",
         "parameters": [
           {
             "in": "path",
@@ -5080,7 +5054,7 @@
                   "items": {
                     "$ref": "#/components/schemas/SnapshotOut"
                   },
-                  "title": "Response List Snapshots Api Companies  Ticker  Snapshots Get",
+                  "title": "Response List Snapshots",
                   "type": "array"
                 }
               }
@@ -5104,7 +5078,7 @@
         ]
       },
       "post": {
-        "operationId": "create_snapshot_api_companies__ticker__snapshots_post",
+        "operationId": "create_snapshot",
         "parameters": [
           {
             "in": "path",
@@ -5157,7 +5131,7 @@
     },
     "/api/companies/{ticker}/valuation": {
       "post": {
-        "operationId": "valuation_api_companies__ticker__valuation_post",
+        "operationId": "valuation",
         "parameters": [
           {
             "in": "path",
@@ -5203,7 +5177,7 @@
                       "$ref": "#/components/schemas/RIResult"
                     }
                   ],
-                  "title": "Response Valuation Api Companies  Ticker  Valuation Post"
+                  "title": "Response Valuation"
                 }
               }
             },
@@ -5225,7 +5199,7 @@
     },
     "/api/health": {
       "get": {
-        "operationId": "health_api_health_get",
+        "operationId": "health",
         "responses": {
           "200": {
             "content": {
@@ -5243,7 +5217,7 @@
     },
     "/api/scenarios/{scenario_id}": {
       "delete": {
-        "operationId": "delete_scenario_api_scenarios__scenario_id__delete",
+        "operationId": "delete_scenario",
         "parameters": [
           {
             "in": "path",
@@ -5280,7 +5254,7 @@
         ]
       },
       "put": {
-        "operationId": "update_scenario_api_scenarios__scenario_id__put",
+        "operationId": "update_scenario",
         "parameters": [
           {
             "in": "path",
@@ -5339,7 +5313,7 @@
     },
     "/api/snapshots/{snapshot_id}/rerun": {
       "post": {
-        "operationId": "rerun_snapshot_api_snapshots__snapshot_id__rerun_post",
+        "operationId": "rerun_snapshot",
         "parameters": [
           {
             "in": "path",
@@ -5381,7 +5355,7 @@
     "/api/system/status": {
       "get": {
         "description": "Depends on the container so its services (and their caches) exist before the registry is read.",
-        "operationId": "status_api_system_status_get",
+        "operationId": "status",
         "responses": {
           "200": {
             "content": {
@@ -5399,7 +5373,7 @@
     },
     "/api/tickers/search": {
       "get": {
-        "operationId": "search_api_tickers_search_get",
+        "operationId": "search",
         "parameters": [
           {
             "in": "query",
@@ -5433,7 +5407,7 @@
                   "items": {
                     "$ref": "#/components/schemas/TickerHit"
                   },
-                  "title": "Response Search Api Tickers Search Get",
+                  "title": "Response Search",
                   "type": "array"
                 }
               }
@@ -5456,7 +5430,7 @@
     },
     "/api/watchlist": {
       "get": {
-        "operationId": "get_watchlist_api_watchlist_get",
+        "operationId": "get_watchlist",
         "responses": {
           "200": {
             "content": {
@@ -5477,7 +5451,7 @@
     },
     "/api/watchlist/{ticker}": {
       "delete": {
-        "operationId": "remove_from_watchlist_api_watchlist__ticker__delete",
+        "operationId": "remove_from_watchlist",
         "parameters": [
           {
             "in": "path",
@@ -5514,7 +5488,7 @@
         ]
       },
       "put": {
-        "operationId": "add_to_watchlist_api_watchlist__ticker__put",
+        "operationId": "add_to_watchlist",
         "parameters": [
           {
             "in": "path",
@@ -5563,7 +5537,7 @@
     },
     "/api/watchlist/{ticker}/seen": {
       "post": {
-        "operationId": "mark_watchlist_seen_api_watchlist__ticker__seen_post",
+        "operationId": "mark_watchlist_seen",
         "parameters": [
           {
             "in": "path",

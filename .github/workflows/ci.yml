@@ -88,6 +88,7 @@ jobs:
           asset=$(curl -fs localhost:8000/ | grep -oE '/assets/[^"]+[.]js' | head -1)
           echo "asset: $asset"
           curl -fsI "localhost:8000$asset" | grep -qi 'cache-control: public, max-age=31536000, immutable'
+          curl -fsI -H 'accept-encoding: br' "localhost:8000$asset" | grep -qi '^content-encoding: br'
           test "$(docker exec mosa id -u)" != 0
       - name: Container logs
         if: always()

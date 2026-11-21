@@ -1,5 +1,6 @@
 """Run: .venv/bin/uvicorn app.main:app --reload  ->  http://localhost:8000 (API docs at /docs)"""
 import logging
+import mimetypes
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -11,8 +12,9 @@ from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import PlainTextResponse
+from starlette.responses import FileResponse, PlainTextResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app import config
@@ -87,6 +89,9 @@ configure_logging(get_settings().log_level, get_settings().log_format)
 app = FastAPI(title="Mosa", lifespan=lifespan, generate_unique_id_function=_operation_id)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
 app.add_middleware(BodySizeLimit)  # 413 over 64 kB (#36)
+# Dynamic responses (API JSON) over 1 kB are gzipped (#75). Pre-encoded assets (Content-Encoding already set) and
+# event streams (MCP) pass through untouched. Level 6: most of level 9's ratio at a fraction of the CPU.
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 app.add_middleware(RequestContext)  # outermost: X-Request-ID and Server-Timing even on 400/413 from the guards above (#43)
 errors.install(app)
 app.include_router(router)
@@ -134,6 +139,8 @@ class SPAFiles(StaticFiles):
     """Client-side routes (/c/AAPL/dcf) have no file on disk: serve index.html so refresh and shared links work.
     Other misses stay 404: after a redeploy, a stale tab's removed lazy chunk must get a 404, not index.html as JS."""
     async def get_response(self, path, scope):
+        if pre := self._precompressed(path, scope):
+            return pre
         try:
             r = await super().get_response(path, scope)
         except StarletteHTTPException as e:
@@ -142,8 +149,28 @@ class SPAFiles(StaticFiles):
                 r.headers["Cache-Control"] = NO_CACHE
                 return r
             raise
+        # Vary: Accept-Encoding on the identity response comes from GZipMiddleware, which adds it for compressible types
         r.headers["Cache-Control"] = IMMUTABLE if path.lstrip("/").startswith("assets/") else NO_CACHE
         return r
+
+    def _precompressed(self, path: str, scope: Scope) -> Response | None:
+        """A hashed asset's build-time .br/.gz sibling (web/scripts/precompress.mjs), if the client accepts it (#75)."""
+        rel = path.lstrip("/")
+        if not rel.startswith("assets/") or scope.get("method") not in ("GET", "HEAD"):
+            return None
+        accept = next((v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"accept-encoding"), "")
+        accepted = {t.split(";")[0].strip().lower() for t in accept.split(",")}
+        full, st = self.lookup_path(rel)
+        if st is None:
+            return None
+        for enc, ext in (("br", ".br"), ("gzip", ".gz")):
+            if enc in accepted:
+                variant, vst = self.lookup_path(rel + ext)
+                if vst is not None:
+                    media = mimetypes.guess_type(full)[0] or "application/octet-stream"  # the original's type, not .br's
+                    return FileResponse(variant, media_type=media, stat_result=vst,
+                                        headers={"Content-Encoding": enc, "Vary": "Accept-Encoding", "Cache-Control": IMMUTABLE})
+        return None
 
 
 # Vite puts a content hash in every /assets/ file name, so a name never changes meaning: cache it for a year.

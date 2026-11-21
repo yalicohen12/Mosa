@@ -3,25 +3,33 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api import routes
+from app.data.errors import NoFinancials, TickerNotFound
 from app.data.models import Bar, PriceHistory
 from app.main import app
+from app.services.company_context import reliability
 from tests.engine.test_defaults import company
+from tests.fakes import FakeMarketData, injected
 
 client = TestClient(app)
 
 
+F = company(0.06, 0.2)
+
+
+def _fund(t: str):
+    if t == "NOPE":
+        raise TickerNotFound("NOPE")
+    return F
+
+
 @pytest.fixture(autouse=True)
-def fake_data(monkeypatch):
-    routes._ctx.clear()
-    f = company(0.06, 0.2)
+def fake_data():
     bars = [Bar(date=date(2021, 1, 1).fromordinal(date(2021, 1, 1).toordinal() + i), open=50, high=50, low=50, close=50 + i * 0.01, adj_close=50, volume=1)
             for i in range(1500)]
     px = PriceHistory(ticker="T", bars=bars, last_price=60.0, last_date=bars[-1].date, sector="Tech", industry="Software")
-    monkeypatch.setattr(routes.service, "get_fundamentals", lambda t: f if t != "NOPE" else (_ for _ in ()).throw(routes.TickerNotFound("NOPE")))
-    monkeypatch.setattr(routes.prices, "get_prices", lambda t: px)
-    monkeypatch.setattr(routes.macro_mod, "get_macro", lambda: (_ for _ in ()).throw(routes.DataError("x")))
-    monkeypatch.setattr(routes.beta_mod, "compute_beta", lambda t: (_ for _ in ()).throw(routes.InsufficientHistory("x")))
+    market = FakeMarketData(_fund, lambda t: px)
+    with injected(app, market):
+        yield market
 
 
 def test_company_valuation_sensitivity_flow():
@@ -72,32 +80,32 @@ def test_montecarlo_endpoints():
     assert client.post("/api/companies/T/montecarlo", json={"assumptions": a, "n": 10}).status_code == 422  # n >= 500
 
 
-def test_foreign_filer_is_unsupported_not_error(monkeypatch):
+def test_foreign_filer_is_unsupported_not_error(fake_data):
     def nofin(t):
-        raise routes.NoFinancials("TSM: no us-gaap facts")
-    monkeypatch.setattr(routes.service, "get_fundamentals", nofin)
-    monkeypatch.setattr(routes.edgar, "resolve_ticker", lambda t: (1, "Taiwan Semi"))
+        raise NoFinancials("TSM: no us-gaap facts")
+    fake_data.set_fundamentals(nofin)
+    fake_data.names["TSM"] = "Taiwan Semi"
     r = client.get("/api/companies/TSM")
     assert r.status_code == 200 and r.json()["status"] == "unsupported" and "IFRS" in r.json()["reason"] and r.json()["name"] == "Taiwan Semi"
     assert client.post("/api/companies/TSM/valuation", json={"assumptions": {}}).status_code == 422
 
 
-def test_no_revenue_is_unsupported(monkeypatch):
-    f = routes.service.get_fundamentals("T").model_copy(update={"ttm": None, "annual": []})
-    monkeypatch.setattr(routes.service, "get_fundamentals", lambda t: f)
+def test_no_revenue_is_unsupported(fake_data):
+    f = F.model_copy(update={"ttm": None, "annual": []})
+    fake_data.set_fundamentals(lambda t: f)
     r = client.get("/api/companies/T").json()
     assert r["status"] == "unsupported" and "revenue" in r["reason"]
 
 
 def test_reliability_rules():
     ok = {"scenario_values": {"bear": 5, "base": 10, "bull": 15}, "data_quality": [], "history": [{"ebit_margin": 0.1}]}
-    assert routes.reliability(ok) == {"level": "ok", "reasons": []}
-    assert routes.reliability({**ok, "data_quality": [{"severity": "critical", "msg": "missing:capex"}]})["level"] == "low"
+    assert reliability(ok) == {"level": "ok", "reasons": []}
+    assert reliability({**ok, "data_quality": [{"severity": "critical", "msg": "missing:capex"}]})["level"] == "low"
     neg = {**ok, "scenario_values": {"bear": -5, "base": -1, "bull": 3}}
-    assert routes.reliability(neg)["level"] == "unusable"  # profitable, base <= 0
-    assert routes.reliability({**neg, "history": [{"ebit_margin": -0.1}]})["level"] == "low"
-    assert routes.reliability({**ok, "scenario_values": {"bear": 12, "base": 10, "bull": 15}})["level"] == "low"
-    assert routes.reliability({**ok, "scenario_values": {"bear": 5, "base": float("nan"), "bull": 15}})["level"] == "unusable"
+    assert reliability(neg)["level"] == "unusable"  # profitable, base <= 0
+    assert reliability({**neg, "history": [{"ebit_margin": -0.1}]})["level"] == "low"
+    assert reliability({**ok, "scenario_values": {"bear": 12, "base": 10, "bull": 15}})["level"] == "low"
+    assert reliability({**ok, "scenario_values": {"bear": 5, "base": float("nan"), "bull": 15}})["level"] == "unusable"
 
 
 def test_payload_has_reliability():

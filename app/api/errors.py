@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from app.core.errors import DomainError
 from app.data.errors import DataError, NoFinancials, TickerNotFound
 
 RETRYABLE = {"edgar_unavailable", "price_unavailable", "macro_unavailable", "data_error", "internal"}
@@ -40,6 +41,18 @@ async def _http_handler(request: Request, exc: HTTPException) -> JSONResponse:
     return JSONResponse(_body(exc.detail, code, msg, retryable), status_code=exc.status_code, headers=getattr(exc, "headers", None))
 
 
+_DOMAIN_STATUS = {"invalid": 422, "not_found": 404, "conflict": 409}
+
+
+async def _domain_handler(request: Request, exc: DomainError) -> JSONResponse:
+    """Services raise domain errors (no HTTP); the status comes from the error's kind."""
+    return await _http_handler(request, ApiError(_DOMAIN_STATUS[exc.kind], exc.code, exc.message))
+
+
+async def _data_handler(request: Request, exc: DataError) -> JSONResponse:
+    return await _http_handler(request, from_data_error(exc))
+
+
 async def _validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     errs = jsonable_encoder(exc.errors())
     first = errs[0].get("msg", "invalid input") if errs else "invalid input"
@@ -52,5 +65,7 @@ async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
 
 def install(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, _http_handler)
+    app.add_exception_handler(DomainError, _domain_handler)
+    app.add_exception_handler(DataError, _data_handler)
     app.add_exception_handler(RequestValidationError, _validation_handler)
     app.add_exception_handler(Exception, _unhandled)

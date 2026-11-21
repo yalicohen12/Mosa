@@ -1,21 +1,16 @@
 """Snapshot controller (ADR 019): HTTP shapes and wiring only; rules live in SnapshotService, SQL in SnapshotRepository."""
-import math
-from dataclasses import asdict
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel, Field
 
 from app import config
-from app.api import routes
+from app.api.deps import Companies
 from app.api.errors import ApiError
-from app.engine import residual_income as ri_eng
-from app.engine.dcf import value
-from app.engine.residual_income import RIAssumptions
-from app.engine.schemas import Assumptions
 from app.repositories.snapshots import SnapshotAssumptions, SnapshotRecord, SnapshotRepository
-from app.services.rerun import CannotRerun, Current, RerunService, SnapshotNotFound
-from app.services.snapshots import SnapshotService, Valued
+from app.services.company_adapters import CompanyValuator
+from app.services.rerun import CannotRerun, RerunService, SnapshotNotFound
+from app.services.snapshots import SnapshotService
 
 router = APIRouter(prefix="/api", tags=["snapshots"])
 Ticker = Annotated[str, Path(pattern=r"^[A-Za-z][A-Za-z0-9.\-]{0,9}$")]
@@ -46,46 +41,12 @@ class SnapshotOut(BaseModel):
         return cls(**r.model_dump(include=set(cls.model_fields)))
 
 
-class CompanyContextValuator:
-    """Adapter from the existing company context (routes._ready, in-process cache) to the service's Valuator protocol.
-    Moves into a CompanyContextService when the remaining routes are layered (#40)."""
-
-    def value(self, ticker: str, assumptions: SnapshotAssumptions) -> Valued:
-        c = routes._ready(ticker)
-        p = c.payload
-        if p.get("model") == "ri":
-            res = ri_eng.ri_value(c.base, routes._ri(assumptions), reverse=False)
-        elif isinstance(assumptions, Assumptions):
-            res = value(c.base, assumptions, reverse=False)
-        else:
-            raise ApiError(422, "invalid_assumptions", "DCF company: send DCF assumptions")
-        if not math.isfinite(res.value_per_share):
-            raise ApiError(422, "not_meaningful", "these assumptions give no finite value per share; nothing saved")
-        digest = {k: v for k, v in asdict(c.base).items() if v is None or isinstance(v, (str, int, float, bool))}
-        return Valued(value_per_share=float(res.value_per_share), price=p.get("price"), price_as_of=p.get("as_of"),
-                      data_version=_data_version(p), inputs_digest=digest)
-
-    def current(self, ticker: str) -> Current:
-        c = routes._ready(ticker)
-        p = c.payload
-        ri = p.get("model") == "ri"
-        d = p["default_assumptions"]["base"]
-        defaults = RIAssumptions.model_validate(d) if ri else Assumptions.model_validate(d)
-        return Current(model="ri" if ri else "dcf", base=c.base, defaults=defaults, price=p.get("price"),
-                       price_as_of=p.get("as_of"), data_version=_data_version(p))
+def snapshot_service(companies: Companies) -> SnapshotService:
+    return SnapshotService(SnapshotRepository(), CompanyValuator(companies), config.ENGINE_VERSION)
 
 
-def _data_version(p: dict) -> str:
-    last = (p.get("history") or [{}])[-1].get("label", "")
-    return f"n{config.NORMALIZER_VERSION}:{last}:{p.get('as_of')}"
-
-
-def snapshot_service() -> SnapshotService:
-    return SnapshotService(SnapshotRepository(), CompanyContextValuator(), config.ENGINE_VERSION)
-
-
-def rerun_service() -> RerunService:
-    return RerunService(SnapshotRepository(), CompanyContextValuator())
+def rerun_service(companies: Companies) -> RerunService:
+    return RerunService(SnapshotRepository(), CompanyValuator(companies))
 
 
 Service = Annotated[SnapshotService, Depends(snapshot_service)]

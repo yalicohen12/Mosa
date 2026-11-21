@@ -5,16 +5,16 @@ import time
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.api import routes
+from app.api.deps import Companies
 from app.api.errors import ApiError
 from app.data import multiples, peers, prices, service
-from app.data.errors import DataError
 from app.engine import relative
 from app.engine import residual_income as ri_eng
 from app.engine.dcf import value
 from app.engine.schemas import Assumptions
 from app.engine.ri_defaults import ri_base_from_financials
 from app.engine.inputs import base_from_fundamentals, ttm_metrics
+from app.services.company_context import ri_assumptions
 
 router = APIRouter(prefix="/api")
 TTL = 3600
@@ -83,9 +83,7 @@ def _cached(t: str, ri: bool) -> dict:
     if hit is None or time.time() - hit[0] > TTL:
         try:
             hit = _cache[t] = (time.time(), (_build_ri if ri else _build)(t))
-        except DataError as e:
-            raise routes._http(e) from e
-        except ValueError as e:
+        except ValueError as e:  # data errors propagate to the global handler (404/503)
             raise ApiError(422, "invalid_data", str(e)) from e
     return hit[1]
 
@@ -115,10 +113,10 @@ def _not_ready(ctx) -> dict:
 
 
 @router.get("/companies/{ticker}/relative")
-def relative_view(ticker: str, dcf_weight: float = Query(0.5, ge=0, le=1)):
+def relative_view(ticker: str, companies: Companies, dcf_weight: float = Query(0.5, ge=0, le=1)):
     """Defaults only: the DCF side is the default bear/base/bull scenario values. POST uses the user's live assumptions."""
     t = ticker.upper()
-    ctx = routes._get(t)  # also gives the unsupported-sector payload and the DCF scenario values
+    ctx = companies.get(t)  # also gives the unsupported-sector payload and the DCF scenario values
     if ctx.payload["status"] != "ready":
         return _not_ready(ctx)
     ri = ctx.payload.get("model") == "ri"  # financials: P/E, P/B, P/TBV; dcf_weight is the residual-income weight
@@ -127,16 +125,16 @@ def relative_view(ticker: str, dcf_weight: float = Query(0.5, ge=0, le=1)):
 
 
 @router.post("/companies/{ticker}/relative")
-def relative_live(ticker: str, req: RelativeRequest):
+def relative_live(ticker: str, req: RelativeRequest, companies: Companies):
     """Same view, with the DCF (or RI) side valued from the user's live assumptions. Peers and history stay cached;
     only one valuation runs per request."""
     t = ticker.upper()
-    ctx = routes._get(t)
+    ctx = companies.get(t)
     if ctx.payload["status"] != "ready":
         return _not_ready(ctx)
     ri = ctx.payload.get("model") == "ri"
     if ri:
-        mid = ri_eng.ri_value(ctx.base, routes._ri(req.assumptions), reverse=False).value_per_share
+        mid = ri_eng.ri_value(ctx.base, ri_assumptions(req.assumptions), reverse=False).value_per_share
     else:
         if not isinstance(req.assumptions, Assumptions):
             raise ApiError(422, "invalid_input", "DCF company: send DCF assumptions")
@@ -147,20 +145,17 @@ def relative_live(ticker: str, req: RelativeRequest):
 
 
 @router.get("/companies/{ticker}/peers")
-def get_peers(ticker: str):
+def get_peers(ticker: str, companies: Companies):
     t = ticker.upper()
-    model = "residual_income" if routes._get(t).payload.get("model") == "ri" else "fcff"
-    try:
-        r = peers.resolve(t, model)
-    except DataError as e:
-        raise routes._http(e) from e
+    model = "residual_income" if companies.get(t).is_ri else "fcff"
+    r = peers.resolve(t, model)
     return {"source": r["source"], "tickers": [x["ticker"] for x in r["rows"]], "skipped": r["skipped"], "override": peers.get_override(t)}
 
 
 @router.put("/companies/{ticker}/peers")
-def put_peers(ticker: str, body: PeersBody):
+def put_peers(ticker: str, body: PeersBody, companies: Companies):
     t = ticker.upper()
-    routes._get(t)  # unknown ticker -> 404 before anything is written to peers.json
+    companies.get(t)  # unknown ticker -> 404 before anything is written to peers.json
     try:
         saved = peers.set_override(t, body.tickers)
     except ValueError as e:

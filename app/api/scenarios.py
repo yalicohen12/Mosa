@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Response
 from pydantic import BaseModel, Field
 
-from app.api import routes
+from app.api.deps import Companies
 from app.api.errors import ApiError
 from app.engine.residual_income import RIAssumptions
 from app.repositories.scenarios import DuplicateName, ScenarioRecord, ScenarioRepository
@@ -47,9 +47,9 @@ def scenario_service() -> ScenarioService:
 Service = Annotated[ScenarioService, Depends(scenario_service)]
 
 
-def _check_model(ticker: str, a: SnapshotAssumptions) -> None:
+def _check_model(companies: Companies, ticker: str, a: SnapshotAssumptions) -> None:
     """Scenarios must match the company's model (DCF vs residual income), or loading one later would fail."""
-    is_ri = routes._ready(ticker).payload.get("model") == "ri"
+    is_ri = companies.ready(ticker).is_ri
     if is_ri != isinstance(a, RIAssumptions):
         raise ApiError(422, "invalid_assumptions", f"{ticker.upper()} uses the {'residual income' if is_ri else 'DCF'} model")
 
@@ -65,8 +65,8 @@ def list_scenarios(ticker: Ticker, svc: Service) -> list[ScenarioOut]:
 
 @router.post("/companies/{ticker}/scenarios", response_model=ScenarioOut, status_code=201,
              responses={409: {"description": "duplicate name"}})
-def create_scenario(ticker: Ticker, req: ScenarioCreate, svc: Service) -> ScenarioOut:
-    _check_model(ticker, req.assumptions)
+def create_scenario(ticker: Ticker, req: ScenarioCreate, svc: Service, companies: Companies) -> ScenarioOut:
+    _check_model(companies, ticker, req.assumptions)
     try:
         return ScenarioOut.of(svc.create(ticker, req.name, req.assumptions))
     except DuplicateName as e:
@@ -76,10 +76,10 @@ def create_scenario(ticker: Ticker, req: ScenarioCreate, svc: Service) -> Scenar
 
 
 @router.put("/scenarios/{scenario_id}", response_model=ScenarioOut, responses={404: {}, 409: {"description": "duplicate name"}})
-def update_scenario(scenario_id: ScenarioId, req: ScenarioUpdate, svc: Service) -> ScenarioOut:
+def update_scenario(scenario_id: ScenarioId, req: ScenarioUpdate, svc: Service, companies: Companies) -> ScenarioOut:
     try:
         if req.assumptions is not None:
-            _check_model(svc.get(scenario_id).ticker, req.assumptions)
+            _check_model(companies, svc.get(scenario_id).ticker, req.assumptions)
         return ScenarioOut.of(svc.update(scenario_id, req.name, req.assumptions))
     except ScenarioNotFound as e:
         raise ApiError(404, "not_found", "scenario not found") from e

@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel
 
-from app.api import routes
+from app.api.deps import Companies
 from app.services.baserates import MIN_N, BaseRateService, CompanyRates, Rate
 from app.universe import baserates
 from app.universe.repository import UniverseRepository
@@ -81,9 +81,9 @@ def baserate(svc: Service, metric: Metric, bucket: Bucket | None = None,
 
 
 @router.get("/companies/{ticker}/baserates", response_model=CompanyBaseRatesOut)
-def company_baserates(ticker: Ticker, svc: Service) -> CompanyBaseRatesOut:
-    c = routes._ready(ticker)  # adapter to the existing company context; moves into a company service with #40
-    if c.payload.get("model") == "ri":
+def company_baserates(ticker: Ticker, svc: Service, companies: Companies) -> CompanyBaseRatesOut:
+    c = companies.ready(ticker)
+    if c.is_ri:
         return CompanyBaseRatesOut(available=False, reason="not_applicable_financials")
     revenue_usd = getattr(c.base, "revenue_ttm", 0.0) * 1e6  # BaseInputs is in $M
     r: CompanyRates = svc.for_company(revenue_usd, c.payload.get("sic"))

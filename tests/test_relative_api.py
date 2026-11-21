@@ -3,24 +3,26 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api import relative as rapi, routes
-from app.data import peers
+from app.api import relative as rapi
+from app.data import peers, prices, service
+from app.data.errors import EdgarUnavailable, TickerNotFound
 from app.data.models import Bar, FinPeriod, Financials, PriceHistory
 from app.main import app
 from tests.engine.test_defaults import company
+from tests.fakes import FakeMarketData, injected
 
 client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
 def fake_data(monkeypatch):
-    routes._ctx.clear(); rapi._cache.clear(); peers._row_cache.clear()
+    rapi._cache.clear(); peers._row_cache.clear()
     f = company(0.06, 0.2)
     kinds = {"T": "fcff", **{k: "residual_income" for k in ("FIN", "FIN2", "FIN3", "FIN4")}}
 
     def fund(t):
         if t == "NOPE":
-            raise routes.TickerNotFound(t)
+            raise TickerNotFound(t)
         fin = Financials(annual=[FinPeriod(label=f"FY{y}", fiscal_year=y, equity_common=1e10, tangible_equity=8e9, net_income_common=1.2e9, diluted_shares=1e8,
                                            dividends_common=3e8) for y in (2022, 2023, 2024)]) if kinds.get(t) == "residual_income" else None
         return f.model_copy(update={"sector_model": kinds.get(t, "fcff"), "ticker": t, "financials": fin})
@@ -30,11 +32,13 @@ def fake_data(monkeypatch):
         bars = [Bar(date=date.fromordinal(date(2021, 1, 1).toordinal() + i), open=50, high=70, low=40, close=50 + i * 0.01, adj_close=50, volume=1) for i in range(n)]
         return PriceHistory(ticker=t, bars=bars, last_price=60.0 + (ord(t[0]) % 5), last_date=bars[-1].date, sector="Tech", industry="Software")
 
-    monkeypatch.setattr(routes.service, "get_fundamentals", fund)
-    monkeypatch.setattr(routes.prices, "get_prices", px)
-    monkeypatch.setattr(routes.macro_mod, "get_macro", lambda: (_ for _ in ()).throw(routes.DataError("x")))
-    monkeypatch.setattr(routes.beta_mod, "compute_beta", lambda t: (_ for _ in ()).throw(routes.InsufficientHistory("x")))
+    # relative and peer scoring still read app.data directly; they move behind repositories in the next #40 step
+    monkeypatch.setattr(service, "get_fundamentals", fund)
+    monkeypatch.setattr(prices, "get_prices", px)
     monkeypatch.setattr(peers, "candidates", lambda t: ["A", "B", "C", "D", "FIN", "NOPE"])
+    market = FakeMarketData(fund, px)
+    with injected(app, market):
+        yield market
 
 
 def test_relative_default_peers():
@@ -96,12 +100,12 @@ def test_peers_hardening(monkeypatch):
     assert client.put("/api/companies/NOPE/peers", json={"tickers": ["A"]}).status_code == 404
     assert peers.get_override("NOPE") is None  # nothing written for an unknown ticker
     assert client.put("/api/companies/T/peers", json={"tickers": [f"X{i}" for i in range(51)]}).status_code == 422
-    monkeypatch.setattr(peers, "resolve", lambda *a: (_ for _ in ()).throw(routes.EdgarUnavailable("down")))
+    monkeypatch.setattr(peers, "resolve", lambda *a: (_ for _ in ()).throw(EdgarUnavailable("down")))
     assert client.get("/api/companies/T/peers").status_code == 503
 
 
-def test_search_limits_and_host_allowlist(monkeypatch):
-    monkeypatch.setattr(routes.edgar, "list_tickers", lambda: [{"ticker": f"A{i}", "name": "Acme"} for i in range(100)])
+def test_search_limits_and_host_allowlist(fake_data):
+    fake_data.ticker_rows = [{"ticker": f"A{i}", "name": "Acme"} for i in range(100)]
     assert len(client.get("/api/tickers/search?q=a").json()) == 10
     for bad in ("limit=-1", "limit=0", "limit=51"):
         assert client.get(f"/api/tickers/search?q=a&{bad}").status_code == 422

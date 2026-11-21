@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import type { Scenario } from '../api/types'
 import { ApiError } from '../api/client'
@@ -37,6 +37,10 @@ import { parseSearch, type Origin } from '../urlstate'
 const MonteCarloTab = lazy(() => import('../components/MonteCarlo').then((m) => ({ default: m.MonteCarloTab })))
 const RelativeTab = lazy(() => import('../components/Relative').then((m) => ({ default: m.RelativeTab })))
 const FinancialsTab = lazy(() => import('../components/Financials').then((m) => ({ default: m.FinancialsTab })))
+
+const NO_ERRORS: Record<string, string> = {}
+/** Below-the-fold result tables skip layout and paint until scrolled near (#77); the intrinsic size keeps the scrollbar stable. */
+const BELOW_FOLD = '[content-visibility:auto] [contain-intrinsic-size:auto_420px]'
 
 const tabsFor = (ri: boolean): TabDef[] => [
   { id: 'summary', label: 'Summary' }, { id: 'overview', label: 'Overview' }, { id: 'dcf', label: ri ? 'Residual income' : 'DCF' }, { id: 'mc', label: 'Monte Carlo' }, { id: 'rel', label: 'Relative' },
@@ -97,18 +101,19 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
   useUrlSync(origin, live, defaults?.[origin])
   const val = useValuation(company.ticker, live)
   const sens = useSensitivity(company.ticker, tab === 'dcf' ? live : null)
-  const errs = val.error instanceof ApiError && val.error.isInput ? val.error.fieldErrors() : {} // field highlights only for rejected inputs
+  // stable between results, so the memoised panel rows and cards skip drag frames (#77); highlights only for rejected inputs
+  const errs = useMemo(() => (val.error instanceof ApiError && val.error.isInput ? val.error.fieldErrors() : NO_ERRORS), [val.error])
   const notes = useMemo(() => toNotes(company.data_quality, val.data?.warnings), [company.data_quality, val.data?.warnings])
 
   const vm = buildVM(company, store.scenario, { value: val.data?.value_per_share, reverse: fcffImplied(val.data?.reverse) }, fcffDrivers(live, val.data?.wacc, company.default_provenance))
   const summary = tab === 'summary'
 
-  const pick = (x: number, y: number, xp: string, yp: string) => {
+  const pick = useCallback((x: number, y: number, xp: string, yp: string) => {
     if (xp !== 'wacc' || yp !== 'terminal_growth') return
     const L = company.limits
     set('wacc_override', clamp(x, L.wacc_override ?? [0.03, 0.25]))
     set('terminal_growth', clamp(y, L.terminal_growth ?? [-0.02, 0.06]))
-  }
+  }, [company.limits, set])
 
   return (
     <main>
@@ -133,11 +138,11 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
             <ResultsCol stale={val.stale}>
               {val.error && <ComputeErrorAlert error={val.error} hasLast={!!val.data} onRetry={val.retry} />}
               <PriceValueChart company={company} live={val.data?.value_per_share} />
-              {!val.data && !val.error && <Loading>Computing…</Loading>}
+              {!val.data && !val.error && <Loading skeleton="results">Computing…</Loading>}
               {val.data && <>
                 <ValuationSummary r={val.data} />
-                <ForecastTable r={val.data} company={company} />
-                <ReverseDcfCard r={val.data} />
+                <div className={BELOW_FOLD}><ForecastTable r={val.data} company={company} /></div>
+                <div className={BELOW_FOLD}><ReverseDcfCard r={val.data} /></div>
               </>}
               <SensitivityHeatmap grid={sens.data} stale={sens.stale} error={sens.error} onPick={pick} />
               {sens.error && <Alert variant="warn" role="alert">Sensitivity unavailable for these inputs.</Alert>}
@@ -158,15 +163,15 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
   useUrlSync(origin, live, defaults?.[origin])
   const val = useRIValuation(company.ticker, live)
   const sens = useRISensitivity(company.ticker, tab === 'dcf' ? live : null)
-  const errs = val.error instanceof ApiError && val.error.isInput ? val.error.fieldErrors() : {} // field highlights only for rejected inputs
+  const errs = useMemo(() => (val.error instanceof ApiError && val.error.isInput ? val.error.fieldErrors() : NO_ERRORS), [val.error])
   const notes = useMemo(() => toNotes(company.data_quality), [company.data_quality])
   const vm = buildVM(company, store.scenario, { value: val.data?.value_per_share, reverse: riImplied(val.data?.reverse) }, riDrivers(live, company.default_provenance))
   const summary = tab === 'summary'
-  const pick = (x: number, y: number, xp: string, yp: string) => {
+  const pick = useCallback((x: number, y: number, xp: string, yp: string) => {
     if (xp !== 'cost_of_equity' || yp !== 'roe_end') return
     set('cost_of_equity', clamp(x, RI_LIMITS.cost_of_equity))
     set('roe_end', clamp(y, RI_LIMITS.roe_end))
-  }
+  }, [set])
   return (
     <main>
       <StickyVerdictBar key={tab} vm={vm} />

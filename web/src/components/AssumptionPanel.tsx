@@ -1,4 +1,5 @@
-import type { Assumptions, BaseRateMetric, CompanyReady, ValuationResult } from '../api/types'
+import { memo, useCallback } from 'react'
+import type { Assumptions, BaseRate, BaseRateMetric, CompanyReady, ValuationResult } from '../api/types'
 import { forecastCagr, growthByYear } from '../baserates'
 import { bounds, clamp, GROWTH_PATH_LIMITS } from '../bounds'
 import { fmtPct } from '../format'
@@ -47,9 +48,31 @@ const BASE_RATE: Partial<Record<NumKey, [BaseRateMetric, string]>> = {
   capex_pct_rev_end: ['capex_pct_rev', 'capex as a share of revenue'],
 }
 
+interface RowProps {
+  k: NumKey; label: string; step: number; unit: Unit
+  value: number; def: number | undefined; min: number; max: number
+  provenance?: string; error?: string; disabled: boolean
+  rate?: BaseRate; brValue: number; what?: string
+  onSet: (k: NumKey, v: number) => void; onReset: (k: NumKey) => void
+}
+
+/** One assumption row. Memoised on primitive props with stable store actions, so a slider drag re-renders only the row
+ *  that moved (plus rows whose bounds depend on it), not all ~25 sliders (#77). */
+const FieldRow = memo(function FieldRow({ k, label, step, unit, value, def, min, max, provenance, error, disabled, rate, brValue, what, onSet, onReset }: RowProps) {
+  return (
+    <SliderField
+      id={k} label={label} unit={unit} step={step} min={min} max={max} value={value} def={def}
+      provenance={provenance} error={error} disabled={disabled}
+      onChange={(v) => onSet(k, v)} onReset={() => onReset(k)}
+      footer={what && <BaseRateStrip rate={rate} value={brValue} what={what} />}
+    />
+  )
+})
+
 export function AssumptionPanel({ company, result, errors }: { company: CompanyReady; result?: ValuationResult; errors: Record<string, string> }) {
   const { assumptions: a, scenario, defaults, origin, set, applyScenario, resetField, reset } = useAssumptions()
   const rates = useBaseRates(company.ticker).data
+  const setNum = useCallback((k: NumKey, v: number) => set(k, v as never), [set])
   if (!a || !defaults) return null
   const rate = (m: BaseRateMetric) => (rates?.available ? rates.metrics[m] : undefined)
   const def = defaults[origin]
@@ -65,12 +88,11 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
     // under a custom path the year-1 slider is ignored, so compare the path's first year instead
     const brValue = s.key === 'revenue_growth_y1' && a.growth_path?.length ? a.growth_path[0] : value
     return (
-      <SliderField
-        key={s.key} id={s.key} label={s.label} unit={s.unit} step={s.step} min={min} max={max}
+      <FieldRow
+        key={s.key} k={s.key} label={s.label} unit={s.unit} step={s.step} min={min} max={max}
         value={value} def={isEnd ? (def.revenue_growth_end ?? def.terminal_growth) : (def[s.key] as number)}
         provenance={prov[s.key]} error={errors[s.key]} disabled={byPath}
-        onChange={(v) => set(s.key, v as never)} onReset={() => resetField(s.key)}
-        footer={br && <BaseRateStrip rate={rate(br[0])} value={brValue} what={br[1]} />}
+        rate={br && rate(br[0])} brValue={brValue} what={br?.[1]} onSet={setNum} onReset={resetField}
       />
     )
   }

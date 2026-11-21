@@ -1,11 +1,12 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import type { AnyReady } from '../api/types'
 import { priceValueOption } from '../charts/options'
 import { fmtUsd } from '../format'
 import { useChartTheme, useCompact, useEChart } from '../theme'
 import { chartHeight, ChartFrame } from './ChartFrame'
 
-export function PriceValueChart({ company, live, label = 'DCF' }: { company: AnyReady; live?: number; label?: string }) {
+/** Memoised: re-renders when the live value changes, not on every slider frame (#77). */
+export const PriceValueChart = memo(function PriceValueChart({ company, live, label = 'DCF' }: { company: AnyReady; live?: number; label?: string }) {
   const t = useChartTheme()
   const compact = useCompact()
   const height = chartHeight(compact)
@@ -22,4 +23,4 @@ export function PriceValueChart({ company, live, label = 'DCF' }: { company: Any
       aria={`Price history against bear ${fmtUsd(sv.bear, 0)}, base ${fmtUsd(sv.base, 0)} and bull ${fmtUsd(sv.bull, 0)} values for ${company.ticker}; current price ${fmtUsd(company.price)}${live != null ? `, your ${label} value ${fmtUsd(live, 0)}` : ''}`}
     />
   )
-}
+})

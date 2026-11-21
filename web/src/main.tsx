@@ -7,11 +7,14 @@ import { FirstVisitNotice } from './components/Disclaimer'
 import { Loading } from './components/Loading'
 import { RouteFocus } from './components/RouteFocus'
 import { ErrorBoundary, NotFound } from './components/Shell'
+import { reportInpInDev } from './vitals'
 
 // One chunk per route: the Search page ships without the valuation UI or charts.
 const SearchPage = lazy(() => import('./pages/SearchPage'))
 const CompanyPage = lazy(() => import('./pages/CompanyPage'))
 const MethodologyPage = lazy(() => import('./pages/MethodologyPage'))
+
+reportInpInDev()
 
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } })
 

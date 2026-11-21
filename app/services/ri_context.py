@@ -1,4 +1,4 @@
-"""Residual-income (financials) payload for /companies/{t}. Engine does the math; this only shapes JSON."""
+"""Residual-income (financials) payload for the company context. Engine does the math; this only shapes JSON."""
 from app.engine import ri_defaults as rd
 from app.engine.defaults import MacroInputs
 from app.engine.residual_income import RI_LIMITS, RIBase

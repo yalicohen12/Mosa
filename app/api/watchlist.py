@@ -1,17 +1,16 @@
 """Watchlist controller (ADR 019): HTTP shapes and wiring only; rules live in WatchlistService, SQL in WatchlistRepository.
 
 Single default list (`/api/watchlist`) while Mosa is one user per install (ADR 012); the tables already support several."""
-import math
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Response
 from pydantic import BaseModel
-from starlette.exceptions import HTTPException
 
-from app.api import routes
+from app.api.deps import Companies
 from app.api.errors import ApiError
 from app.repositories.watchlists import WatchlistRepository
-from app.services.watchlists import ListFull, NotWatched, Quote, QuoteError, WatchlistService, WatchRow
+from app.services.company_adapters import CompanyQuoter
+from app.services.watchlists import ListFull, NotWatched, QuoteError, WatchlistService, WatchRow
 
 router = APIRouter(prefix="/api", tags=["watchlist"])
 Ticker = Annotated[str, Path(pattern=r"^[A-Za-z][A-Za-z0-9.\-]{0,9}$")]
@@ -42,21 +41,8 @@ class WatchlistOut(BaseModel):
     kept_current: int
 
 
-class CompanyContextQuoter:
-    """Adapter from the company context cache to the service's Quoter protocol (moves into a service under #40)."""
-
-    def quote(self, ticker: str) -> Quote:
-        try:
-            p = routes._get(ticker).payload
-        except HTTPException as e:
-            raise QuoteError(getattr(e, "code", "error"), str(e.detail), not_found=e.status_code == 404) from e
-        v = (p.get("scenario_values") or {}).get("blended")
-        return Quote(name=p.get("name"), price=p.get("price"), value=v if isinstance(v, (int, float)) and math.isfinite(v) else None,
-                     latest_filing=p.get("latest_filing"))
-
-
-def watchlist_service() -> WatchlistService:
-    return WatchlistService(WatchlistRepository(), CompanyContextQuoter())
+def watchlist_service(companies: Companies) -> WatchlistService:
+    return WatchlistService(WatchlistRepository(), CompanyQuoter(companies))
 
 
 Service = Annotated[WatchlistService, Depends(watchlist_service)]

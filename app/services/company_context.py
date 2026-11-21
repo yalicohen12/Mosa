@@ -1,0 +1,178 @@
+"""Company context service (ADR 019): everything /companies/{t} knows about one company, built once and cached.
+
+Fundamentals, price, macro and beta come from the MarketData repository; the engine derives default assumptions,
+scenarios and their values. Raises domain errors (app.core.errors) or data errors (app.data.errors); never HTTP."""
+import math
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from app.core.errors import CompanyUnsupported, InvalidData, InvalidInput
+from app.data.errors import DataError, InsufficientHistory, NoFinancials, Unsupported
+from app.data.industry_map import industry_row
+from app.data.models import Fundamentals
+from app.data.normalize import unsupported_reason
+from app.engine import residual_income as ri_eng
+from app.engine.dcf import value
+from app.engine.defaults import MacroInputs, derive_assumptions, scenarios
+from app.engine.inputs import BaseInputs, base_from_fundamentals
+from app.engine.schemas import LIMITS, MIN_SPREAD, Assumptions
+from app.repositories.market_data import MarketData
+from app.services import ri_context
+
+CTX_TTL = 3600  # seconds
+BLEND = {"bear": 0.25, "base": 0.50, "bull": 0.25}
+Payload = dict  # the JSON body of GET /companies/{t}; typed as a response model in #41
+
+
+@dataclass
+class Ctx:
+    base: BaseInputs | ri_eng.RIBase
+    payload: Payload
+    made: float = field(default_factory=time.time)
+
+    @property
+    def is_ri(self) -> bool:
+        return self.payload.get("model") == "ri"
+
+
+def _unsupported(ticker: str, reason: str, **meta: object) -> Ctx:
+    return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": reason, "ticker": ticker.upper(), **meta})
+
+
+def reliability(p: Payload) -> dict:
+    """level: ok | low (a critical data_quality flag, a missing core input, a non-positive base or unordered scenarios) |
+    unusable (a non-finite scenario value, or base <= 0 for a profitable company: 'not meaningful'). Numbers are never altered."""
+    sv, reasons, level = p["scenario_values"], [], "ok"
+    crit = [d["msg"] for d in p["data_quality"] if d["severity"] == "critical"]
+    if crit:
+        level, reasons = "low", [f"critical input: {m}" for m in crit]
+    vals = [sv.get(k) for k in ("bear", "base", "bull")]
+    if any(v is None or not math.isfinite(v) for v in vals):
+        return {"level": "unusable", "reasons": reasons + ["a scenario value is not finite"]}
+    if sv["base"] <= 0:
+        last = (p.get("history") or [{}])[-1]
+        profitable = (last.get("ebit_margin") or last.get("roe") or 0) > 0
+        if profitable:
+            return {"level": "unusable", "reasons": reasons + ["base value <= 0 for a profitable company: not meaningful (check inputs, model fit)"]}
+        level = "low"
+        reasons.append("base value <= 0 (loss-making company)")
+    if not vals[0] <= vals[1] <= vals[2]:
+        level = "low"
+        reasons.append("scenario values not ordered bear <= base <= bull")
+    return {"level": level, "reasons": reasons}
+
+
+def ri_assumptions(a: Assumptions | ri_eng.RIAssumptions) -> ri_eng.RIAssumptions:
+    if not isinstance(a, ri_eng.RIAssumptions):
+        raise InvalidInput("residual-income company: send RI assumptions")
+    return a
+
+
+class CompanyContextService:
+    def __init__(self, market: MarketData, ttl: float = CTX_TTL, clock: Callable[[], float] = time.time):
+        self.market = market
+        self.ttl = ttl
+        self._clock = clock
+        self._cache: dict[str, Ctx] = {}  # single user, single worker (ADR 021); bounded SWR cache is #42
+        self._lock = threading.Lock()
+
+    def clear(self, ticker: str | None = None) -> None:
+        with self._lock:
+            if ticker is None:
+                self._cache.clear()
+            else:
+                self._cache.pop(ticker.upper(), None)
+
+    def get(self, ticker: str) -> Ctx:
+        """Context for any known company, including an 'unsupported' payload. Unknown ticker / upstream outage: DataError."""
+        t = ticker.upper()
+        c = self._cache.get(t)
+        if c is None or self._clock() - c.made > self.ttl:
+            try:
+                c = self._build(t)
+            except ValueError as e:  # e.g. no revenue / share count
+                raise InvalidData(str(e)) from e
+            c.made = self._clock()
+            with self._lock:
+                self._cache[t] = c
+        return c
+
+    def ready(self, ticker: str) -> Ctx:
+        """Context of a company that can be valued; otherwise CompanyUnsupported."""
+        c = self.get(ticker)
+        if c.payload["status"] != "ready":
+            raise CompanyUnsupported(c.payload["reason"])
+        return c
+
+    # ---- building
+
+    def _build(self, ticker: str) -> Ctx:
+        try:
+            f = self.market.fundamentals(ticker)
+        except NoFinancials:  # no us-gaap facts: foreign private issuer (IFRS / 20-F)
+            try:
+                name = self.market.company_name(ticker)
+            except DataError:
+                name = ""
+            return _unsupported(ticker, "Foreign private issuer: files IFRS (20-F/40-F), not supported", name=name)
+        try:
+            ctx = self._build_inner(ticker, f)
+        except Unsupported as e:
+            return _unsupported(ticker, f"Insufficient US-GAAP data: {e.message}", name=f.name)
+        if ctx.payload["status"] == "ready":
+            ctx.payload["reliability"] = reliability(ctx.payload)
+        return ctx
+
+    def _build_inner(self, ticker: str, f: Fundamentals) -> Ctx:
+        px = self.market.prices(ticker)
+        meta = {"ticker": f.ticker, "name": f.name, "sector": px.sector, "industry": px.industry, "sector_model": f.sector_model,
+                "as_of": px.last_date.isoformat(), "price": px.last_price, "sic": f.sic,
+                "latest_filing": f.latest_filing.isoformat() if f.latest_filing else None}
+        if f.sector_model != "fcff" and f.sector_model != "residual_income":
+            return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": unsupported_reason(f.sic), **meta})
+        ri = f.sector_model == "residual_income"
+        base = None if ri else base_from_fundamentals(f, px.last_price, px.splits, px.market_cap)
+        dq = [{"field": x.field or x.code, "severity": x.severity, "msg": x.message or x.code} for x in f.quality.flags
+              if x.severity in ("warn", "critical") and not x.code.startswith(("quarter_gap", "tag_fallback"))
+              and not (x.code == "sector_unsupported" and f.sector_model == "residual_income")]
+        ind = None
+        try:
+            mc = self.market.macro()
+            ind = industry_row(mc.industry, px.industry, f.sic)
+            rf, erp = mc.rf_10y, mc.erp
+            dq += [{"field": x.code, "severity": x.severity, "msg": x.message or x.code} for x in mc.flags]
+        except DataError:
+            rf, erp = 0.045, 0.045
+            dq.append({"field": "risk_free", "severity": "warn", "msg": "FRED unavailable; using 4.5% risk-free"})
+        try:
+            b = self.market.beta(ticker)
+        except (InsufficientHistory, DataError):
+            b = None
+        macro = MacroInputs(risk_free=rf, erp=erp, beta_adjusted=b)
+        if ind and not ri:  # financials: unlevered beta x D/E is meaningless and the RI model has its own inputs
+            macro.industry_beta, macro.industry_ev_ebitda = ind.unlevered_beta, ind.ev_ebitda
+            raw = ind.ev_ebitda
+            dq.append({"field": "industry", "severity": "info", "msg": f"Damodaran industry: {ind.name} (unlevered beta {ind.unlevered_beta}"
+                       + (f", EV/EBITDA {raw:.1f}x" + (f" clamped to {min(max(raw, 6), 25):g}x" if not 6 <= raw <= 25 else "") if raw else "") + ")"})
+        weekly = [[x.date.isoformat(), round(x.close, 2)] for x in px.bars[::5][-262:]]  # ~5y of weekly closes
+        if ri:
+            rbase, payload = ri_context.build(f, px, macro, meta, dq, weekly)
+            return Ctx(rbase, payload)
+        a, prov, ddq, anchors = derive_assumptions(f, macro, base)
+        sc = scenarios(a, anchors)
+        sv = {k: value(base, getattr(sc, k), reverse=False).value_per_share for k in BLEND}
+        sv["blended"] = sum(sv[k] * w for k, w in BLEND.items())
+        hist = []
+        for p in list(f.annual[-5:]) + ([f.ttm] if f.ttm else []):
+            i, c = p.income, p.cashflow
+            rev = i.revenue
+            hist.append({"label": "TTM" if p is f.ttm else f"FY{p.period.fiscal_year}", "revenue": rev / 1e6 if rev else None,
+                         "ebit_margin": i.ebit / rev if rev and i.ebit is not None else None,
+                         "fcf": c.fcf / 1e6 if c.fcf is not None else None, "capex_pct": c.capex / rev if rev and c.capex is not None else None,
+                         "da_pct": i.da / rev if rev and i.da is not None else None})
+        payload = {"status": "ready", **meta, "price_history": weekly, "history": hist, "data_quality": dq + ddq,
+                   "default_assumptions": sc.model_dump(), "default_provenance": prov, "scenario_values": sv,
+                   "limits": {k: list(v) for k, v in LIMITS.items()}, "min_wacc_spread": MIN_SPREAD}
+        return Ctx(base, payload)

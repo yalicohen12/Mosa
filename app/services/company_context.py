@@ -262,11 +262,12 @@ class CompanyContextService:
         ri = f.sector_model == "residual_income"
         base = None if ri else base_from_fundamentals(f, px.last_price, px.splits, px.market_cap)
         dq = flag_notes(f.quality.flags, f.sector_model)
-        ind = None
+        ind = asof = None
         try:
             mc = self.market.macro()
             ind = industry_row(mc.industry, px.industry, f.sic)
             rf, erp = mc.rf_10y, mc.erp
+            asof = f"{mc.erp_year}-01-01" if mc.erp_year else None
             dq += [{"field": x.code, "severity": x.severity, "msg": x.message or x.code} for x in mc.flags]
             meta["data_version"] = data_version(f, px.last_date, mc.rf_date)
         except DataError:
@@ -276,7 +277,7 @@ class CompanyContextService:
             b = self.market.beta(ticker)
         except (InsufficientHistory, DataError):
             b = None
-        macro = MacroInputs(risk_free=rf, erp=erp, beta_adjusted=b)
+        macro = MacroInputs(risk_free=rf, erp=erp, beta_adjusted=b, damodaran_asof=asof)
         if ind and not ri:  # financials: unlevered beta x D/E is meaningless and the RI model has its own inputs
             macro.industry_beta, macro.industry_ev_ebitda = ind.unlevered_beta, ind.ev_ebitda
             raw = ind.ev_ebitda

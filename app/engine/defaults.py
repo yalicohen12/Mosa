@@ -17,6 +17,7 @@ class MacroInputs:
     beta_adjusted: float | None = None
     industry_beta: float | None = None  # Damodaran UNLEVERED beta; relevered to the company's D/E in derive_assumptions
     industry_ev_ebitda: float | None = None
+    damodaran_asof: str | None = None  # ISO date of the Damodaran tables (erp.csv year, published 1 Jan); feeds `damodaran:<table>:<date>` provenance
 
 
 BREAKEVEN = 0.02  # target margins below this count as loss-making; low but steady margins (WMT 4%, COST 4%) keep their own
@@ -285,7 +286,7 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         note("beta", "no regression or industry beta; using 1.0")
     beta = _clamp(beta, *LIMITS["beta"])
     prov["beta"] = ("Blume-adjusted 5y weekly regression vs SPY" if macro.beta_adjusted is not None else
-                    "Damodaran industry unlevered beta relevered at market D/E" if macro.industry_beta is not None else "1.0 fallback")
+                    f"damodaran:industry_beta:{macro.damodaran_asof} (unlevered, relevered at market D/E)" if macro.industry_beta is not None else "1.0 fallback")
     # terminal-stage beta reversion (stable growth => beta -> market): lowers only the terminal discount rate
     twd = -(beta - TERMINAL_BETA) * macro.erp * (1 - dw) if beta > TERMINAL_BETA else 0.0
     twd = _clamp(twd, -0.05, 0.0)
@@ -293,12 +294,12 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         prov["terminal_wacc_delta"] = f"PLACEHOLDER: terminal beta reverts {beta:.2f} -> {TERMINAL_BETA:.2f}, terminal WACC {twd:+.1%} vs forecast WACC"
     prov["debt_weight"] = "(debt + leases) / (debt + leases + market cap), capped at 60%"
     prov["risk_free"] = "FRED 10y Treasury"
-    prov["equity_risk_premium"] = "Damodaran implied ERP" if macro.erp != 0.045 else "default 4.5% (no Damodaran file)"
+    prov["equity_risk_premium"] = (f"damodaran:erp:{macro.damodaran_asof} (implied ERP)" if macro.damodaran_asof else "Damodaran implied ERP") if macro.erp != 0.045 else "default 4.5% (no Damodaran file)"
 
     tg = _clamp(rf - 0.0025, *LIMITS["terminal_growth"])
     prov["terminal_growth"] = "risk-free - 0.25% (Damodaran: stable growth <= risk-free); ROIC-linked reinvestment pays for it"
     em = _clamp(macro.industry_ev_ebitda if macro.industry_ev_ebitda else 12.0, 6.0, 25.0)
-    prov["exit_ebitda_multiple"] = "Damodaran industry EV/EBITDA" if macro.industry_ev_ebitda else "default 12x (no industry data)"
+    prov["exit_ebitda_multiple"] = f"damodaran:ev_ebitda:{macro.damodaran_asof} (industry)" if macro.industry_ev_ebitda else "default 12x (no industry data)"
 
     # terminal ROIC (Damodaran): growth in perpetuity must be paid for; excess returns fade toward WACC (competition)
     bs = fy[-1].balance if fy else None

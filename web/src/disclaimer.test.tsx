@@ -33,6 +33,14 @@ describe('disclaimer', () => {
     expect(screen.queryByRole('region', { name: 'Disclaimer' })).toBeNull()
   })
 
+  it('first-visit notice reserves its height while open and releases it when dismissed', () => {
+    const root = document.documentElement
+    inRouter(<FirstVisitNotice />)
+    expect(root.style.getPropertyValue('--notice-h')).toMatch(/^\d+px$/)
+    fireEvent.click(screen.getByRole('button', { name: 'I understand' }))
+    expect(root.style.getPropertyValue('--notice-h')).toBe('0px')
+  })
+
   it('inline reminder links to the methodology', () => {
     inRouter(<InlineDisclaimer />)
     expect(screen.getByRole('link', { name: 'How this is calculated' })).toBeTruthy()

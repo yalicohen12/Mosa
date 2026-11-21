@@ -222,7 +222,7 @@ export function MonteCarloTab({ ticker, model = 'fcff' }: { ticker: string; mode
   const r = mc.result
   return (
     <Split>
-      <Card as="aside" aria-label="Distributions" className="sticky top-[calc(var(--verdict-bar-h,0px)+8px)] max-h-[calc(100vh-16px-var(--verdict-bar-h,0px))] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
+      <Card as="aside" aria-label="Distributions" className="sticky top-[calc(var(--verdict-bar-h,0px)+8px)] max-h-[calc(100vh-16px-var(--verdict-bar-h,0px)-var(--notice-h,0px))] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
         <div className="mb-2.5 flex flex-wrap gap-2">
           <Button variant="default" onClick={() => void mcRun(ticker, model)} disabled={mc.busy || !a}>
             {mc.busy && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}Run simulation

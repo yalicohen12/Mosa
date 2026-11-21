@@ -101,7 +101,7 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
   const gp = company.limits.growth_path ?? GROWTH_PATH_LIMITS // per-element bounds the server enforces (#96)
 
   return (
-    <Card as="aside" aria-label="Assumptions" className="sticky top-[calc(var(--verdict-bar-h,0px)+8px)] max-h-[calc(100vh-16px-var(--verdict-bar-h,0px))] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
+    <Card as="aside" aria-label="Assumptions" className="sticky top-[calc(var(--verdict-bar-h,0px)+8px)] max-h-[calc(100vh-16px-var(--verdict-bar-h,0px)-var(--notice-h,0px))] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
       <PanelTitle>Assumptions</PanelTitle>
       <ScenarioPicker scenario={scenario} onPick={applyScenario} onReset={reset} />
       {errors._ && <div className="text-[.8rem] text-destructive">{errors._}</div>}

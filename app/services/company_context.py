@@ -15,7 +15,7 @@ from app.core.ratelimit import TokenBucket
 from app.data.errors import DataError, InsufficientHistory, NoFinancials
 from app.data.events import Event
 from app.data.industry_map import industry_row
-from app.data.models import Fundamentals, Rates
+from app.data.models import Flag, Fundamentals, Rates
 from app.data.normalize import unsupported_reason
 from app.engine import residual_income as ri_eng
 from app.engine.dcf import value
@@ -140,6 +140,35 @@ def event_notes(events: list[Event], today: date | None = None) -> list[dict]:
     return notes[:EVENT_NOTES]
 
 
+# Flags the normaliser already corrected and verified (against the cover-page share count): shown as a note, not a warning.
+AUTO_CORRECTED = {"shares_unit_rescaled"}
+
+
+def flag_notes(flags: list[Flag], sector_model: str) -> list[dict[str, str]]:
+    """Data-quality notes from normaliser flags: one note per (code, severity), not one per period.
+
+    A filer that reports shares in millions trips `shares_unit_rescaled` for every period (KO showed four near-identical
+    warnings); the grouped note keeps the latest period's message and says how many periods share it.
+    """
+    groups: dict[tuple[str, str], list[Flag]] = {}
+    for x in flags:
+        sev = "info" if x.code in AUTO_CORRECTED else x.severity
+        if x.code.startswith(("quarter_gap", "tag_fallback")) or (x.code == "sector_unsupported" and sector_model == "residual_income"):
+            continue
+        if sev in ("warn", "critical") or x.code in AUTO_CORRECTED:
+            groups.setdefault((x.code, sev), []).append(x)
+    notes = []
+    for (_, sev), xs in groups.items():
+        dated = sorted((x for x in xs if x.period), key=lambda x: x.period)  # type: ignore[arg-type, return-value]
+        last = dated[-1] if dated else xs[-1]
+        msg = last.message or last.code
+        if len(xs) > 1:
+            span = f", {dated[0].period} to {dated[-1].period}" if len(dated) > 1 else ""
+            msg += f" (same in {len(xs)} periods{span})"
+        notes.append({"field": last.field or last.code, "severity": sev, "msg": msg})
+    return notes
+
+
 class CompanyContextService:
     def __init__(self, market: MarketData, ttl: float = CTX_TTL, clock: Callable[[], float] = time.time):
         self.market = market
@@ -232,9 +261,7 @@ class CompanyContextService:
             return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": unsupported_reason(f.sic), **meta})
         ri = f.sector_model == "residual_income"
         base = None if ri else base_from_fundamentals(f, px.last_price, px.splits, px.market_cap)
-        dq = [{"field": x.field or x.code, "severity": x.severity, "msg": x.message or x.code} for x in f.quality.flags
-              if x.severity in ("warn", "critical") and not x.code.startswith(("quarter_gap", "tag_fallback"))
-              and not (x.code == "sector_unsupported" and f.sector_model == "residual_income")]
+        dq = flag_notes(f.quality.flags, f.sector_model)
         ind = None
         try:
             mc = self.market.macro()

@@ -38,6 +38,7 @@ import { buildVM, DEFAULT_TAB, fcffDrivers, fcffImplied, resolveTab, riDrivers, 
 import { useAnnounce } from '../announce'
 import { type Origin, type UrlInit } from '../urlstate'
 import { checkFcffUrl, checkRiUrl } from '../urlCheck'
+import { useThresholds } from '../verdictConfig'
 import { useCompanyUrl } from '../useCompanyUrl'
 
 // Heavy tabs load on demand (plan 07 4, #76); the default DCF tab stays in the route chunk.
@@ -103,6 +104,7 @@ export default function CompanyPage() {
 
 function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab; tabs: TabDef[] }) {
   const store = useAssumptions()
+  useThresholds() // re-render the verdict and band colours when the user changes the thresholds (#112)
   const { init, ticker, defaults, assumptions, origin, set } = store
   useCompanyKeys(company.ticker, store.applyScenario)
   const live = ticker === company.ticker && defaults === company.default_assumptions ? assumptions : null
@@ -170,6 +172,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
 
 function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs: TabDef[] }) {
   const store = useRI()
+  useThresholds() // re-render the verdict and band colours when the user changes the thresholds (#112)
   const { init, ticker, defaults, assumptions, origin, set } = store
   useCompanyKeys(company.ticker, store.applyScenario)
   const live = ticker === company.ticker && defaults === company.default_assumptions ? assumptions : null

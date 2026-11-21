@@ -9,7 +9,8 @@ import { Loading } from './components/Loading'
 import { PaletteHost } from './components/PaletteHost'
 import { RouteFocus } from './components/RouteFocus'
 import { ErrorBoundary, NotFound } from './components/Shell'
-import { CompanyPage, GlossaryPage, MethodologyPage, SearchPage } from './pages/lazy'
+import { ThresholdsLoader } from './components/ThresholdsLoader'
+import { CompanyPage, GlossaryPage, MethodologyPage, SearchPage, SettingsPage } from './pages/lazy'
 import { reportInpInDev } from './vitals'
 
 
@@ -28,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/c/:ticker/:tab?" element={<CompanyPage />} />
               <Route path="/methodology" element={<MethodologyPage />} />
               <Route path="/glossary" element={<GlossaryPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
@@ -35,6 +37,7 @@ createRoot(document.getElementById('root')!).render(
           <RouteFocus />
           <Announcer />
           <PaletteHost />
+          <ThresholdsLoader />
         </ErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>

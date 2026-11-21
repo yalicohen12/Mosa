@@ -205,6 +205,10 @@ export const ValuationFileExport = z.object({ "assumptions": z.union([Assumption
 export type ValuationFileExport = z.infer<typeof ValuationFileExport>
 export const ValuationRequest = z.object({ "assumptions": z.union([Assumptions, RIAssumptions]) })
 export type ValuationRequest = z.infer<typeof ValuationRequest>
+export const VerdictThresholds = z.object({ "mos_undervalued": z.number(), "mos_overvalued": z.number() })
+export type VerdictThresholds = z.infer<typeof VerdictThresholds>
+export const VerdictThresholdsOut = z.object({ "mos_undervalued": z.number(), "mos_overvalued": z.number(), "is_default": z.boolean(), "default_mos_undervalued": z.number(), "default_mos_overvalued": z.number() })
+export type VerdictThresholdsOut = z.infer<typeof VerdictThresholdsOut>
 export const WatchRowOut = z.object({ "ticker": z.string(), "name": z.nullable(z.string()), "price": z.nullable(z.number()), "value": z.nullable(z.number()), "margin_of_safety": z.nullable(z.number()), "latest_filing": z.nullable(z.string()), "seen_filing": z.nullable(z.string()), "new_filing": z.boolean(), "added_at": z.string(), "last_snapshot_at": z.nullable(z.string()), "last_snapshot_value": z.nullable(z.number()), "error": z.nullable(z.string()), "red_flags": z.array(RedFlagOut) })
 export type WatchRowOut = z.infer<typeof WatchRowOut>
 export const WatchlistOut = z.object({ "rows": z.array(WatchRowOut), "theses": z.int(), "kept_current": z.int() })
@@ -283,6 +287,15 @@ export type HealthResponse = z.infer<typeof healthResponse>
 /** PUT /api/scenarios/{scenario_id} */
 export const updateScenarioResponse = ScenarioOut
 export type UpdateScenarioResponse = z.infer<typeof updateScenarioResponse>
+/** DELETE /api/settings/verdict */
+export const resetVerdictThresholdsResponse = VerdictThresholdsOut
+export type ResetVerdictThresholdsResponse = z.infer<typeof resetVerdictThresholdsResponse>
+/** GET /api/settings/verdict */
+export const getVerdictThresholdsResponse = VerdictThresholdsOut
+export type GetVerdictThresholdsResponse = z.infer<typeof getVerdictThresholdsResponse>
+/** PUT /api/settings/verdict */
+export const putVerdictThresholdsResponse = VerdictThresholdsOut
+export type PutVerdictThresholdsResponse = z.infer<typeof putVerdictThresholdsResponse>
 /** POST /api/snapshots/{snapshot_id}/rerun */
 export const rerunSnapshotResponse = RerunOut
 export type RerunSnapshotResponse = z.infer<typeof rerunSnapshotResponse>

@@ -383,3 +383,34 @@ export async function getQuality(ticker: string, signal?: AbortSignal): Promise<
   if (FIX) return check(S.QualityReport, { ...(await import('../fixtures/quality.json')).default, ticker }, 'fixture quality.json')
   return req(`/api/companies/${encodeURIComponent(ticker)}/quality`, S.qualityResponse, { signal })
 }
+
+// ---- settings: verdict thresholds on margin of safety (#112) ----
+type Th = S.VerdictThresholds
+const DEFAULT_TH: Th = { mos_undervalued: 0.2, mos_overvalued: -0.2 }
+let fixtureTh: Th | null = null
+const thOut = (t: Th | null): S.VerdictThresholdsOut => ({
+  ...(t ?? DEFAULT_TH), is_default: t == null, default_mos_undervalued: DEFAULT_TH.mos_undervalued, default_mos_overvalued: DEFAULT_TH.mos_overvalued,
+})
+const jsonInit = (method: string, body: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+export async function getVerdictThresholds(signal?: AbortSignal): Promise<S.VerdictThresholdsOut> {
+  if (FIX) return thOut(fixtureTh)
+  return req('/api/settings/verdict', S.getVerdictThresholdsResponse, { signal })
+}
+
+/** Throws ApiError 422 when undervalued is not above overvalued or a value is outside ±90%. */
+export async function putVerdictThresholds(t: Th): Promise<S.VerdictThresholdsOut> {
+  if (FIX) {
+    const bad = !(t.mos_undervalued > t.mos_overvalued) || t.mos_undervalued < 0 || t.mos_undervalued > 0.9 || t.mos_overvalued > 0 || t.mos_overvalued < -0.9
+    if (bad) throw new ApiError(422, [{ loc: ['body'], msg: 'thresholds out of range or not ordered' }], { code: 'validation_error' })
+    const isDefault = t.mos_undervalued === DEFAULT_TH.mos_undervalued && t.mos_overvalued === DEFAULT_TH.mos_overvalued
+    fixtureTh = isDefault ? null : t
+    return thOut(fixtureTh)
+  }
+  return req('/api/settings/verdict', S.putVerdictThresholdsResponse, jsonInit('PUT', t))
+}
+
+export async function resetVerdictThresholds(): Promise<S.VerdictThresholdsOut> {
+  if (FIX) { fixtureTh = null; return thOut(null) }
+  return req('/api/settings/verdict', S.resetVerdictThresholdsResponse, { method: 'DELETE' })
+}

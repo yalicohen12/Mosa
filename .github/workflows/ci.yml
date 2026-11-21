@@ -29,7 +29,7 @@ jobs:
           git diff --exit-code requirements.txt || { echo "::error::requirements.txt is stale: run the uv export command above"; exit 1; }
       - run: uv sync --locked
       - run: uv run --no-sync ruff check app tests scripts
-      - name: mypy (mypy.ini; baseline modules skipped, #321)
+      - name: mypy (pyproject.toml; baseline modules skipped, #321)
         run: uv run --no-sync mypy
 
   python:

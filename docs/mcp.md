@@ -36,4 +36,4 @@ Add Mosa to your client's MCP server config (adjust the paths):
 ```
 
 ## Streamable HTTP
-While the API runs (`./dev.sh` or `uvicorn app.main:app`), the same tools are served at `http://localhost:8000/mcp/`. Like the rest of Mosa it accepts only localhost Host headers and has no authentication (ADR 012); don't expose it to a network.
+While the API runs (`manifests/dev.sh` or `uvicorn app.main:app`), the same tools are served at `http://localhost:8000/mcp/`. Like the rest of Mosa it accepts only localhost Host headers and has no authentication (ADR 012); don't expose it to a network.

@@ -37,7 +37,7 @@ As of November 2026, from public product pages and reviews ([market plan](docs/p
 cp .env.example .env              # set SEC_USER_AGENT="Your Name you@example.com" (SEC requires it)
 docker compose -f manifests/docker-compose.yml up -d --build      # then open http://localhost:8000
 ```
-Or run from source with Tilt or `./dev.sh`, below.
+Or run from source with Tilt (`tilt up -f manifests/Tiltfile`) or `manifests/dev.sh`, below.
 
 ## Prerequisites
 - [uv](https://docs.astral.sh/uv/) (installs the pinned Python 3.14 from `.python-version` if you don't have it); Python 3.12+ is supported
@@ -59,9 +59,9 @@ tilt up        # Tilt UI :10350, API :8000, Mosa UI :5173; `tilt down` to stop
 ```
 The Tilt UI also has manual `tests-backend` and `tests-web` buttons. Without Tilt:
 ```bash
-SEC_USER_AGENT="your name you@example.com" ./dev.sh   # API :8000, UI :5173
+SEC_USER_AGENT="your name you@example.com" manifests/dev.sh   # API :8000, UI :5173
 ```
-SEC EDGAR requires an identifying User-Agent (a name and an email address). `dev.sh` starts uvicorn with reload on `:8000` and Vite on `:5173`; Vite proxies `/api` to the API. Both bind `127.0.0.1` by default. To reach Mosa from other devices on your LAN, opt in with `HOST=0.0.0.0 ./dev.sh` (or `HOST=0.0.0.0 tilt up`); the app has no authentication, so anyone on that network can use it.
+SEC EDGAR requires an identifying User-Agent (a name and an email address). `manifests/dev.sh` starts uvicorn with reload on `:8000` and Vite on `:5173`; Vite proxies `/api` to the API. Both bind `127.0.0.1` by default. To reach Mosa from other devices on your LAN, opt in with `HOST=0.0.0.0 manifests/dev.sh` (or `HOST=0.0.0.0 tilt up -f manifests/Tiltfile`); the app has no authentication, so anyone on that network can use it.
 
 UI only, against bundled fixtures (no backend or network needed):
 ```bash
@@ -86,7 +86,7 @@ Set these in the environment or in `.env` (see `.env.example`); the environment 
 | `DATA_DIR` | no | `./data` | `cache.db` (rebuildable cache), `mosa.db` (your saved work, incl. custom peer sets; a legacy `peers.json` is imported once), raw JSON, Damodaran CSVs |
 | `MOSA_VERSION` | no | `dev` | Stored on every snapshot; a release tag or commit sha in deploys |
 | `MOSA_LOG_LEVEL` / `MOSA_LOG_FORMAT` | no | `INFO` / `text` | Log verbosity; `json` emits one JSON object per line |
-| `MOSA_ALLOWED_HOSTS` | no | `localhost,127.0.0.1` | Host headers the API accepts (blocks DNS rebinding); `*` allows any, and `HOST=0.0.0.0 ./dev.sh` sets that |
+| `MOSA_ALLOWED_HOSTS` | no | `localhost,127.0.0.1` | Host headers the API accepts (blocks DNS rebinding); `*` allows any, and `HOST=0.0.0.0 manifests/dev.sh` sets that |
 | `VITE_USE_FIXTURES` | no | unset | Frontend uses `web/src/fixtures/` instead of the API |
 
 ## Tests

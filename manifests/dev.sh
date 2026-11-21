@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Dev: API on 127.0.0.1:8000 (reload) + Vite on 127.0.0.1:5173 (proxies /api). Needs SEC_USER_AGENT, e.g.
-#   SEC_USER_AGENT="my-valuation-tool you@example.com" ./dev.sh
-# LAN access (no authentication!): HOST=0.0.0.0 ./dev.sh
+#   SEC_USER_AGENT="my-valuation-tool you@example.com" manifests/dev.sh
+# LAN access (no authentication!): HOST=0.0.0.0 manifests/dev.sh
 # Prod: `npm --prefix web run build`, then uvicorn serves web/dist on :8000.
-cd "$(dirname "$0")"
-: "${SEC_USER_AGENT:?set SEC_USER_AGENT (SEC EDGAR requires an identifying name + email), e.g. SEC_USER_AGENT='my-tool you@example.com' ./dev.sh}"
+cd "$(dirname "$0")/.."  # repo root
+: "${SEC_USER_AGENT:?set SEC_USER_AGENT (SEC EDGAR requires an identifying name + email), e.g. SEC_USER_AGENT='my-tool you@example.com' manifests/dev.sh}"
 export SEC_USER_AGENT
 HOST="${HOST:-127.0.0.1}"
 case "$HOST" in

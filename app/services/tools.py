@@ -86,6 +86,12 @@ class ToolService:
             out.update(book_value_per_share=_r(res.bv0, 2), terminal_share=_r(res.tv_share))
         return out
 
+    def full_value(self, ticker: str, scenario: Scenario = "base", overrides: dict[str, float] | None = None
+                   ) -> tuple[AnyAssumptions, ValuationResult | ri_eng.RIResult]:
+        """The complete engine result (same shape as POST /companies/{t}/valuation) and the assumptions used."""
+        a = self.assumptions(ticker, scenario, overrides)
+        return a, self._valuation.value(ticker, a, reverse=True)
+
     def reverse(self, ticker: str, scenario: Scenario = "base", overrides: dict[str, float] | None = None) -> Json:
         """What the current price implies, one variable at a time, against the assumptions used."""
         a = self.assumptions(ticker, scenario, overrides)

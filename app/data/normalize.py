@@ -438,6 +438,65 @@ def build_ttm(quarterly: list[PeriodData]) -> PeriodData | None:
                       income=income, balance=q[-1].balance, cashflow=cash)
 
 
+SHARE_TAGS = ("WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic")
+
+
+def _nice_ratio(r: float) -> float | None:
+    """A stock-split ratio (1.5, 2, 3, 4, 10, ...; reverse splits as 1/n) if r is within 2% of one, else None."""
+    if r <= 0:
+        return None
+    up = r if r >= 1 else 1 / r
+    if up < 1.4 or up > 50:  # beyond 50x it is a unit slip (thousands vs units), not a split; _share_unit handles that
+        return None
+    n = round(up * 2) / 2
+    if abs(up - n) / up > 0.02:
+        return None
+    return n if r >= 1 else 1 / n
+
+
+def split_events(facts: dict) -> list[tuple[date, float]]:
+    """[(boundary, ratio)] inferred from share counts that later filings restated: a period first reported as x and later as
+    ~n*x (n a split ratio) marks a split; the boundary is the earliest filing that carries the restated basis. Uses only the
+    company's own filings, so it also covers years before the price history starts."""
+    gaap = facts.get("facts", {}).get("us-gaap", {})
+    seen: list[tuple[date, float]] = []
+    for tag in SHARE_TAGS:
+        by: dict[tuple, list[tuple[date, float]]] = defaultdict(list)
+        for r in gaap.get(tag, {}).get("units", {}).get("shares", []):
+            if r.get("form") in FORMS and r.get("start") and r.get("val"):
+                by[(r["start"], r["end"])].append((_d(r["filed"]), float(r["val"])))
+        for rows in by.values():
+            rows.sort()
+            for (_, a), (fb, b) in zip(rows, rows[1:]):
+                n = _nice_ratio(b / a)
+                if n:
+                    seen.append((fb, n))
+    events: list[tuple[date, float]] = []
+    for fb, n in sorted(seen):  # one event per ratio within a year: keep its earliest restating filing
+        if not any(m == n and abs((fb - e).days) <= 400 for e, m in events):
+            events.append((fb, n))
+    return events
+
+
+def split_adjust(periods: list[PeriodData], events: list[tuple[date, float]], flags: list[Flag]) -> None:
+    """Restate each period's diluted shares to the basis of the latest filing (multiplying by every split whose boundary is
+    after the filing the count came from) and move shares_filed to that basis, so price-based split logic doesn't apply it twice."""
+    for p in periods:
+        v, basis = p.income.diluted_shares, p.period.shares_filed or p.period.filed
+        if not v or basis is None:
+            continue
+        later = [(b, n) for b, n in events if b > basis]
+        if not later:
+            continue
+        k = 1.0
+        for _, n in later:
+            k *= n
+        p.income.diluted_shares = v * k
+        p.period.shares_filed = max(b for b, _ in later)
+        flags.append(Flag(code="split_adjusted", field="diluted_shares", period=p.period.end,
+                          message=f"diluted shares x{k:g} for splits filed after {basis}"))
+
+
 def _share_unit(v: float, cover: float | None) -> float:
     """1, 1e3 or 1e6: the scale that brings a reported share count within 3x of the cover-page count (1 if no cover count or already close)."""
     if not cover or cover < 1e6 or cover / 3 <= v <= cover * 3:
@@ -533,6 +592,7 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
     fys = _fy_list(ctx)
     annual = build_annual(ctx, fys)
     quarterly = build_quarterly(ctx, fys)
+    split_adjust(annual + quarterly, split_events(facts), flags)
     ttm = build_ttm(quarterly)
     if ttm is not None and annual:  # some filers only report these in the 10-K (CSCO D&A): use the latest FY value for the TTM
         for fld in ("da", "sbc", "interest_expense"):

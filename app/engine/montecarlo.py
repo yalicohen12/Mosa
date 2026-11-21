@@ -13,12 +13,45 @@ MC_SPREAD = 0.01  # reject draws with WACC - g below 1 pt (stricter than the 0.5
 PCTS = {"p5": 5, "p10": 10, "p25": 25, "p50": 50, "p75": 75, "p90": 90, "p95": 95}
 
 
-def default_config(a: Assumptions) -> MCConfig:
-    """Distributions centred on the assumptions. Widths are judgement defaults (spec Q8): the UI exposes them."""
+# Width calibration (ADR 023, docs/validation/mc-calibration.md). Fitted on the point-in-time backtest sample
+# (188 large caps, as-of 2014-2020): robust sd of realised minus default outcomes, by the company's own history volatility.
+REV5_SD = (0.15, 1.6)        # sd of log(realised / forecast revenue) 5 years out = a + b * sd(annual revenue growth)
+REV5_SD_POOLED = 0.32        # same, when the company has under 3 years of growth history
+MARGIN_SD = (0.025, 0.75)    # sd of realised minus forecast EBIT margin (years 3-5) = a + b * sd(annual EBIT margin)
+MARGIN_SD_POOLED = 0.046
+GROWTH_SD_RANGE = (0.02, 0.15)
+MARGIN_SD_RANGE = (0.02, 0.12)
+
+
+def _growth_weight(a: Assumptions, years: int = 5) -> float:
+    """d log(revenue in year `years`) / d revenue_growth_y1 under the engine's growth path: a y1 draw shifts a custom path
+    in full and the default path by the fade weight (1 during the hold, then linear to 0 at the horizon)."""
+    k = min(years, a.horizon_years)
+    if a.growth_path is not None:
+        return float(k)
+    n, h = a.horizon_years, a.growth_hold_years
+    return float(sum(1 - max(t - 1 - h, 0) / max(n - 1 - h, 1) for t in range(1, k + 1)))
+
+
+def calibrated_widths(a: Assumptions, base: BaseInputs | None = None) -> tuple[float, float]:
+    """(sd of revenue_growth_y1, sd of ebit_margin_target): sized so the implied 5-year revenue and margin errors match
+    the errors the default assumptions actually made, scaled by how volatile this company's own history has been."""
+    gv = base.growth_vol if base is not None else None
+    mv = base.margin_vol if base is not None else None
+    rev5 = REV5_SD[0] + REV5_SD[1] * gv if gv is not None else REV5_SD_POOLED
+    sd_g = float(np.clip(rev5 / max(_growth_weight(a), 1.0), *GROWTH_SD_RANGE))
+    sd_m = float(np.clip(MARGIN_SD[0] + MARGIN_SD[1] * mv if mv is not None else MARGIN_SD_POOLED, *MARGIN_SD_RANGE))
+    return sd_g, sd_m
+
+
+def default_config(a: Assumptions, base: BaseInputs | None = None) -> MCConfig:
+    """Distributions centred on the assumptions. Growth and margin widths are calibrated from realised forecast errors and
+    the company's own history (ADR 023); WACC, terminal and capex widths are judgement defaults (spec Q8). The UI exposes all."""
     gordon = a.terminal_method == "gordon"
+    sd_g, sd_m = calibrated_widths(a, base)
     v = [
-        MCVariable(name="revenue_growth_y1", center=a.revenue_growth_y1, sd=0.04, min=-0.30, max=0.60),
-        MCVariable(name="ebit_margin_target", center=a.ebit_margin_target, sd=max(0.02, 0.10 * abs(a.ebit_margin_target)), min=-0.50, max=0.80),
+        MCVariable(name="revenue_growth_y1", center=a.revenue_growth_y1, sd=sd_g, min=-0.30, max=0.60),
+        MCVariable(name="ebit_margin_target", center=a.ebit_margin_target, sd=sd_m, min=-0.50, max=0.80),
         MCVariable(name="wacc", center=a.wacc, sd=0.01, min=0.04, max=0.25),
         MCVariable(name="capex_pct_rev", center=a.capex_pct_rev_end, sd=max(0.005, 0.15 * a.capex_pct_rev_end), min=0.0, max=0.40),
     ]
@@ -102,7 +135,7 @@ def run(base: BaseInputs, a: Assumptions, cfg: MCConfig | None = None, n: int = 
     if hasattr(a, "roe_end"):  # residual-income assumptions: dispatch to the RI model
         from app.engine.ri_montecarlo import run as ri_run
         return ri_run(base, a, n, seed, cfg, breakeven)
-    cfg = cfg or default_config(a)
+    cfg = cfg or default_config(a, base)
     p0 = params_from(a)
     rng = np.random.default_rng(seed)
     d, rej = sample(a, cfg, n, rng)

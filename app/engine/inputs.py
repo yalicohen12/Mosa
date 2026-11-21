@@ -1,6 +1,8 @@
 """The only engine module that reads Fundamentals. Converts USD -> USD millions, shares -> millions."""
 from dataclasses import dataclass
 
+import numpy as np
+
 from app.data.errors import Unsupported
 from app.data.models import Fundamentals
 
@@ -18,6 +20,10 @@ class BaseInputs:  # $M / M shares
     price: float | None = None
     ticker: str = ""
     warnings: tuple[str, ...] = ()
+    # Dispersion of the company's own reported history (population sd over the annual periods, >= 3 observations);
+    # None when the history is too short. Used to size Monte Carlo widths (ADR 023).
+    growth_vol: float | None = None   # annual revenue growth
+    margin_vol: float | None = None   # annual EBIT margin
 
 
 def base_from_fundamentals(f: Fundamentals, price: float | None, splits=(), market_cap: float | None = None) -> BaseInputs:
@@ -52,10 +58,22 @@ def base_from_fundamentals(f: Fundamentals, price: float | None, splits=(), mark
     for field, v in (("debt", b.total_debt), ("cash", b.cash_and_investments)):
         if v is None:
             warn.append(f"{field} missing; treated as 0")
+    growth_vol, margin_vol = history_vol(f)
     return BaseInputs(
+        growth_vol=growth_vol, margin_vol=margin_vol,
         revenue_ttm=ttm.income.revenue / 1e6, fiscal_year_end=(f.annual[-1].period.end.year if f.annual else ttm.period.end.year),
         debt=(b.total_debt or 0.0) / 1e6, leases=leases / 1e6, minorities=(b.nci or 0.0) / 1e6, preferred=0.0,
         cash=(b.cash_and_investments or 0.0) / 1e6, diluted_shares=sh / 1e6, price=price, ticker=f.ticker, warnings=tuple(warn))
+
+
+def history_vol(f: Fundamentals, min_obs: int = 3) -> tuple[float | None, float | None]:
+    """(sd of annual revenue growth, sd of annual EBIT margin) over the reported fiscal years; None below `min_obs` points."""
+    revs = [p.income.revenue for p in f.annual if p.income.revenue]
+    growth = [revs[i] / revs[i - 1] - 1 for i in range(1, len(revs)) if revs[i - 1] > 0]
+    margins = [p.income.ebit / p.income.revenue for p in f.annual
+               if p.income.ebit is not None and p.income.revenue and p.income.revenue > 0]
+    sd = lambda xs: float(np.std(xs)) if len(xs) >= min_obs else None  # noqa: E731
+    return sd(growth), sd(margins)
 
 
 def ttm_metrics(f: Fundamentals) -> dict[str, float | None]:

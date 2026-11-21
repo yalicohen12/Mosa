@@ -7,7 +7,17 @@ from scipy import stats
 from app.engine.dcf import ParamArrays, apply_overrides, dcf_core, params_from, value_per_share_batch
 from app.engine.inputs import BaseInputs
 from app.engine.reverse import solve_all
-from app.engine.schemas import Assumptions, MCConfig, MCCorrelation, MCHistogram, MCResult, MCTornadoRow, MCVariable
+from app.engine.schemas import (
+    Assumptions,
+    MCConfig,
+    MCCorrelation,
+    MCHistogram,
+    MCMixtureInfo,
+    MCResult,
+    MCTornadoRow,
+    MCVariable,
+    ScenarioMixture,
+)
 
 MC_SPREAD = 0.01  # reject draws with WACC - g below 1 pt (stricter than the 0.5 pt validation floor)
 PCTS = {"p5": 5, "p10": 10, "p25": 25, "p50": 50, "p75": 75, "p90": 90, "p95": 95}
@@ -186,3 +196,53 @@ def run(base: BaseInputs, a: Assumptions, cfg: MCConfig | None = None, n: int = 
         price_percentile=float((vals < price).mean()) if price else None,
         histogram=MCHistogram(edges=[float(e) for e in edges], counts=[int(c) for c in counts]), tornado=tornado,
         rejection_rate=rej, median_tv_share=mts, breakeven=solve_all(base, a) if (breakeven and price) else None, config=cfg, warnings=warnings)
+
+
+MIXTURE_ORDER = ("bear", "base", "bull")
+
+
+def run_mixture(base: BaseInputs, mix: ScenarioMixture, cfg: MCConfig | None = None, n: int = 10000, seed: int = 42,
+                breakeven: bool = True) -> MCResult:
+    """Scenario-mixture Monte Carlo (#88): each draw picks bear / base / bull by weight, then varies that scenario's inputs.
+
+    The draw counts per scenario are multinomial (seeded), each scenario's draws use its own default distributions
+    (`cfg` applies to the base scenario), and the pooled values give the percentiles, histogram and probabilities, so a
+    far-apart bear case shows up as its own mode. The tornado and breakevens describe the base scenario.
+    """
+    a_base = mix.scenarios.base
+    res = run(base, a_base, cfg, n, seed, breakeven)
+    w = mix.weights
+    probs = np.array([w.bear, w.base, w.bull], dtype=float)
+    rng = np.random.default_rng(seed)
+    counts = rng.multinomial(n, probs / probs.sum())
+    vals_parts, tv_parts = [], []
+    for i, (name, k) in enumerate(zip(MIXTURE_ORDER, counts)):
+        if k == 0:
+            continue
+        a = getattr(mix.scenarios, name)
+        c = cfg if (name == "base" and cfg is not None) else default_config(a, base)
+        d, _ = sample(a, c, int(k), np.random.default_rng(seed + 1 + i))
+        out = dcf_core(base, _apply(a, params_from(a), d))
+        vals_parts.append(out["value_per_share"])
+        tv_parts.append(out["tv_share"])
+    vals = np.concatenate(vals_parts)
+    price = base.price
+    lo, hi = np.percentile(vals, [1, 99])
+    if hi <= lo:
+        hi = lo + 1.0
+    hc, edges = np.histogram(np.clip(vals, lo, hi), bins=40, range=(lo, hi))
+    det = {name: float(dcf_core(base, params_from(getattr(mix.scenarios, name)))["value_per_share"][0]) for name in MIXTURE_ORDER}
+    tv = np.concatenate(tv_parts)
+    return res.model_copy(update=dict(
+        current_value=w.bear * det["bear"] + w.base * det["base"] + w.bull * det["bull"],
+        mean=float(vals.mean()), std=float(vals.std()),
+        percentiles={k: float(np.percentile(vals, q)) for k, q in PCTS.items()},
+        prob_above_price=float((vals > price).mean()) if price else None,
+        expected_return=float(vals.mean() / price - 1) if price else None,
+        price_percentile=float((vals < price).mean()) if price else None,
+        histogram=MCHistogram(edges=[float(e) for e in edges], counts=[int(x) for x in hc]),
+        median_tv_share=float(np.nanmedian(tv)) if np.isfinite(tv).any() else None,
+        mixture=MCMixtureInfo(weights=w, counts={name: int(k) for name, k in zip(MIXTURE_ORDER, counts)}),
+        warnings=[*res.warnings, "Scenario mixture: the tornado and breakevens describe the base scenario only"],
+    ))
+

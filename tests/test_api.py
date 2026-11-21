@@ -117,6 +117,17 @@ def test_montecarlo_endpoints():
     assert client.post("/api/companies/T/montecarlo", json={"assumptions": a, "n": 10}).status_code == 422  # n >= 500
 
 
+def test_montecarlo_scenario_mixture_round_trips_weights():
+    sc = client.get("/api/companies/T").json()["default_assumptions"]
+    w = {"bear": 0.3, "base": 0.4, "bull": 0.3}
+    r = client.post("/api/companies/T/montecarlo", json={"assumptions": sc["base"], "n": 2000, "seed": 1, "mixture": {"scenarios": sc, "weights": w}})
+    assert r.status_code == 200
+    mx = r.json()["mixture"]
+    assert mx["weights"] == w and sum(mx["counts"].values()) == 2000
+    bad = {"bear": 0.5, "base": 0.5, "bull": 0.5}
+    assert client.post("/api/companies/T/montecarlo", json={"assumptions": sc["base"], "mixture": {"scenarios": sc, "weights": bad}}).status_code == 422
+
+
 def test_foreign_filer_is_unsupported_not_error(fake_data):
     def nofin(t):
         raise NoFinancials("TSM: no us-gaap facts")

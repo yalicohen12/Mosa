@@ -137,3 +137,41 @@ def test_run_uses_base_history_for_default_widths():
     narrow = run(replace(BASE, growth_vol=0.01, margin_vol=0.005), a, n=3000)
     wide = run(replace(BASE, growth_vol=0.30, margin_vol=0.10), a, n=3000)
     assert (wide.percentiles["p90"] - wide.percentiles["p10"]) > (narrow.percentiles["p90"] - narrow.percentiles["p10"])
+
+
+def test_scenario_weights_must_sum_to_one():
+    from pydantic import ValidationError
+
+    from app.engine.schemas import ScenarioWeights
+    assert ScenarioWeights().base == 0.5
+    with pytest.raises(ValidationError):
+        ScenarioWeights(bear=0.5, base=0.5, bull=0.5)
+
+
+def test_mixture_is_bimodal_when_scenarios_are_far_apart():
+    from app.engine.montecarlo import run_mixture
+    from app.engine.schemas import ScenarioMixture, ScenarioSet, ScenarioWeights
+    bear, base_a, bull = A(ebit_margin_target=0.05, ebit_margin_start=0.05), A(), A(ebit_margin_target=0.40, ebit_margin_start=0.40)
+    mix = ScenarioMixture(scenarios=ScenarioSet(bear=bear, base=base_a, bull=bull), weights=ScenarioWeights(bear=0.5, base=0.0, bull=0.5))
+    r = run_mixture(BASE, mix, n=4000, seed=7)
+    assert r.mixture is not None and r.mixture.counts["base"] == 0 and sum(r.mixture.counts.values()) == 4000
+    lo, hi = value(BASE, bear, reverse=False).value_per_share, value(BASE, bull, reverse=False).value_per_share
+    mid = (lo + hi) / 2
+    c, e = np.array(r.histogram.counts), np.array(r.histogram.edges)
+    centres = (e[:-1] + e[1:]) / 2
+    # two modes: more mass near each scenario than in the gap between them
+    near_lo = c[np.abs(centres - lo) < 0.15 * (hi - lo)].sum()
+    near_hi = c[np.abs(centres - hi) < 0.15 * (hi - lo)].sum()
+    gap = c[np.abs(centres - mid) < 0.1 * (hi - lo)].sum()
+    assert near_lo > 2 * gap and near_hi > 2 * gap
+    assert r.current_value == pytest.approx(0.5 * lo + 0.5 * hi)
+
+
+def test_mixture_with_all_weight_on_base_matches_single_run_distribution():
+    from app.engine.montecarlo import run_mixture
+    from app.engine.schemas import ScenarioMixture, ScenarioSet, ScenarioWeights
+    a = A()
+    mix = ScenarioMixture(scenarios=ScenarioSet(bear=a, base=a, bull=a), weights=ScenarioWeights(bear=0.0, base=1.0, bull=0.0))
+    r = run_mixture(BASE, mix, n=3000, seed=3)
+    single = run(BASE, a, n=3000, seed=3)
+    assert r.percentiles["p50"] == pytest.approx(single.percentiles["p50"], rel=0.05)

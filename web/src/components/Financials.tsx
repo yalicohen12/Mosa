@@ -12,6 +12,7 @@ import { fmtM, fmtPct, fmtSignedPct } from '../format'
 import { ComputeErrorAlert } from './ErrorAlert'
 import { Loading } from './Loading'
 import { Sub } from './Bits'
+import { FinancialCharts } from './FinancialCharts'
 
 const STICKY = 'sticky left-0 z-[1] bg-card'
 const SECTIONS: { id: StatementKind; title: string }[] = [
@@ -24,23 +25,36 @@ export function FinancialsTab({ ticker }: { ticker: string }) {
   const q = useFinancials(ticker)
   if (q.isPending) return <Loading skeleton="tab">Loading statements…</Loading>
   if (q.error) return <ComputeErrorAlert error={q.error} hasLast={false} onRetry={() => { void q.refetch() }} />
-  return <Statements f={q.data} />
+  return <FinancialsView f={q.data} />
 }
 
-function Statements({ f }: { f: Financials }) {
+/** Period toggle, then charts of the statements, then the statement table at the bottom. */
+function FinancialsView({ f }: { f: Financials }) {
   const [period, setPeriod] = useState<Period>('annual')
+  const cols = useMemo(() => columnsFor(f, period), [f, period])
+  return (
+    <div className="flex min-w-0 flex-col gap-3.5">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="mr-auto text-base font-semibold uppercase tracking-wider text-muted-foreground">Trends</h2>
+        <ToggleGroup type="single" value={period} onValueChange={(v) => { if (v) setPeriod(v as Period) }} aria-label="Period">
+          <ToggleGroupItem value="annual">Annual + TTM</ToggleGroupItem>
+          <ToggleGroupItem value="quarterly">Quarterly</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+      <FinancialCharts cols={cols} />
+      <Statements f={f} period={period} cols={cols} />
+    </div>
+  )
+}
+
+function Statements({ f, period, cols }: { f: Financials; period: Period; cols: StatementColumn[] }) {
   const [mode, setMode] = useState<Mode>('value')
   const [showSources, setShowSources] = useState(false)
-  const cols = useMemo(() => columnsFor(f, period), [f, period])
   const anyDerived = cols.some(isDerived)
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <CardTitle className="mb-0 mr-auto">Financial statements <Sub>{MODE_LABEL[mode]}</Sub></CardTitle>
-        <ToggleGroup type="single" value={period} onValueChange={(v) => { if (v) setPeriod(v as Period) }} aria-label="Period">
-          <ToggleGroupItem value="annual">Annual + TTM</ToggleGroupItem>
-          <ToggleGroupItem value="quarterly">Quarterly</ToggleGroupItem>
-        </ToggleGroup>
         <ToggleGroup type="single" value={mode} onValueChange={(v) => { if (v) setMode(v as Mode) }} aria-label="Show">
           <ToggleGroupItem value="value">Values</ToggleGroupItem>
           <ToggleGroupItem value="common">Common size</ToggleGroupItem>

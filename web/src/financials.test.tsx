@@ -5,6 +5,8 @@ import type { Financials, StatementColumn, StatementLine } from './api/types'
 import { cell, columnsFor, notesFor, priorYear, sourceText } from './financials'
 import fixture from './fixtures/financials.json'
 
+window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia // chart hooks
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
 const F = fixture as unknown as Financials
 const col = (label: string, kind: StatementColumn['kind'], fy: number, q: number | null, values: Record<string, number | null>, derived = false): StatementColumn =>
   ({ label, kind, end: `${fy}-12-31`, fiscal_year: fy, fiscal_quarter: q, filed: `${fy + 1}-02-01`, derived, values, sources: {} })

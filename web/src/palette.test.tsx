@@ -37,14 +37,17 @@ describe('keyboard helpers (#73)', () => {
   })
 })
 
+// The palette is lazy-loaded; under a busy CI runner the chunk can take longer than testing-library's 1 s default.
+const LAZY = { timeout: 5000 }
+
 describe('command palette (#73)', () => {
   it('Ctrl+K, type, Enter lands on the same tab of the typed ticker', async () => {
     wrap(<PaletteHost />, '/c/AAPL/mc')
     key('k', { ctrlKey: true })
-    const input = await screen.findByRole('combobox', { name: 'Ticker, company or action' })
+    const input = await screen.findByRole('combobox', { name: 'Ticker, company or action' }, LAZY)
     fireEvent.change(input, { target: { value: 'msft' } })
     fireEvent.keyDown(input, { key: 'Enter' })
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/c/MSFT/mc'))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/c/MSFT/mc'), LAZY)
     expect(screen.queryByRole('dialog')).toBeNull()
   })
   it('Escape closes it and returns focus to where it was', async () => {
@@ -52,7 +55,7 @@ describe('command palette (#73)', () => {
     const btn = screen.getByRole('button', { name: 'before' })
     btn.focus()
     key('k', { metaKey: true })
-    const dlg = await screen.findByRole('dialog')
+    const dlg = await screen.findByRole('dialog', {}, LAZY)
     fireEvent.keyDown(dlg, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(btn))
@@ -64,7 +67,7 @@ describe('command palette (#73)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     ;(document.activeElement as HTMLElement).blur()
     key('?')
-    expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' }, LAZY)).toBeTruthy()
   })
 })
 

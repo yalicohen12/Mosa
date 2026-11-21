@@ -244,3 +244,13 @@ def test_debt_missing_flagged_when_interest_paid_without_debt_tags():
     assert any(x.code == "debt_missing" and x.severity == "critical" for x in f.quality.flags)
     g = _cop_like(base + [fact("LongTermDebtNoncurrent", [r(None, "2024-12-31", 900, "2025-02-01")])], ebit=200)
     assert not any(x.code == "debt_missing" for x in g.quality.flags)
+
+
+def test_long_term_notes_payable_and_combined_debt_fallbacks():
+    inst = lambda tag, v: fact(tag, [r(None, "2024-12-31", v, "2025-02-01")])  # noqa: E731
+    f = _cop_like([inst("DebtCurrent", 72), inst("LongTermNotesPayable", 1223)], ebit=200)  # ORCL style
+    assert f.annual[-1].balance.total_debt == 1295 and not any(x.code == "debt_missing" for x in f.quality.flags)
+    g = _cop_like([inst("DebtCurrent", 72), inst("DebtLongtermAndShorttermCombinedAmount", 1295)], ebit=200)
+    assert g.annual[-1].balance.debt_noncurrent == 1223
+    h = _cop_like([inst("LongTermDebtNoncurrent", 500), inst("LongTermNotesPayable", 200)], ebit=200)  # component: not added
+    assert h.annual[-1].balance.debt_noncurrent == 500

@@ -115,3 +115,9 @@ def test_ford_debt_gap_is_flagged_not_silent():
     # the valuation must be marked unreliable instead of using 0 debt silently
     f = service.get_fundamentals("F")
     assert any(x.code == "debt_missing" and x.severity == "critical" for x in f.quality.flags)
+
+
+def test_orcl_debt_from_long_term_notes_payable():
+    # ORCL tags its bonds only as LongTermNotesPayable; total debt must match its combined-debt disclosure (~$130B, not $7B)
+    f = service.get_fundamentals("ORCL")
+    assert f.annual[-1].balance.total_debt > 50e9

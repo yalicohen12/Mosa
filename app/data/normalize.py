@@ -50,7 +50,9 @@ INST = {
     "commercial_paper": ["CommercialPaper"],
     "ltd_noncurrent": ["LongTermDebtNoncurrent"],
     "ltd_cap_lease": ["LongTermDebtAndCapitalLeaseObligations"],
-    "ltd_total": ["LongTermDebt", "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"],  # CVX reports only the latter in recent quarters
+    "ltd_total": ["LongTermDebt", "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"],
+    "ltd_notes": ["LongTermNotesPayable"],  # noncurrent notes; ORCL reports its ~$122B of bonds only under this tag
+    "debt_combined": ["DebtLongtermAndShorttermCombinedAmount"],  # total debt, current + noncurrent  # CVX reports only the latter in recent quarters
     "finance_lease": ["FinanceLeaseLiability"],
     "finance_lease_c": ["FinanceLeaseLiabilityCurrent"],
     "finance_lease_nc": ["FinanceLeaseLiabilityNoncurrent"],
@@ -230,6 +232,10 @@ class _Ctx:
         if dnc is None and (v := first_of("ltd_total")) is not None:
             # LongTermDebt is the total incl. its current portion; subtract only that portion, not CP/borrowings
             dnc = v - (first_of("ltd_current") or dc or 0.0)
+        if dnc is None and (v := first_of("ltd_notes")) is not None:
+            dnc = v
+        if dnc is None and (v := first_of("debt_combined")) is not None:
+            dnc = v - (dc or 0.0)
         fl = first_of("finance_lease")
         if fl is None:
             fl = total("finance_lease_c", "finance_lease_nc")

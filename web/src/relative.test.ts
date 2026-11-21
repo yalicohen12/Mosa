@@ -32,7 +32,7 @@ const b = (label: string, kind: FieldBar['kind']): FieldBar => ({ label, kind, l
 
 describe('fieldRows', () => {
   it('keeps n/m multiples as null rows and orders groups', () => {
-    const r = fieldRows([b('Blended value', 'blend'), b('DCF (bear-bull)', 'dcf'), b('P/E (peers)', 'peer'), b('52-week range', 'range52w')])
+    const r = fieldRows([b('Mix with multiples', 'blend'), b('DCF (bear-bull)', 'dcf'), b('P/E (peers)', 'peer'), b('52-week range', 'range52w')])
     expect(r).toHaveLength(1 + 7 + 7 + 1 + 1)
     expect(r[0].kind).toBe('dcf')
     expect(r[1].bar).not.toBeNull()

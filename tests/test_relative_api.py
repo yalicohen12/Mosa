@@ -70,7 +70,7 @@ def test_financials_relative(fake_data):
     assert imp["pe"]["mid"] == pytest.approx(60) and imp["ptbv"]["mid"] == pytest.approx(60) and imp["pb"]["mid"] == pytest.approx(60)
     assert r["relative_value"]["basis"] == ["pe", "ptbv"]
     bars = {b["label"]: b for b in r["football_field"]["bars"]}
-    assert {"P/E (peers)", "P/B (peers)", "P/TBV (peers)", "52-week range", "Blended value"} <= set(bars)
+    assert {"P/E (peers)", "P/B (peers)", "P/TBV (peers)", "52-week range", "Mix with multiples"} <= set(bars)
     assert bars["Residual income (bear-bull)"]["kind"] == "dcf" and not any("EV/" in k for k in bars)
     assert r["blended"]["mid"] == pytest.approx(0.5 * r["dcf"]["mid"] + 0.5 * r["relative_value"]["mid"])
     assert client.get("/api/companies/FIN/relative?dcf_weight=1").json()["blended"]["mid"] == pytest.approx(r["dcf"]["mid"])

@@ -104,7 +104,7 @@ def football_field(dcf: dict | None, peer_imp: dict, hist_imp: dict, week52: tup
     if week52:
         bars.append({"label": "52-week range", "kind": "range52w", "low": week52[0], "mid": price, "high": week52[1]})
     if blended:
-        bars.append({"label": "Blended value", "kind": "blend", **{n: blended[n] for n in ("low", "mid", "high")}})
+        bars.append({"label": "Mix with multiples", "kind": "blend", **{n: blended[n] for n in ("low", "mid", "high")}})
     return {"bars": bars, "price": price}
 
 

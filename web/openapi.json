@@ -1114,8 +1114,24 @@
         "additionalProperties": false,
         "description": "What a company's numbers are built from; POST /companies/{t}/refresh returns a new one.",
         "properties": {
+          "accession": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accession"
+          },
           "fundamentals_as_of": {
             "title": "Fundamentals As Of",
+            "type": "string"
+          },
+          "key": {
+            "default": "",
+            "title": "Key",
             "type": "string"
           },
           "latest_filing": {
@@ -1135,6 +1151,17 @@
           "prices_as_of": {
             "title": "Prices As Of",
             "type": "string"
+          },
+          "rf_as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rf As Of"
           }
         },
         "required": [
@@ -5678,6 +5705,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "304": {
+            "description": "unchanged since the ETag in If-None-Match"
           },
           "422": {
             "content": {

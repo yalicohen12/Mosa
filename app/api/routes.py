@@ -1,7 +1,10 @@
 """Company and valuation controller (ADR 019): request/response shapes and wiring only.
 
 Rules live in CompanyContextService and ValuationService; domain and data errors become HTTP in app/api/errors.py."""
-from fastapi import APIRouter, Depends, Query
+import hashlib
+import json
+
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.api.deps import Companies, Relatives, Tickers, Valuations
 from app.api.limits import compute_limit
@@ -32,9 +35,21 @@ def search(svc: Tickers, q: str = Query(min_length=1, max_length=40), limit: int
     return svc.search(q, limit)
 
 
-@router.get("/companies/{ticker}", response_model=CompanyView, response_model_exclude_unset=True)
-def company(ticker: Ticker, svc: Companies):
-    return svc.get(ticker).payload
+def etag(payload: object) -> str:
+    """Weak ETag over the whole payload: it changes with the data version (#45) and with any change in defaults."""
+    return 'W/"' + hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:20] + '"'
+
+
+@router.get("/companies/{ticker}", response_model=CompanyView, response_model_exclude_unset=True,
+            responses={304: {"description": "unchanged since the ETag in If-None-Match"}})
+def company(ticker: Ticker, svc: Companies, request: Request, response: Response):
+    payload = svc.get(ticker).payload
+    tag = etag(payload)
+    if tag in {t.strip() for t in request.headers.get("if-none-match", "").split(",")}:
+        return Response(status_code=304, headers={"ETag": tag, "Cache-Control": "no-cache"})
+    response.headers["ETag"] = tag
+    response.headers["Cache-Control"] = "no-cache"  # always revalidate; a 304 skips the ~100 kB body
+    return payload
 
 
 @router.post("/companies/{ticker}/refresh", response_model=CompanyView, response_model_exclude_unset=True,

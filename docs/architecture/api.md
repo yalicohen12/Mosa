@@ -5,7 +5,7 @@ Thin layer: validate with pydantic, call data layer + engine, return JSON. Auto 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/tickers/search?q=` | Ticker/name lookup |
-| GET | `/api/companies/{ticker}` | Fundamentals, price history, data-quality flags, default assumptions, `data_version` |
+| GET | `/api/companies/{ticker}` | Fundamentals, price history, data-quality flags, default assumptions, `data_version` (with `key` = `n{normalizer}:{accession}:{price date}:{risk-free date}`). Sends a weak `ETag`; `If-None-Match` gets `304` |
 | POST | `/api/companies/{ticker}/valuation` | Body: `Assumptions` -> `ValuationResult`. `?reverse=false` skips the reverse DCF. `?gradient=true` (DCF only) adds `gradient` {field: dV/dx per unit of the field} for every numeric assumption in use and `curvature` {field: d2V/dx2} for terminal_growth, risk_free, wacc_override, beta and equity_risk_premium; estimate V0 + g*dx + 0.5*c*dx^2 (#70) |
 | POST | `/api/companies/{ticker}/patch` | Body: `{assumptions, patch}` where `patch = {label, source, rationale?, ops: [{field, op: set\|add\|mul\|path_add\|path_set, value, years?}]}` -> `{assumptions, warnings, changes, value_before, value_after, delta, delta_pct, result}`. Values are clamped to the slider limits with a warning; a result that breaks a cross-field rule is 422 `invalid_patch`; residual-income companies 422 `patch_unsupported`. `?reverse=true` adds the reverse DCF to `result` (#98) |
 | POST | `/api/companies/{ticker}/stress` | Body: `{assumptions, templates?}` (`gfc_2008`, `rates_2022`, `covid_2020`; default all) -> per template: the plan (patch, own-history or generic basis, notes, sources), stressed assumptions, value, change vs unstressed, Monte Carlo P(value > price) and p10/p50/p90. DCF companies only (422 `stress_unsupported`). See docs/models/stress.md (#108) |
@@ -14,7 +14,9 @@ Thin layer: validate with pydantic, call data layer + engine, return JSON. Auto 
 | GET | `/api/companies/{ticker}/relative` | Multiples, history, peer comparison; DCF side from the default scenarios |
 | POST | `/api/companies/{ticker}/relative` | Same, with the DCF (or RI) side valued from `{assumptions, dcf_weight}` |
 | POST | `/api/companies/{ticker}/refresh` | Re-check SEC and prices, rebuild, return the new company payload. 429 within 10 s of the last refresh of that ticker; 503 if upstream is down (the cached data stays) |
+| GET | `/api/companies/{ticker}/events` | 8-K red/amber items and restated values, last 3 years, with EDGAR links (#102) |
 | GET | `/api/system/status` | Cache and upstream rate-limiter counters |
+| GET | `/api/system/rates` | Treasury curve, 10y breakeven inflation and Baa spread, with series and dates (#109) |
 | POST | `/api/companies/{ticker}/valuation-file` | Body: `{assumptions, montecarlo?, note?}` -> a `mosa.valuation/1` document (value recomputed on the server) |
 | POST | `/api/companies/{ticker}/export.xlsx` | Body: `{assumptions}` (DCF companies) -> an .xlsx whose Inputs, Forecast and Valuation sheets are live formulas reproducing the engine, plus a Provenance sheet. 422 `unsupported_model` for residual-income companies |
 | POST | `/api/valuation-file/import` | Body: a `mosa.valuation/1` document -> `{file, value_now, price_now, data_version_now, data_changed, engine_changed, ...}` |

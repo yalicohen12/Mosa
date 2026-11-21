@@ -19,6 +19,10 @@ from app.services.watchlists import Quote, QuoteError, RedFlag
 
 
 def data_version(p: Payload) -> str:
+    """The payload's data-version key (#45); older payloads fall back to normalizer:last period:price date."""
+    dv = p.get("data_version")
+    if isinstance(dv, dict) and dv.get("key"):
+        return str(dv["key"])
     last = (p.get("history") or [{}])[-1].get("label", "")
     return f"n{config.NORMALIZER_VERSION}:{last}:{p.get('as_of')}"
 

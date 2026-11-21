@@ -79,7 +79,8 @@
 
 /* Element defaults on top of Tailwind's preflight; everything else is utility classes on the components. */
 @layer base {
-  body { background: var(--background); color: var(--foreground); }
+  /* --notice-h: height of the docked first-visit notice; reserved so it never covers the end of the page */
+  body { background: var(--background); color: var(--foreground); padding-bottom: var(--notice-h, 0px); }
   h1, h2, h3 { font-weight: 600; }
   a { color: var(--primary); text-decoration: underline; }
 }

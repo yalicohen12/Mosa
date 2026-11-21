@@ -16,6 +16,7 @@ import { MOS_OVERVALUED, MOS_UNDERVALUED } from '../verdictConfig'
 import { Sub } from './Bits'
 import { METHOD } from '../methodAnchors'
 import { HowLink } from './HowLink'
+import { MosGauge } from './MosGauge'
 import { DataQualityBadge, WarningsPanel } from './Notes'
 import { Num } from './Num'
 
@@ -31,31 +32,6 @@ const CHIP: Record<VerdictKind, { cls: string; Icon: typeof Equal }> = {
 export function VerdictChip({ kind, className }: { kind: VerdictKind; className?: string }) {
   const { cls, Icon } = CHIP[kind]
   return <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-sm font-semibold', cls, className)}><Icon className="size-4" aria-hidden="true" />{VERDICT_LABEL[kind]}</span>
-}
-
-/** Bear-to-bull range as a bar; diamond = value, tick = price. A text legend carries every number, so the picture is never the only carrier. */
-export function RangeBar({ vm }: { vm: SummaryVM }) {
-  const { bear, bull, value, price } = vm
-  const lo = Math.min(bear, bull, value, price), hi = Math.max(bear, bull, value, price)
-  const pad = (hi - lo) * 0.08 || 1
-  const x = (v: number) => `${((v - (lo - pad)) / (hi - lo + 2 * pad)) * 100}%`
-  const note = price > bull ? 'The price is above even the bull case.' : price < bear ? 'The price is below even the bear case.' : null
-  const key = (glyph: ReactNode, text: ReactNode) => <li className="flex items-center gap-1.5 whitespace-nowrap">{glyph}{text}</li>
-  return (
-    <figure className="m-0" aria-label={`Value range: bear ${fmtUsd(bear)}, ${vm.valueName.toLowerCase()} ${fmtUsd(value)}, bull ${fmtUsd(bull)}; price ${fmtUsd(price)}`}>
-      <div className="relative mx-2 mt-2 h-3 rounded-full bg-border" aria-hidden="true">
-        <div className="absolute inset-y-0 rounded-full bg-primary/30" style={{ left: x(bear), right: `calc(100% - ${x(bull)})` }} />
-        <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-2 border-card bg-primary" style={{ left: x(value) }} />
-        <span className="absolute -top-1.5 h-6 w-[3px] -translate-x-1/2 rounded-sm bg-foreground" style={{ left: x(price) }} />
-      </div>
-      <ul className="m-0 mt-2.5 flex list-none flex-wrap justify-center gap-x-5 gap-y-1 p-0 text-[.85rem] tabular-nums">
-        {key(<span className="h-2.5 w-6 rounded-full bg-primary/30" aria-hidden="true" />, <>Bear to bull <strong>{fmtUsd(bear, 0)} to {fmtUsd(bull, 0)}</strong></>)}
-        {key(<span className="size-2.5 rotate-45 bg-primary" aria-hidden="true" />, <>{vm.valueName} <strong>{fmtUsd(value)}</strong></>)}
-        {key(<span className="h-3.5 w-[3px] rounded-sm bg-foreground" aria-hidden="true" />, <>Price <strong>{fmtUsd(price)}</strong></>)}
-      </ul>
-      {note && <figcaption className="mt-1 text-center text-[.82rem] text-muted-foreground">{note}</figcaption>}
-    </figure>
-  )
 }
 
 const Stat = ({ label, children }: { label: ReactNode; children: ReactNode }) => <div className="flex flex-col"><Sub>{label}</Sub>{children}</div>
@@ -93,7 +69,7 @@ export function VerdictHero({ vm, notes, controls }: { vm: SummaryVM; notes: Not
             </Alert>
           )}
           {vm.sentence && <p className="mt-3 text-base">{vm.sentence}</p>}
-          <div className="mt-3"><RangeBar vm={vm} /></div>
+          <div className="mt-3"><MosGauge vm={vm} /></div>
           {controls && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">{controls}</div>}
           <p className="mt-3 text-xs text-muted-foreground">
             Default thresholds on margin of safety (1 − price ÷ value): Undervalued at {fmtSignedPct(MOS_UNDERVALUED, 0)} or more, Overvalued at {fmtSignedPct(MOS_OVERVALUED, 0).replace('-', '−')} or less, otherwise Fair. A model output for orientation, not investment advice.

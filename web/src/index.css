@@ -89,6 +89,10 @@
 :root { --dur-fast: 120ms; --dur-base: 220ms; --ease-out: cubic-bezier(.2, .8, .2, 1); --ease-in: cubic-bezier(.8, .2, .8, .2); }
 @keyframes mosa-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @keyframes mosa-flash { from { opacity: .22; } to { opacity: 0; } }
+/* gauge marker: one press pulse on a threshold crossing or a positive reveal (rotate kept: the marker is a diamond) */
+@keyframes mosa-gauge-pulse { 0% { transform: translate(-50%, -50%) rotate(45deg) scale(1); } 40% { transform: translate(-50%, -50%) rotate(45deg) scale(1.35); } 100% { transform: translate(-50%, -50%) rotate(45deg) scale(1); } }
+.gauge-pulse { animation: mosa-gauge-pulse 260ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .gauge-pulse { animation: none; } }
 @layer base {
   /* press feedback on every control; transform on the control, never layout */
   button:not(:disabled), [role='tab'], [role='radio'] { transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast), opacity var(--dur-fast); }

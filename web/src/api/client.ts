@@ -106,14 +106,17 @@ export async function refreshCompany(ticker: string): Promise<Company> {
   return req(`/api/companies/${encodeURIComponent(ticker)}/refresh`, S.refreshResponse, { method: 'POST' })
 }
 
-export async function getValuation(ticker: string, assumptions: Assumptions, signal?: AbortSignal): Promise<ValuationResult> {
+/** `reverse: false` skips the four reverse-DCF solves: used while a slider is being dragged (#62). */
+export type ValuationOptions = { reverse?: boolean }
+
+export async function getValuation(ticker: string, assumptions: Assumptions, signal?: AbortSignal, opts: ValuationOptions = {}): Promise<ValuationResult> {
   if (FIX) {
     await sleep(120)
     if (assumptions.terminal_growth > assumptions.risk_free && assumptions.terminal_method === 'gordon')
       throw new ApiError(422, [{ loc: ['body', 'assumptions'], msg: 'terminal_growth must not exceed the risk-free rate' }])
     return check(S.ValuationResult, (await import('../fixtures/valuation.json')).default, 'fixture valuation.json')
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?reverse=true`, S.ValuationResult, post({ assumptions }, signal))
+  return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?reverse=${opts.reverse ?? true}`, S.ValuationResult, post({ assumptions }, signal))
 }
 
 /** Apply an AssumptionPatch on the server: the patched, clamped assumptions plus value before and after (DCF only). */
@@ -122,14 +125,14 @@ export async function patchAssumptions(ticker: string, assumptions: Assumptions,
   return req(`/api/companies/${encodeURIComponent(ticker)}/patch`, S.PatchResult, post({ assumptions, patch }, signal))
 }
 
-export async function getRIValuation(ticker: string, assumptions: RIAssumptions, signal?: AbortSignal): Promise<RIValuation> {
+export async function getRIValuation(ticker: string, assumptions: RIAssumptions, signal?: AbortSignal, opts: ValuationOptions = {}): Promise<RIValuation> {
   if (FIX) {
     await sleep(120)
     if (assumptions.terminal_growth > assumptions.risk_free || assumptions.cost_of_equity - assumptions.terminal_growth < 0.01)
       throw new ApiError(422, [{ loc: ['body', 'assumptions', 'terminal_growth'], msg: 'terminal_growth must be <= risk-free and at least 1pt below cost of equity' }])
     return check(S.RIResult, (await import('../fixtures/valuation-ri.json')).default, 'fixture valuation-ri.json')
   }
-  return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?reverse=true`, S.RIResult, post({ assumptions }, signal))
+  return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?reverse=${opts.reverse ?? true}`, S.RIResult, post({ assumptions }, signal))
 }
 
 export async function getSensitivity(ticker: string, body: SensitivityRequest, signal?: AbortSignal): Promise<SensitivityGrid> {

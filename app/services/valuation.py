@@ -34,7 +34,7 @@ class ValuationService:
         c = self.companies.ready(ticker)
         if c.is_ri:
             return ri_montecarlo.default_config(ri_assumptions(a))
-        return montecarlo.default_config(a)
+        return montecarlo.default_config(a, c.base)
 
     def monte_carlo(self, ticker: str, a: AnyAssumptions, config: MCConfig | None, n: int, seed: int) -> MCResult:
         c = self.companies.ready(ticker)

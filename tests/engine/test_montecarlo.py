@@ -101,3 +101,39 @@ def test_terminal_wacc_delta_draws_stay_finite():
     r = run(BASE, a, n=2000)
     assert np.isfinite(r.percentiles["p50"])
     assert all(np.isfinite(t.low_value) and np.isfinite(t.high_value) for t in r.tornado)
+
+
+def test_calibrated_widths_scale_with_company_history():
+    from app.engine.montecarlo import GROWTH_SD_RANGE, MARGIN_SD_POOLED, calibrated_widths
+    a = A(horizon_years=10)
+    calm, wild = replace(BASE, growth_vol=0.03, margin_vol=0.01), replace(BASE, growth_vol=0.25, margin_vol=0.08)
+    g_calm, m_calm = calibrated_widths(a, calm)
+    g_wild, m_wild = calibrated_widths(a, wild)
+    assert g_wild > g_calm and m_wild > m_calm
+    assert GROWTH_SD_RANGE[0] <= g_calm and g_wild <= GROWTH_SD_RANGE[1]
+    # no history -> pooled widths, not the old fixed 4 pt / 10%-of-margin guesses
+    g0, m0 = calibrated_widths(a, BASE)
+    assert m0 == MARGIN_SD_POOLED and g_calm < g0 < g_wild
+
+
+def test_growth_weight_matches_engine_path():
+    # a y1 draw moves log(revenue in year 5) by the fade weight; check against the engine numerically
+    from app.engine.dcf import apply_overrides, dcf_core, params_from
+    from app.engine.montecarlo import _growth_weight
+    for kw in (dict(horizon_years=10), dict(horizon_years=5), dict(horizon_years=10, growth_hold_years=2),
+               dict(horizon_years=5, growth_path=[0.1, 0.09, 0.08, 0.07, 0.06], revenue_growth_y1=0.1)):
+        a = A(**kw)
+        p = params_from(a)
+        eps = 1e-4
+        r0 = dcf_core(BASE, p, detail=True)["rev"][0, 4]
+        r1 = dcf_core(BASE, apply_overrides(a, p, {"revenue_growth_y1": np.array([a.revenue_growth_y1 + eps])}), detail=True)["rev"][0, 4]
+        approx = np.log(r1 / r0) / eps
+        # d log(1+g)/dg = 1/(1+g): the weight leaves that factor out, so allow the growth-level slack
+        assert abs(approx - _growth_weight(a)) / _growth_weight(a) < 0.12, (kw, approx, _growth_weight(a))
+
+
+def test_run_uses_base_history_for_default_widths():
+    a = A()
+    narrow = run(replace(BASE, growth_vol=0.01, margin_vol=0.005), a, n=3000)
+    wide = run(replace(BASE, growth_vol=0.30, margin_vol=0.10), a, n=3000)
+    assert (wide.percentiles["p90"] - wide.percentiles["p10"]) > (narrow.percentiles["p90"] - narrow.percentiles["p10"])

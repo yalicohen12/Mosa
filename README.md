@@ -39,7 +39,7 @@ Production-style: `npm --prefix web run build`, then run `.venv/bin/uvicorn app.
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `SEC_USER_AGENT` | yes | none | Identifies you to SEC EDGAR |
-| `DATA_DIR` | no | `./data` | `cache.db` (rebuildable cache), `mosa.db` (your saved work), raw JSON, `peers.json`, Damodaran CSVs |
+| `DATA_DIR` | no | `./data` | `cache.db` (rebuildable cache), `mosa.db` (your saved work, incl. custom peer sets; a legacy `peers.json` is imported once), raw JSON, Damodaran CSVs |
 | `FRED_API_KEY` | no | none | Unused: the FRED CSV endpoint needs no key |
 | `MOSA_ALLOWED_HOSTS` | no | `localhost,127.0.0.1` | Host headers the API accepts (blocks DNS rebinding); `*` allows any, and `HOST=0.0.0.0 ./dev.sh` sets that |
 | `VITE_USE_FIXTURES` | no | unset | Frontend uses `web/src/fixtures/` instead of the API |

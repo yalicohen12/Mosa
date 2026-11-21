@@ -18,10 +18,13 @@ class FakeMarketData:
 
     def __init__(self, fundamentals: Callable[[str], Fundamentals], prices: Callable[[str], PriceHistory],
                  macro: Callable[[], Macro] = _unavailable, beta: Callable[[str], float | None] | None = None,
-                 names: dict[str, str] | None = None, tickers: list[dict[str, str]] | None = None):
+                 names: dict[str, str] | None = None, tickers: list[dict[str, str]] | None = None,
+                 candidates: Callable[[str], list[str]] | None = None):
         self._f, self._p, self._m, self._b = fundamentals, prices, macro, beta
         self.names = names or {}
         self.ticker_rows = tickers or []
+        self.candidates = candidates or (lambda t: [])
+        self.container: Container | None = None  # set by tests that need the services behind the app
 
     def set_fundamentals(self, fn: Callable[[str], Fundamentals]) -> None:
         self._f = fn
@@ -47,6 +50,9 @@ class FakeMarketData:
 
     def tickers(self) -> list[dict[str, str]]:
         return self.ticker_rows
+
+    def peer_candidates(self, ticker: str) -> list[str]:
+        return self.candidates(ticker)
 
 
 @contextmanager

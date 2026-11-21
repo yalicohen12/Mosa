@@ -3,8 +3,6 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api import relative as rapi
-from app.data import peers, prices, service
 from app.data.errors import EdgarUnavailable, TickerNotFound
 from app.data.models import Bar, FinPeriod, Financials, PriceHistory
 from app.main import app
@@ -15,8 +13,7 @@ client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
-def fake_data(monkeypatch):
-    rapi._cache.clear(); peers._row_cache.clear()
+def fake_data():
     f = company(0.06, 0.2)
     kinds = {"T": "fcff", **{k: "residual_income" for k in ("FIN", "FIN2", "FIN3", "FIN4")}}
 
@@ -32,12 +29,9 @@ def fake_data(monkeypatch):
         bars = [Bar(date=date.fromordinal(date(2021, 1, 1).toordinal() + i), open=50, high=70, low=40, close=50 + i * 0.01, adj_close=50, volume=1) for i in range(n)]
         return PriceHistory(ticker=t, bars=bars, last_price=60.0 + (ord(t[0]) % 5), last_date=bars[-1].date, sector="Tech", industry="Software")
 
-    # relative and peer scoring still read app.data directly; they move behind repositories in the next #40 step
-    monkeypatch.setattr(service, "get_fundamentals", fund)
-    monkeypatch.setattr(prices, "get_prices", px)
-    monkeypatch.setattr(peers, "candidates", lambda t: ["A", "B", "C", "D", "FIN", "NOPE"])
-    market = FakeMarketData(fund, px)
-    with injected(app, market):
+    market = FakeMarketData(fund, px, candidates=lambda t: ["A", "B", "C", "D", "FIN", "NOPE"])
+    with injected(app, market) as c:
+        market.container = c
         yield market
 
 
@@ -61,8 +55,8 @@ def test_missing():
     assert client.get("/api/companies/NOPE/relative").status_code == 404
 
 
-def test_financials_relative(monkeypatch):
-    monkeypatch.setattr(peers, "candidates", lambda t: ["A", "FIN2", "FIN3", "FIN4", "NOPE"])
+def test_financials_relative(fake_data):
+    fake_data.candidates = lambda t: ["A", "FIN2", "FIN3", "FIN4", "NOPE"]
     r = client.get("/api/companies/FIN/relative").json()
     assert r["status"] == "ready"
     # price 60; EPS = 1.2e9/1e8 = 12, book 1e10/1e8 = 100, tangible 80
@@ -96,11 +90,11 @@ def test_peer_override_roundtrip():
     assert client.put("/api/companies/T/peers", json={"tickers": None}).json()["source"] == "default"
 
 
-def test_peers_hardening(monkeypatch):
+def test_peers_hardening(fake_data):
     assert client.put("/api/companies/NOPE/peers", json={"tickers": ["A"]}).status_code == 404
-    assert peers.get_override("NOPE") is None  # nothing written for an unknown ticker
+    assert fake_data.container.peers.get_override("NOPE") is None  # nothing written for an unknown ticker
     assert client.put("/api/companies/T/peers", json={"tickers": [f"X{i}" for i in range(51)]}).status_code == 422
-    monkeypatch.setattr(peers, "resolve", lambda *a: (_ for _ in ()).throw(EdgarUnavailable("down")))
+    fake_data.candidates = lambda t: (_ for _ in ()).throw(EdgarUnavailable("down"))
     assert client.get("/api/companies/T/peers").status_code == 503
 
 

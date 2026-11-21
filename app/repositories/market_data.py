@@ -4,7 +4,7 @@ so tests inject a fake instead of monkeypatching module globals."""
 from typing import Protocol
 
 from app.data import beta as beta_mod
-from app.data import edgar, macro as macro_mod, prices, service
+from app.data import edgar, macro as macro_mod, peers, prices, service
 from app.data.models import Fundamentals, Macro, PriceHistory
 
 
@@ -15,6 +15,7 @@ class MarketData(Protocol):
     def beta(self, ticker: str) -> float | None: ...
     def company_name(self, ticker: str) -> str: ...
     def tickers(self) -> list[dict[str, str]]: ...
+    def peer_candidates(self, ticker: str) -> list[str]: ...
 
 
 class LiveMarketData:
@@ -38,3 +39,7 @@ class LiveMarketData:
 
     def tickers(self) -> list[dict[str, str]]:
         return edgar.list_tickers()
+
+    def peer_candidates(self, ticker: str) -> list[str]:
+        """Same-industry then same-sector tickers from Yahoo (cached 30 days); [] when unavailable."""
+        return peers.candidates(ticker)

@@ -5,6 +5,7 @@ from fastapi import Depends
 
 from app.container import Container, get_container
 from app.services.company_context import CompanyContextService
+from app.services.relative import RelativeService
 from app.services.tickers import TickerService
 from app.services.valuation import ValuationService
 
@@ -23,6 +24,11 @@ def ticker_service(c: ContainerDep) -> TickerService:
     return c.tickers
 
 
+def relative_service(c: ContainerDep) -> RelativeService:
+    return c.relative
+
+
 Companies = Annotated[CompanyContextService, Depends(company_service)]
 Valuations = Annotated[ValuationService, Depends(valuation_service)]
 Tickers = Annotated[TickerService, Depends(ticker_service)]
+Relatives = Annotated[RelativeService, Depends(relative_service)]

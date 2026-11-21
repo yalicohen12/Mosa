@@ -5,7 +5,10 @@ whole container with `app.dependency_overrides[get_container]` and a container b
 from dataclasses import dataclass
 
 from app.repositories.market_data import LiveMarketData, MarketData
+from app.repositories.peers import PeerOverrideRepository
 from app.services.company_context import CompanyContextService
+from app.services.peers import PeerService
+from app.services.relative import RelativeService
 from app.services.tickers import TickerService
 from app.services.valuation import ValuationService
 
@@ -16,12 +19,16 @@ class Container:
     companies: CompanyContextService
     valuation: ValuationService
     tickers: TickerService
+    peers: PeerService
+    relative: RelativeService
 
 
-def build_container(market: MarketData | None = None) -> Container:
+def build_container(market: MarketData | None = None, overrides: PeerOverrideRepository | None = None) -> Container:
     m = market or LiveMarketData()
     companies = CompanyContextService(m)
-    return Container(market=m, companies=companies, valuation=ValuationService(companies), tickers=TickerService(m))
+    peers = PeerService(m, overrides or PeerOverrideRepository())
+    return Container(market=m, companies=companies, valuation=ValuationService(companies), tickers=TickerService(m),
+                     peers=peers, relative=RelativeService(m, companies, peers))
 
 
 _default: Container | None = None

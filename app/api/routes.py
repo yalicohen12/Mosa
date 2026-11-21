@@ -81,7 +81,7 @@ def mc_defaults(ticker: Ticker, req: ValuationRequest, svc: Valuations):
 
 @router.post("/companies/{ticker}/montecarlo", response_model=MCResult, dependencies=[Depends(compute_limit)])
 def mc(ticker: Ticker, req: MCRequest, svc: Valuations):
-    return svc.monte_carlo(ticker, req.assumptions, req.config, req.n, req.seed)
+    return svc.monte_carlo(ticker, req.assumptions, req.config, req.n, req.seed, req.mixture)
 
 
 @router.post("/companies/{ticker}/patch", response_model=PatchResult, dependencies=[Depends(compute_limit)])

@@ -84,6 +84,30 @@ class ScenarioSet(BaseModel):
     bull: Assumptions
 
 
+class ScenarioWeights(BaseModel):
+    """Probabilities of the bear / base / bull scenarios (#88). Default 25/50/25; must sum to 1."""
+    bear: float = Field(default=0.25, ge=0.0, le=1.0)
+    base: float = Field(default=0.50, ge=0.0, le=1.0)
+    bull: float = Field(default=0.25, ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _sum_to_one(self):
+        if abs(self.bear + self.base + self.bull - 1.0) > 1e-6:
+            raise ValueError("scenario weights must sum to 1")
+        return self
+
+
+class ScenarioMixture(BaseModel):
+    """Monte Carlo over the three scenarios: each draw first picks a scenario by weight, then varies its inputs."""
+    scenarios: ScenarioSet
+    weights: ScenarioWeights = ScenarioWeights()
+
+
+class MCMixtureInfo(BaseModel):
+    weights: ScenarioWeights
+    counts: dict[str, int]  # draws that came from each scenario
+
+
 class ForecastRow(BaseModel):
     year_index: int
     fiscal_year: int
@@ -254,6 +278,9 @@ class MCRequest(BaseModel):
     config: MCConfig | None = None  # None = defaults centred on the assumptions
     n: int = Field(default=10000, ge=500, le=50000)
     seed: int = Field(default=42, ge=0, le=2**32 - 1)  # numpy's default_rng accepts any non-negative int; bounded for the API
+    # scenario mixture (#88): when set, draws come from bear / base / bull by weight; `assumptions` stays the base scenario
+    # for the tornado and breakevens. DCF companies only.
+    mixture: ScenarioMixture | None = None
 
 
 class MCHistogram(BaseModel):
@@ -288,4 +315,5 @@ class MCResult(BaseModel):
     median_tv_share: float | None
     breakeven: dict[str, ReverseSolve] | None
     config: MCConfig
+    mixture: MCMixtureInfo | None = None
     warnings: list[str] = []

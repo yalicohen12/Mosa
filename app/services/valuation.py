@@ -8,7 +8,7 @@ from app.engine import residual_income as ri_eng
 from app.engine import stress as stress_eng
 from app.engine.dcf import value
 from app.engine.patch import AssumptionPatch, PatchError, PatchResult, apply_patch, changes
-from app.engine.schemas import Assumptions, AxisSpec, MCConfig, MCResult, SensitivityGrid, ValuationResult
+from app.engine.schemas import Assumptions, AxisSpec, MCConfig, MCResult, ScenarioMixture, SensitivityGrid, ValuationResult
 from app.engine.sensitivity import sensitivity
 from app.services.company_context import CompanyContextService, ri_assumptions
 
@@ -39,11 +39,16 @@ class ValuationService:
             return ri_montecarlo.default_config(ri_assumptions(a))
         return montecarlo.default_config(a, c.base)
 
-    def monte_carlo(self, ticker: str, a: AnyAssumptions, config: MCConfig | None, n: int, seed: int) -> MCResult:
+    def monte_carlo(self, ticker: str, a: AnyAssumptions, config: MCConfig | None, n: int, seed: int,
+                    mixture: ScenarioMixture | None = None) -> MCResult:
         c = self.companies.ready(ticker)
         if c.is_ri:
+            if mixture is not None:
+                raise InvalidInput("scenario mixtures apply to DCF (FCFF) companies only", code="mixture_unsupported")
             a = ri_assumptions(a)
         try:
+            if mixture is not None:
+                return montecarlo.run_mixture(c.base, mixture, config, n, seed)
             return montecarlo.run(c.base, a, config, n, seed)
         except np.linalg.LinAlgError as e:
             raise InvalidInput("correlation matrix is not positive definite: reduce the correlations") from e

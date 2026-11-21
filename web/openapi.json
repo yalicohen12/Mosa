@@ -2239,6 +2239,26 @@
         "title": "MCHistogram",
         "type": "object"
       },
+      "MCMixtureInfo": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/ScenarioWeights"
+          }
+        },
+        "required": [
+          "weights",
+          "counts"
+        ],
+        "title": "MCMixtureInfo",
+        "type": "object"
+      },
       "MCRequest": {
         "properties": {
           "assumptions": {
@@ -2256,6 +2276,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/MCConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mixture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenarioMixture"
               },
               {
                 "type": "null"
@@ -2334,6 +2364,16 @@
               }
             ],
             "title": "Median Tv Share"
+          },
+          "mixture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MCMixtureInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "n": {
             "title": "N",
@@ -4190,6 +4230,27 @@
         "title": "ScenarioCreate",
         "type": "object"
       },
+      "ScenarioMixture": {
+        "description": "Monte Carlo over the three scenarios: each draw first picks a scenario by weight, then varies its inputs.",
+        "properties": {
+          "scenarios": {
+            "$ref": "#/components/schemas/ScenarioSet"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/ScenarioWeights",
+            "default": {
+              "base": 0.5,
+              "bear": 0.25,
+              "bull": 0.25
+            }
+          }
+        },
+        "required": [
+          "scenarios"
+        ],
+        "title": "ScenarioMixture",
+        "type": "object"
+      },
       "ScenarioOut": {
         "properties": {
           "assumptions": {
@@ -4316,6 +4377,34 @@
           "blended"
         ],
         "title": "ScenarioValues",
+        "type": "object"
+      },
+      "ScenarioWeights": {
+        "description": "Probabilities of the bear / base / bull scenarios (#88). Default 25/50/25; must sum to 1.",
+        "properties": {
+          "base": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Base",
+            "type": "number"
+          },
+          "bear": {
+            "default": 0.25,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Bear",
+            "type": "number"
+          },
+          "bull": {
+            "default": 0.25,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Bull",
+            "type": "number"
+          }
+        },
+        "title": "ScenarioWeights",
         "type": "object"
       },
       "Score": {

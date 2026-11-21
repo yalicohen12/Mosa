@@ -3,7 +3,7 @@
 Rules live in CompanyContextService and ValuationService; domain and data errors become HTTP in app/api/errors.py."""
 from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import Companies, Tickers, Valuations
+from app.api.deps import Companies, Relatives, Tickers, Valuations
 from app.api.limits import compute_limit
 from app.api.models import CompanyView, TickerHit
 from app.api.params import Ticker
@@ -34,6 +34,15 @@ def search(svc: Tickers, q: str = Query(min_length=1, max_length=40), limit: int
 @router.get("/companies/{ticker}", response_model=CompanyView, response_model_exclude_unset=True)
 def company(ticker: Ticker, svc: Companies):
     return svc.get(ticker).payload
+
+
+@router.post("/companies/{ticker}/refresh", response_model=CompanyView, response_model_exclude_unset=True,
+             responses={429: {"description": "refreshed less than 10 s ago"}, 503: {}})
+def refresh(ticker: Ticker, svc: Companies, rel: Relatives):
+    """Re-check SEC (one small request if nothing new was filed) and prices, rebuild, and return the new company payload."""
+    ctx = svc.refresh(ticker)
+    rel.invalidate(ticker.upper())
+    return ctx.payload
 
 
 @router.post("/companies/{ticker}/valuation", response_model=ValuationResult | ri_eng.RIResult, dependencies=[Depends(compute_limit)])

@@ -77,6 +77,16 @@ export async function getCompany(ticker: string, signal?: AbortSignal): Promise<
   return req(`/api/companies/${encodeURIComponent(ticker)}`, { signal })
 }
 
+/** Re-check SEC and prices for one company and rebuild it; resolves to the new company payload. */
+export async function refreshCompany(ticker: string): Promise<Company> {
+  if (FIX) {
+    await sleep(600)
+    const c = await getCompany(ticker)
+    return c.status === 'ready' && c.data_version ? { ...c, data_version: { ...c.data_version, fundamentals_as_of: new Date().toISOString() } } : c
+  }
+  return req(`/api/companies/${encodeURIComponent(ticker)}/refresh`, { method: 'POST' })
+}
+
 export async function getValuation(ticker: string, assumptions: Assumptions, signal?: AbortSignal): Promise<ValuationResult> {
   if (FIX) {
     await sleep(120)

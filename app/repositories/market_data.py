@@ -16,6 +16,7 @@ class MarketData(Protocol):
     def company_name(self, ticker: str) -> str: ...
     def tickers(self) -> list[dict[str, str]]: ...
     def peer_candidates(self, ticker: str) -> list[str]: ...
+    def refresh(self, ticker: str) -> None: ...
 
 
 class LiveMarketData:
@@ -23,6 +24,11 @@ class LiveMarketData:
 
     def fundamentals(self, ticker: str) -> Fundamentals:
         return service.get_fundamentals(ticker)
+
+    def refresh(self, ticker: str) -> None:
+        """Bypass the 24 h fundamentals and 1 h price caches. Fundamentals re-download only if a new 10-K/10-Q exists."""
+        service.get_fundamentals(ticker, refresh=True)
+        prices.get_prices(ticker, refresh=True)
 
     def prices(self, ticker: str) -> PriceHistory:
         return prices.get_prices(ticker)

@@ -54,6 +54,9 @@ class FakeMarketData:
     def peer_candidates(self, ticker: str) -> list[str]:
         return self.candidates(ticker)
 
+    def refresh(self, ticker: str) -> None:
+        self.refreshed = [*getattr(self, "refreshed", []), ticker.upper()]
+
 
 @contextmanager
 def injected(app: FastAPI, market: FakeMarketData) -> Iterator[Container]:

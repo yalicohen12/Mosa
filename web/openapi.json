@@ -578,6 +578,9 @@
             "title": "Data Quality",
             "type": "array"
           },
+          "data_version": {
+            "$ref": "#/components/schemas/DataVersion"
+          },
           "default_assumptions": {
             "$ref": "#/components/schemas/RIScenarioSet"
           },
@@ -723,6 +726,7 @@
           "price",
           "sic",
           "latest_filing",
+          "data_version",
           "status",
           "model",
           "price_history",
@@ -751,6 +755,9 @@
             },
             "title": "Data Quality",
             "type": "array"
+          },
+          "data_version": {
+            "$ref": "#/components/schemas/DataVersion"
           },
           "default_assumptions": {
             "$ref": "#/components/schemas/ScenarioSet"
@@ -896,6 +903,7 @@
           "price",
           "sic",
           "latest_filing",
+          "data_version",
           "status",
           "price_history",
           "history",
@@ -1051,6 +1059,42 @@
           "msg"
         ],
         "title": "DataQualityNote",
+        "type": "object"
+      },
+      "DataVersion": {
+        "additionalProperties": false,
+        "description": "What a company's numbers are built from; POST /companies/{t}/refresh returns a new one.",
+        "properties": {
+          "fundamentals_as_of": {
+            "title": "Fundamentals As Of",
+            "type": "string"
+          },
+          "latest_filing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestFiling"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "normalizer": {
+            "title": "Normalizer",
+            "type": "integer"
+          },
+          "prices_as_of": {
+            "title": "Prices As Of",
+            "type": "string"
+          }
+        },
+        "required": [
+          "normalizer",
+          "latest_filing",
+          "fundamentals_as_of",
+          "prices_as_of"
+        ],
+        "title": "DataVersion",
         "type": "object"
       },
       "FieldBar": {
@@ -1538,6 +1582,52 @@
           "history"
         ],
         "title": "Implied",
+        "type": "object"
+      },
+      "LatestFiling": {
+        "additionalProperties": false,
+        "description": "Newest filed period the numbers include (10-K for a fiscal year, 10-Q for a quarter).",
+        "properties": {
+          "filed": {
+            "title": "Filed",
+            "type": "string"
+          },
+          "fiscal_quarter": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiscal Quarter"
+          },
+          "fiscal_year": {
+            "title": "Fiscal Year",
+            "type": "integer"
+          },
+          "form": {
+            "enum": [
+              "10-K",
+              "10-Q"
+            ],
+            "title": "Form",
+            "type": "string"
+          },
+          "period_end": {
+            "title": "Period End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "form",
+          "filed",
+          "period_end",
+          "fiscal_year",
+          "fiscal_quarter"
+        ],
+        "title": "LatestFiling",
         "type": "object"
       },
       "LineOut": {
@@ -4626,6 +4716,64 @@
           }
         },
         "summary": "Put Peers"
+      }
+    },
+    "/api/companies/{ticker}/refresh": {
+      "post": {
+        "description": "Re-check SEC (one small request if nothing new was filed) and prices, rebuild, and return the new company payload.",
+        "operationId": "refresh_api_companies__ticker__refresh_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CompanyReady"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CompanyRI"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CompanyUnsupported"
+                    }
+                  ],
+                  "title": "Response Refresh Api Companies  Ticker  Refresh Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "refreshed less than 10 s ago"
+          },
+          "503": {
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Refresh"
       }
     },
     "/api/companies/{ticker}/relative": {

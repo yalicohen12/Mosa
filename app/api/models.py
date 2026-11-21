@@ -64,6 +64,23 @@ class RIScenarioSet(Strict):
     bull: RIAssumptions
 
 
+class LatestFiling(Strict):
+    """Newest filed period the numbers include (10-K for a fiscal year, 10-Q for a quarter)."""
+    form: Literal["10-K", "10-Q"]
+    filed: str
+    period_end: str
+    fiscal_year: int
+    fiscal_quarter: int | None
+
+
+class DataVersion(Strict):
+    """What a company's numbers are built from; POST /companies/{t}/refresh returns a new one."""
+    normalizer: int
+    latest_filing: LatestFiling | None
+    fundamentals_as_of: str  # when SEC was last checked
+    prices_as_of: str
+
+
 class CompanyMeta(Strict):
     ticker: str
     name: str | None
@@ -74,6 +91,7 @@ class CompanyMeta(Strict):
     price: float
     sic: int | None
     latest_filing: str | None
+    data_version: DataVersion
 
 
 class CompanyReady(CompanyMeta):

@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { DEFAULT_DCF_WEIGHT } from './dcfWeight'
 import { useCoalesced } from './live'
 import { buildSearch, type Origin, type Rec } from './urlstate'
 import { getBaseRates, getCompany, getFinancials, getRelative, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
@@ -127,12 +128,14 @@ export function useSensitivity(ticker: string, a: Assumptions | null) {
   return useLive(q, pending)
 }
 
-export function useRelative(ticker: string, dcfWeight: number, live: Assumptions | RIAssumptions | null = null) {
-  // weight and live assumptions are coalesced together: a slider drag on either sends at most one request at a time
-  const [d, settle, pending] = useCoalesced({ w: dcfWeight, a: live }, ticker)
+/** Relative valuation for the user's live inputs. The DCF/RI weight is not part of the request: both legs come back and
+ *  the blend is computed in the browser (`withBlend`, #72), so only peer or assumption changes refetch. */
+export function useRelative(ticker: string, live: Assumptions | RIAssumptions | null = null) {
+  // a drag on the assumption sliders sends at most one request at a time
+  const [d, settle, pending] = useCoalesced({ a: live }, ticker)
   const q = useQuery({
-    queryKey: ['relative', ticker, d.w, d.a ? JSON.stringify(d.a) : null],
-    queryFn: ({ signal }) => getRelative(ticker, d.w, signal, d.a),
+    queryKey: ['relative', ticker, d.a ? JSON.stringify(d.a) : null],
+    queryFn: ({ signal }) => getRelative(ticker, DEFAULT_DCF_WEIGHT, signal, d.a),
     placeholderData: keepPreviousData, staleTime: 300e3, retry: false, // first call per ticker computes peers (~10 s)
   })
   settle(q.isFetching)

@@ -8,7 +8,7 @@ import { fmtBig, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
 import { isWeightFallback, useDcfWeight } from '../dcfWeight'
 import { useRelative } from '../hooks'
 import { useAssumptions, useRI } from '../store'
-import { axisName, CHART_MULT, CORE, fieldAxisMin, fieldRows, FIN_MULT, MULT, multBars, multHeight, multsFor, pctileText, peerDraftSeed, valueName, weightName } from '../relative'
+import { axisName, CHART_MULT, CORE, fieldAxisMin, fieldRows, FIN_MULT, MULT, multBars, multHeight, multsFor, pctileText, peerDraftSeed, valueName, weightName, withBlend } from '../relative'
 import { multipleOption, targetColor } from '../charts/options'
 import { axisText, categoryAxis, fmtAxisUsd, tooltip, valueAxis } from '../charts/kit'
 import { useChartTheme, useCompact, useEChart } from '../theme'
@@ -38,8 +38,9 @@ export function RelativeTab({ company }: { company: AnyReady }) {
   // the user's live DCF / RI inputs for this ticker, so the blend and the DCF bar follow edits made on the other tabs (#10)
   const fcff = useAssumptions((s) => (s.ticker === company.ticker ? s.assumptions : null))
   const riA = useRI((s) => (s.ticker === company.ticker ? s.assumptions : null))
-  const q = useRelative(company.ticker, w, ri ? riA : fcff)
-  const d = q.data
+  const q = useRelative(company.ticker, ri ? riA : fcff)
+  // the weight re-blends locally: no request while the weight slider moves (#72)
+  const d = useMemo(() => (q.data?.status === 'ready' ? withBlend(q.data, w) : q.data), [q.data, w])
   return (
     <div className="flex flex-col gap-3.5">
       {q.isPending && <Loading skeleton="tab">Loading peers and multiples for {company.ticker}… the first load of a ticker takes about 10 seconds.</Loading>}

@@ -33,6 +33,26 @@ export function fieldRows(bars: FieldBar[], mults: [MultipleKey, string][] = mul
   return rows
 }
 
+type Blended = NonNullable<RelativeReady['blended']>
+
+/** The DCF/RI + multiples mix, computed exactly as the API does (app/engine/relative.py `blend`): a missing side gets
+ *  weight 0 and the other 1. Both legs are in every response, so moving the weight never needs a request (#72). */
+export function blendOf(r: Pick<RelativeReady, 'dcf' | 'relative_value'>, w: number): Blended | null {
+  const dcf = r.dcf, rel = r.relative_value
+  if (!dcf && !rel) return null
+  const used = !rel ? 1 : !dcf ? 0 : w
+  const at = (n: 'low' | 'mid' | 'high') => (dcf ? dcf[n] : 0) * used + (rel ? rel[n] : 0) * (1 - used)
+  return { low: at('low'), mid: at('mid'), high: at('high'), dcf_weight: used, relative: rel }
+}
+
+/** A response re-blended at weight `w`: the blend card and the football field's blend bar both follow the slider. */
+export function withBlend(r: RelativeReady, w: number): RelativeReady {
+  const blended = blendOf(r, w)
+  const rest = r.football_field.bars.filter((b) => b.kind !== 'blend')
+  const bars = blended ? [...rest, { label: 'Blended value', kind: 'blend' as const, low: blended.low, mid: blended.mid, high: blended.high }] : rest
+  return { ...r, blended, football_field: { ...r.football_field, bars } }
+}
+
 /** Football-field x-axis start: 0 while every range is positive; below zero (to the lowest low) when a value range goes
  *  negative, e.g. a DCF bear case under a loss-maker's placeholder margin, so the bar is drawn instead of clipped. */
 export const fieldAxisMin = (rows: FieldRow[]): 0 | 'dataMin' => (rows.some((q) => q.bar && q.bar.low < 0) ? 'dataMin' : 0)

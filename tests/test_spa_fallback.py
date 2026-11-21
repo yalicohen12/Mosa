@@ -37,3 +37,10 @@ def test_missing_assets_and_api_stay_404(tmp_path):
 def test_is_client_route():
     assert is_client_route("") and is_client_route("c/AAPL/summary") and is_client_route("c/BRK.B")
     assert not is_client_route("assets/x.js") and not is_client_route("api/x") and not is_client_route("robots.txt")
+
+
+def test_hashed_assets_are_immutable_and_html_revalidates(tmp_path):
+    c = _client(tmp_path)
+    assert c.get("/assets/app-1.js").headers["cache-control"] == "public, max-age=31536000, immutable"
+    for url in ("/", "/index.html", "/c/AAPL/dcf"):
+        assert c.get(url).headers["cache-control"] == "no-cache", url

@@ -35,6 +35,13 @@ VITE_USE_FIXTURES=1 npm --prefix web run dev
 
 Production-style: `npm --prefix web run build`, then run `.venv/bin/uvicorn app.main:app`; FastAPI serves `web/dist` on `:8000`.
 
+## Docker
+```bash
+cp .env.example .env            # set SEC_USER_AGENT
+docker compose up -d --build    # http://localhost:8000
+```
+One container serves the API and the built web app, as a non-root user, published on `127.0.0.1` only (there is no login). Data lives in the `mosa-data` volume. Hashed `/assets/` files are cached for a year; `index.html` is revalidated, so a rebuild shows up on reload.
+
 ## Configuration
 | Variable | Required | Default | Purpose |
 |---|---|---|---|

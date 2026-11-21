@@ -78,6 +78,21 @@ def calibration(obs: list[Obs], horizon: int, edges: tuple[float, ...] = (0.0, 0
     return {"n": len(pairs), "bins": rows, "brier": brier, "brier_ref": ref, "skill": (1 - brier / ref) if ref > 0 else None, "base_rate": base}
 
 
+def prob_deciles(obs: list[Obs], horizon: int, equal_count: bool = False) -> list[dict[str, float | int]]:
+    """Ten buckets of P(value > price) against forward excess return vs the market.
+
+    Fixed-width buckets (0.0-0.1 ... 0.9-1.0) by default; `equal_count` ranks the observations instead (ties keep their order),
+    which is the useful view when the probabilities pile up near 0 and 1. `hit_rate` is the share that beat the market.
+    """
+    rows = sorted((o.prob, o.excess[horizon]) for o in obs if o.prob is not None and o.excess.get(horizon) is not None)
+    buckets: dict[int, list[tuple[float, float]]] = defaultdict(list)
+    for i, (p, x) in enumerate(rows):
+        buckets[min(9, i * 10 // len(rows)) if equal_count else min(9, int(p * 10))].append((p, x))
+    return [{"decile": d + 1, "lo": min(p for p, _ in v), "hi": max(p for p, _ in v), "n": len(v), "mean_prob": mean(p for p, _ in v),
+             "mean_excess": mean(x for _, x in v), "median_excess": median(x for _, x in v), "hit_rate": mean(x > 0 for _, x in v)}
+            for d, v in sorted(buckets.items())]
+
+
 def ratio_summary(obs: list[Obs], key: str = "group") -> list[dict[str, float | int | str]]:
     """Median and quartiles of value/price per group (or per as-of date with key='asof'), sorted by median."""
     g: dict[str, list[float]] = defaultdict(list)

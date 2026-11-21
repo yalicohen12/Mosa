@@ -50,7 +50,7 @@ Production-style: `npm --prefix web run build`, then run `.venv/bin/uvicorn app.
 RUN_NETWORK=1 SEC_USER_AGENT="..." .venv/bin/pytest -m network     # live data tests
 npm --prefix web test                                              # vitest
 npm --prefix web run lint                                          # oxlint
-.venv/bin/pip install -r requirements-dev.txt && .venv/bin/ruff check app tests scripts   # python lint (ruff.toml)
+.venv/bin/pip install -r requirements-dev.txt && .venv/bin/ruff check app tests scripts && .venv/bin/mypy   # lint + types
 ```
 
 ## Command line

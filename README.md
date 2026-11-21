@@ -1,10 +1,43 @@
 # Mosa
 
-Know what a stock is worth, and how wrong you can be before you lose money.
+**Valuation with error bars. Open source, runs on your machine.**
 
-Self-hosted margin-of-safety stock valuation for US large and mid caps: scenario DCF, relative valuation and Monte Carlo, on free data (SEC EDGAR, Yahoo Finance, FRED). FastAPI + React.
+For self-directed investors and finance learners who want to know not just what a US stock is worth, but how wrong they can be before they lose money. Mosa turns a DCF into a distribution: the chance the value beats today's price, the price's percentile inside that range, and which assumptions move it. Every formula is open, every assumption is a slider you can change, and a valuation is a file you can hand to someone else.
 
 > **Not investment advice.** Mosa is an educational and analytical tool. Results depend on assumptions you choose or accept and on data that may be incomplete, delayed or wrong. Nothing here is investment advice or a recommendation to buy, sell or hold any security. The in-app Methodology page (`/methodology`) explains every model.
+
+## What you get
+- **A distribution, not a number.** Monte Carlo with correlated draws (Gaussian copula, 10,000 runs): P(value > price), the value range, a tornado of the drivers and the breakevens. Its widths are calibrated on a point-in-time backtest (ADR 023).
+- **What the price implies.** Reverse DCF: the growth, margin, WACC or terminal growth the market is pricing in, said in words.
+- **Live, honest assumptions.** Sliders recompute while you drag; each default shows where it came from, and base-rate strips show how it compares with real US companies of the same size and industry (SEC XBRL frames, about 15,700 filers).
+- **Several lenses.** Scenario DCF (bear / base / bull), relative valuation against peers and the company's own history, residual income for banks and other financials, and full financial statements.
+- **Your work stays yours.** Snapshots with "what changed since", named scenarios, a watchlist with new-filing badges, `.mosa.json` valuation files, Excel export with live formulas, a share card. No account, no telemetry.
+- **Scriptable.** A `mosa` command line and an MCP server, so agents get the same numbers as the app.
+
+## How it compares
+As of November 2026, from public product pages and reviews ([market plan](docs/plans/02-market-intelligence.md), sources listed there). ✅ yes · ◐ partial · ❌ no · ? not verified.
+
+| | Mosa | Alpha Spread | Simply Wall St | Spreadsheet |
+|---|---|---|---|---|
+| Monte Carlo value distribution | ✅ | ❌ | ❌ | ◐ add-in or code |
+| P(value > price) | ✅ | ❌ | ❌ | ◐ |
+| Reverse DCF | ✅ | ? | ❌ | manual |
+| Formulas open to inspect | ✅ code + `docs/models/` | ◐ | ◐ method on GitHub | ✅ |
+| Self-hosted, no account | ✅ | ❌ | ❌ | ✅ |
+| Price | free | $144–240/yr | about $131–258/yr | free |
+
+## What Mosa is not
+- **Not a stock picker.** The backtest (`docs/validation/`) found that the default value-to-price ratio does **not** rank future returns (rank correlation about zero, 2014–2020). Mosa helps you test your own assumptions and see the risk in them; it does not tell you what to buy.
+- **US filers only**, from SEC EDGAR; foreign filers (20-F) and REITs and insurers are not supported yet.
+- **No screener yet**, no consensus estimates, no real-time prices (Yahoo Finance prices are delayed and for personal use only, which is also why Mosa is self-hosted rather than a hosted service; see [data licensing](docs/data/licensing.md)).
+- **Free data has gaps.** Data-quality notes on each company say what was missing, carried forward or flagged.
+
+## Quick start
+```bash
+cp .env.example .env              # set SEC_USER_AGENT="Your Name you@example.com" (SEC requires it)
+docker compose up -d --build      # then open http://localhost:8000
+```
+Or run from source with Tilt or `./dev.sh`, below.
 
 ## Prerequisites
 - Python 3.12+ (tested on 3.14)

@@ -23,7 +23,6 @@ from app.api.baserates import router as baserates_router
 from app.api.events import router as events_router
 from app.api.export import router as export_router
 from app.api.financials import router as financials_router
-from app.api.value_history import router as value_history_router
 from app.api.journal import router as journal_router
 from app.api.limits import BodySizeLimit
 from app.api.models import Health, Readiness
@@ -36,6 +35,7 @@ from app.api.settings import router as settings_router
 from app.api.snapshots import router as snapshots_router
 from app.api.system import router as system_router
 from app.api.valuation_file import router as valuation_file_router
+from app.api.value_history import router as value_history_router
 from app.api.watchlist import router as watchlist_router
 from app.core import db, readiness
 from app.core.observability import configure_logging

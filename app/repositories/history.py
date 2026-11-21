@@ -7,7 +7,8 @@ API process outlives the CSVs.
 from datetime import timedelta
 from typing import Protocol
 
-from app.backtest.runner import CompanyData, MarketData as PitMarket
+from app.backtest.runner import CompanyData
+from app.backtest.runner import MarketData as PitMarket
 from app.data import edgar
 from app.data.errors import DataError
 from app.repositories.market_data import MarketData

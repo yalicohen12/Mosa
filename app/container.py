@@ -12,8 +12,8 @@ from app.services.market_rates import MarketRatesService
 from app.services.peers import PeerService
 from app.services.relative import RelativeService
 from app.services.tickers import TickerService
-from app.services.value_history import ValueHistoryService
 from app.services.valuation import ValuationService
+from app.services.value_history import ValueHistoryService
 
 
 @dataclass

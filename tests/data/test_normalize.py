@@ -273,3 +273,34 @@ def test_base_inputs_fall_back_to_annual_revenue_when_quarters_untagged():
     f = f.model_copy(update={"shares_outstanding": 100e6, "ttm": f.ttm.model_copy(update={"income": income})})
     base = base_from_fundamentals(f, 10.0)
     assert base.revenue_ttm == 460 / 1e6 and any("quarterly revenue not tagged" in w for w in base.warnings)
+
+
+def test_debt_line_only_in_10k_is_carried_into_later_quarters():
+    # ORCL: long-term notes tagged in the 10-K but not in the next 10-Q -> the quarter (and the valuation) must keep them
+    q = r(None, "2025-03-31", 0, "2025-05-01", "10-Q")
+    items = [
+        INST("LongTermNotesPayable", [("2024-12-31", 1000)]),
+        INST("DebtCurrent", [("2024-12-31", 50)]),
+        fact("NotesPayableCurrent", [r(None, "2025-03-31", 60, "2025-05-01", "10-Q")]),
+        fact("Assets", [r(None, "2024-12-31", 5000, "2025-02-01"), {**q, "val": 5100}]),
+    ]
+    f = normalize(mk(items), ticker="T", cik=1, today=date(2025, 6, 1))
+    lq = f.quarterly[-1]
+    assert lq.period.end == date(2025, 3, 31)
+    assert lq.balance.debt_noncurrent == 1000 and lq.balance.debt_current == 60  # carried, and current notes read
+    assert f.ttm.balance.total_debt == 1060
+    assert any(x.code == "debt_carried_forward" and x.field == "debt_noncurrent" for x in f.quality.flags)
+
+
+def test_old_debt_is_not_carried_past_a_year():
+    from app.data.normalize import carry_forward_debt
+    from app.data.models import BalanceSheet, CashFlow, IncomeStmt, Period, PeriodData
+
+    def pd(end, kind, debt):
+        return PeriodData(period=Period(start=end, end=end, kind=kind, fiscal_year=end.year, filed=end, first_filed=end),
+                          income=IncomeStmt(), balance=BalanceSheet(debt_noncurrent=debt), cashflow=CashFlow())
+    a = [pd(date(2023, 12, 31), "FY", 1000)]
+    q = [pd(date(2025, 3, 31), "Q", None)]
+    flags = []
+    carry_forward_debt(a, q, flags)
+    assert q[0].balance.debt_noncurrent is None and not flags

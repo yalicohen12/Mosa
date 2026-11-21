@@ -55,6 +55,7 @@ INST = {
     "ltd_noncurrent": ["LongTermDebtNoncurrent"],
     "ltd_cap_lease": ["LongTermDebtAndCapitalLeaseObligations"],
     "ltd_total": ["LongTermDebt", "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"],
+    "notes_current": ["NotesPayableCurrent"],  # ORCL 10-Qs tag current notes only under this
     "ltd_notes": ["LongTermNotesPayable"],  # noncurrent notes; ORCL reports its ~$122B of bonds only under this tag
     "debt_combined": ["DebtLongtermAndShorttermCombinedAmount"],  # total debt, current + noncurrent  # CVX reports only the latter in recent quarters
     "finance_lease": ["FinanceLeaseLiability"],
@@ -228,6 +229,8 @@ class _Ctx:
         dc = first_of("debt_current_total")
         if dc is None:  # DebtCurrent already includes CP -> use alone; otherwise sum components (no double count)
             dc = total(("ltd_current",), "st_borrowings", "commercial_paper")
+        if dc is None:
+            dc = first_of("notes_current")
         dnc = first_of("ltd_noncurrent")
         if dnc is None and (v := first_of("ltd_cap_lease")) is not None:
             dnc = v
@@ -274,6 +277,36 @@ class _Ctx:
         if record:
             self.tags_used.update({f"balance.{k}": v for k, v in used.items()})
         return bs
+
+
+DEBT_CARRY_DAYS = 400  # a debt line last reported within about a year (one 10-K plus three 10-Qs) is carried forward
+
+
+def carry_forward_debt(annual: list[PeriodData], quarterly: list[PeriodData], flags: list[Flag]) -> None:
+    """Fill a quarter's missing debt line from the latest earlier filing that reported it.
+
+    Some filers tag a debt line only in the 10-K (ORCL: ~$122B of long-term notes appear in the annual balance sheet,
+    while its 10-Qs tag only the current notes). Leaving the quarter's line empty values the company as nearly
+    debt-free, because the valuation starts from the latest quarter's balance sheet. A line that was reported within
+    DEBT_CARRY_DAYS is carried forward and flagged on the latest quarter; older gaps stay empty (and `debt_missing`
+    or `missing:total_debt` still fire).
+    """
+    periods = sorted(annual + quarterly, key=lambda p: (p.period.end, p.period.kind != "FY"))
+    last: dict[str, tuple[float, date]] = {}
+    latest_q = quarterly[-1] if quarterly else None
+    for p in periods:
+        b = p.balance
+        for fld in ("debt_current", "debt_noncurrent"):
+            v = getattr(b, fld)
+            if v is not None:
+                last[fld] = (v, p.period.end)
+            elif p.period.kind != "FY" and fld in last and last[fld][0] > 0 \
+                    and (p.period.end - last[fld][1]).days <= DEBT_CARRY_DAYS:
+                val, src = last[fld]
+                setattr(b, fld, val)
+                if p is latest_q:
+                    flags.append(Flag(code="debt_carried_forward", severity="warn", field=fld, period=p.period.end,
+                                      message=f"{fld} not tagged in this filing; using {val:,.0f} from the period ended {src}"))
 
 
 def _fiscal_label(end: date) -> int:
@@ -586,6 +619,7 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
     annual = build_annual(ctx, fys)
     quarterly = build_quarterly(ctx, fys)
     split_adjust(annual + quarterly, split_events(facts), flags)
+    carry_forward_debt(annual, quarterly, flags)
     ttm = build_ttm(quarterly)
     if ttm is not None and annual:  # some filers only report these in the 10-K (CSCO D&A): use the latest FY value for the TTM
         for fld in ("da", "sbc", "interest_expense"):

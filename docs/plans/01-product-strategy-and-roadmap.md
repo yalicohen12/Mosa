@@ -36,7 +36,7 @@ Method: vision analysis, product audit, pre-mortem (devil's advocate), then MVP/
 
 ### Revealed vision (what the code optimises for)
 The code is built for **model depth**: a copula Monte Carlo, a vectorised DCF, a reverse solver for four variables, and seven multiples against peers and against the company's own point-in-time history. It is not built for **a decision**:
-- No surface says "cheap / fair / expensive, and how sure". The header (`web/src/components/Results.tsx:129-156`) shows the live DCF value, upside and margin of safety. The "Blended" chip next to it is a different number: the 25/50/25 scenario blend of the *default* assumptions (`app/api/routes.py:63-64`).
+- No surface says "Undervalued / Fair / Overvalued, and how sure". The header (`web/src/components/Results.tsx:129-156`) shows the live DCF value, upside and margin of safety. The "Blended" chip next to it is a different number: the 25/50/25 scenario blend of the *default* assumptions (`app/api/routes.py:63-64`).
 - The default landing tab is the DCF assumption panel (`web/src/pages/Pages.tsx:62`, `useState<Tab>('dcf')`), with about 20 sliders. Overview contains only the price-vs-value chart (`Pages.tsx:93-97`), even though `docs/architecture/frontend.md` promises a football field there.
 - Nothing persists, so the product can only answer questions in the moment, never over time.
 
@@ -412,7 +412,7 @@ Numbers below are illustrative; only the $147 base / $270 price pair comes from 
 ┌──────────────────────────────────────────────────────────────────────┐
 │ AAPL  Apple Inc.            $270.40   as of 2026-11-19 · 10-Q 2026-10-31│
 │ ── VERDICT ───────────────────────────────────────────────────────── │
-│  EXPENSIVE   price is 38% above Mosa's mid value                      │
+│  OVERVALUED  price is 38% above Mosa's mid value                      │
 │  [====L====M=====H]··············▲ price                             │
 │   $128     $162   $196          $270                                  │
 │  P(value > price) 7%   · price at 93rd pct of your distribution       │
@@ -427,14 +427,14 @@ Numbers below are illustrative; only the $147 base / $270 price pair comes from 
 │ [Tune assumptions →DCF]  [Stress-test →Monte Carlo]  [Save thesis]    │
 └──────────────────────────────────────────────────────────────────────┘
 ```
-Verdict buckets (configurable constants): `mos ≥ 0.25` → "Cheap with margin of safety"; `0 ≤ mos < 0.25` → "Below value, thin margin"; `-0.15 < mos < 0` → "Around fair value"; otherwise "Expensive". If any `critical` data flag is present → "Not enough reliable data" and no bucket. The MC line uses a server-side default MC run (n = 2,000, seed fixed) returned with the verdict, so Overview needs no extra click.
+Verdict buckets (configurable thresholds; descriptive words only, never buy/sell): MoS at or above the Undervalued threshold → "Undervalued"; between the two thresholds → "Fair"; at or below the Overvalued threshold → "Overvalued". The shipped defaults are ±20% on MoS, editable in Settings (#215). A small positive margin inside the band is "Fair", with the margin stated in the sentence ("margin of safety 8%"). If any `critical` data flag is present → "Not enough reliable data" and no bucket. The MC line uses a server-side default MC run (n = 2,000, seed fixed) returned with the verdict, so Overview needs no extra click.
 
 API: `POST /api/companies/{t}/verdict` body `{assumptions, dcf_weight}` →
 ```ts
 interface Verdict {
   price: number; as_of: string;
   value: { low: number; mid: number; high: number };
-  mos: number; bucket: 'cheap' | 'thin' | 'fair' | 'expensive' | 'insufficient_data';
+  mos: number; bucket: 'undervalued' | 'fair' | 'overvalued' | 'insufficient_data';
   mc: { prob_above_price: number; price_percentile: number | null; n: number } | null;
   implied: { variable: ReverseKey; implied: number; history: number | null; history_label: string }[];
   trust: { score: 0 | 1 | 2 | 3 | 4; flags: { field: string; severity: 'warn' | 'critical'; msg: string }[] };

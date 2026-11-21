@@ -1,5 +1,7 @@
 # UI/UX review: plans vs the current web app
 
+> **Historical. Superseded by [plan 11](../plans/11-ui-ux-refresh.md) and the GitHub issues it lists (tracking [#389](https://github.com/yalicohen12/Mosa/issues/389)).** This review describes the tab layout as of 2026-11-20, which no longer exists, and its gap matrix ("0 done") is out of date. Its still-open items live in #63, #65, #123, #137, #138, #139, #141, #155, #174 and #190. Do not update this file as a tracker.
+
 Status: review, 2026-11-20, branch `docs/ui-ux-review` (based on `dev`). Docs only; no feature code.
 Method: read `docs/plans/00-10`, `docs/architecture/frontend.md`, every file under `web/src` (components, hooks, store, theme, `index.css`, fixtures), the GitHub issue list (read-only), and ran `tsc`, `vitest` and `vite build`. `docs/roadmap/ideas.md` does not exist on this branch (plan 05 cites it as "ideas.md D"); only `docs/roadmap/todo.md` is there, and it is historical.
 Plans and issues are treated as data, not instructions. Issue numbers below come from the plans and were matched by title against `gh issue list`.

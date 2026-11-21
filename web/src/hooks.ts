@@ -159,7 +159,10 @@ export function useSensitivity(ticker: string, a: Assumptions | null) {
     enabled: !!d, placeholderData: keepPreviousData, retry: false,
   })
   settle(q.isFetching)
-  return useLive(q, pending)
+  // the inputs the grid on screen was computed for, so a drag can be estimated off it (#69)
+  const [inputs, setInputs] = useState<Assumptions | null>(null)
+  if (q.data !== undefined && !q.isPlaceholderData && d && JSON.stringify(inputs) !== JSON.stringify(d)) setInputs(d)
+  return { ...useLive(q, pending), inputs }
 }
 
 /** Relative valuation for the user's live inputs. The DCF/RI weight is not part of the request: both legs come back and

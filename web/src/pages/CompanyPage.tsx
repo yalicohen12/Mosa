@@ -9,6 +9,7 @@ import type { CompanyReady, CompanyRI } from '../api/types'
 import { AssumptionPanel } from '../components/AssumptionPanel'
 import { ReliabilityBanner, WarningsPanel } from '../components/Notes'
 import { ImpliedStory } from '../components/ImpliedStory'
+import { gridEstimate } from '../estimate'
 import { PriceValueChart } from '../components/PriceValueChart'
 import { CompanyHeader, ForecastTable, ReverseDcfCard, ValuationSummary } from '../components/Results'
 import { RIForecastTable, RIHeader, RIHistoryChart, RIPanel, RIReverseCard, RISummary } from '../components/RI'
@@ -136,7 +137,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
       <StickyVerdictBar key={tab} vm={vm} />
       {summary
         ? <VerdictHero vm={vm} notes={notes} controls={<HeroControls store={store} sv={company.scenario_values} />} />
-        : <><CompanyHeader company={company} result={val.data} notes={notes} invalid={isInputError(val.error)} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
+        : <><CompanyHeader company={company} result={val.data} notes={notes} invalid={isInputError(val.error)} estimate={val.stale ? gridEstimate(sens.data, sens.inputs, live) : null} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <FreshnessStrip company={company} />
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<><WatchButton ticker={company.ticker} /><CopyLink /></>}>
         {summary && <SummaryTab vm={vm} notes={notes} model="fcff" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useAssumptions.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /><JournalCard ticker={company.ticker} value={val.data?.value_per_share ?? null} /><ValuationFileCard ticker={company.ticker} model="fcff" assumptions={live} onLoad={useAssumptions.getState().load} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />} />}

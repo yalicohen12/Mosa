@@ -22,12 +22,12 @@ const num = (n: number | null | undefined, f: (x: number) => string = fmtM): Rea
   n == null ? '–' : f(n)
 
 /** Memoised, and subscribed only to the scenario fields it shows: a slider drag does not re-render the header until a new result arrives (#77). */
-export const CompanyHeader = memo(function CompanyHeader({ company, result, notes, invalid }: { company: CompanyReady; result?: ValuationResult; notes: Note[]; invalid?: boolean }) {
+export const CompanyHeader = memo(function CompanyHeader({ company, result, notes, invalid, estimate }: { company: CompanyReady; result?: ValuationResult; notes: Note[]; invalid?: boolean; estimate?: number | null }) {
   const store = useAssumptions(useShallow((s) => ({ scenario: s.scenario, origin: s.origin, prev: s.prev, undo: s.undo, reset: s.reset, applyScenario: s.applyScenario })))
   const tv = result?.terminal.tv_share_of_ev
   return (
     <CompanyHeaderView
-      company={company} notes={notes} store={store} model="fcff" invalid={invalid}
+      company={company} notes={notes} store={store} model="fcff" invalid={invalid} estimate={estimate}
       value={result?.value_per_share} upside={result?.upside} mos={result?.margin_of_safety}
       tvBadge={tv != null && tv > TV_WARN ? `Terminal value is ${fmtPct(tv, 0)} of EV` : null}
     />

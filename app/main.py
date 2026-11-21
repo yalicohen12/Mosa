@@ -27,6 +27,7 @@ from app.api.journal import router as journal_router
 from app.api.limits import BodySizeLimit
 from app.api.models import Health, Readiness
 from app.api.observability import RequestContext
+from app.api.quality_peers import router as quality_peers_router
 from app.api.relative import router as relative_router
 from app.api.routes import router
 from app.api.scenarios import router as scenarios_router
@@ -108,6 +109,7 @@ app.include_router(system_router)
 app.include_router(events_router)
 app.include_router(settings_router)
 app.include_router(journal_router)
+app.include_router(quality_peers_router)
 app.mount("/mcp", mcp_mount)
 
 

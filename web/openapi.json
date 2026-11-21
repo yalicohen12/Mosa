@@ -3382,6 +3382,44 @@
         "title": "PatchResult",
         "type": "object"
       },
+      "PeerRankOut": {
+        "properties": {
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "median": {
+            "title": "Median",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "percentile": {
+            "title": "Percentile",
+            "type": "number"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "widened": {
+            "title": "Widened",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "score",
+          "percentile",
+          "n",
+          "median",
+          "group",
+          "widened"
+        ],
+        "title": "PeerRankOut",
+        "type": "object"
+      },
       "PeerRow": {
         "additionalProperties": false,
         "properties": {
@@ -3592,6 +3630,70 @@
           "override"
         ],
         "title": "PeersView",
+        "type": "object"
+      },
+      "QualityPeersOut": {
+        "properties": {
+          "altman_z2": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeerRankOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "piotroski": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeerRankOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "available",
+          "reason",
+          "as_of",
+          "altman_z2",
+          "piotroski",
+          "note"
+        ],
+        "title": "QualityPeersOut",
         "type": "object"
       },
       "QualityReport": {
@@ -7270,6 +7372,50 @@
           }
         },
         "summary": "Quality"
+      }
+    },
+    "/api/companies/{ticker}/quality/peers": {
+      "get": {
+        "description": "Where the company's Altman Z'' and Piotroski F sit among US operating filers in its industry (2-digit SIC, then\nSIC division, then all), from the SEC frames universe. `available` is false until the universe is built.",
+        "operationId": "quality_peers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityPeersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Quality Peers",
+        "tags": [
+          "quality"
+        ]
       }
     },
     "/api/companies/{ticker}/refresh": {

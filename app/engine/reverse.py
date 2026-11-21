@@ -50,16 +50,28 @@ def solve_reverse(base: BaseInputs, a: Assumptions, var: str) -> ReverseSolve:
         side = "above" if np.all(valid < 0) else "below"
         return ReverseSolve(solved=False, current=cur, reason=f"price is {side} value even at {LABELS[var]} {xs[j]:.1%}")
     i = min(idx, key=lambda j: abs((xs[j] + xs[j + 1]) / 2 - cur))  # sign change closest to the current value
-    x0, x1 = xs[i], xs[i + 1]
-    f0 = f[i]
-    for _ in range(50):
-        mid = (x0 + x1) / 2
-        fm = dcf_core(base, _with(a, p, var, mid))["value_per_share"][0] - base.price
-        if f0 * fm <= 0:
-            x1 = mid
-        else:
-            x0, f0 = mid, fm
+    x0, x1 = _zoom(base, a, p, var, xs[i], xs[i + 1], f[i])
     return ReverseSolve(solved=True, implied=float((x0 + x1) / 2), current=cur)
+
+
+ZOOM_POINTS = 128  # each vectorised pass shrinks the bracket ~127x: 2 passes take a 0.4 pt grid cell to ~2.5e-7
+ZOOM_TOL = 5e-7    # final bracket width; the reported midpoint is within 2.5e-7 of the root (UI shows 0.01 pt)
+
+
+def _zoom(base: BaseInputs, a: Assumptions, p: ParamArrays, var: str, x0: float, x1: float, f0: float) -> tuple[float, float]:
+    """Narrow a sign-change bracket with one batched dcf_core call per pass (replaces 50 scalar bisection calls, #38)."""
+    while x1 - x0 > ZOOM_TOL:
+        xs = np.linspace(x0, x1, ZOOM_POINTS)
+        f = dcf_core(base, _with(a, p, var, xs))["value_per_share"] - base.price
+        if f0 == 0:
+            return x0, x0
+        # first sub-interval whose ends straddle zero; NaN only at infeasible edges, which the outer grid already excluded
+        cross = np.flatnonzero((np.sign(f[:-1]) * np.sign(f[1:]) <= 0) & ~np.isnan(f[:-1]) & ~np.isnan(f[1:]))
+        if len(cross) == 0:  # numerical edge: keep the current bracket
+            break
+        j = int(cross[0])
+        x0, x1, f0 = float(xs[j]), float(xs[j + 1]), float(f[j])
+    return x0, x1
 
 
 def solve_all(base: BaseInputs, a: Assumptions) -> dict[str, ReverseSolve]:

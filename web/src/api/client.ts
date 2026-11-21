@@ -1,4 +1,4 @@
-import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
+import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport } from './types'
 
 import * as S from './gen/schemas'
 
@@ -119,6 +119,15 @@ export async function getValuation(ticker: string, assumptions: Assumptions, sig
   }
   const q = `reverse=${opts.reverse ?? true}${opts.gradient ? '&gradient=true' : ''}`
   return req(`/api/companies/${encodeURIComponent(ticker)}/valuation?${q}`, S.ValuationResult, post({ assumptions }, signal))
+}
+
+/** Value the company under the macro stress templates (#108): each is an AssumptionPatch applied to `assumptions`. */
+export async function getStress(ticker: string, assumptions: Assumptions, signal?: AbortSignal): Promise<StressReport> {
+  if (FIX) {
+    await sleep(400)
+    return check(S.stressResponse, { ...(await import('../fixtures/stress.json')).default, ticker }, 'fixture stress.json')
+  }
+  return req(`/api/companies/${encodeURIComponent(ticker)}/stress`, S.stressResponse, post({ assumptions }, signal))
 }
 
 /** Apply an AssumptionPatch on the server: the patched, clamped assumptions plus value before and after (DCF only). */

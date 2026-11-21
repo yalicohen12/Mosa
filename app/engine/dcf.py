@@ -8,7 +8,7 @@ from datetime import date
 import numpy as np
 
 from app.engine.inputs import BaseInputs
-from app.engine.schemas import MIN_SPREAD, Assumptions, Bridge, ForecastRow, TerminalInfo, ValuationResult
+from app.engine.schemas import MIN_SPREAD, Assumptions, Bridge, EarningsPower, ForecastRow, TerminalInfo, ValuationResult
 
 
 @dataclass
@@ -243,9 +243,31 @@ def value(base: BaseInputs, a: Assumptions, *, reverse: bool = True, as_of: date
         equity_value=eq, diluted_shares=base.diluted_shares, value_per_share=vps, price=price,
         upside=(vps / price - 1) if price else None, margin_of_safety=(1 - price / vps) if price and vps > 0 else None,
         warnings=warnings)
+    res.epv = earnings_power(base, a, net_adjustments=eq - ev, value_per_share=vps)
     if reverse and price:
         res.reverse = solve_all(base, a)
     if gradient:
         from app.engine.gradient import gradient as grad  # local import: gradient imports dcf
         res.gradient, res.curvature = grad(base, a)
     return res
+
+
+def earnings_power(base: BaseInputs, a: Assumptions, *, net_adjustments: float, value_per_share: float) -> EarningsPower | None:
+    """Greenwald earnings-power value: normalised NOPAT / WACC, no growth (#87).
+
+    Normalised EBIT = TTM revenue x median EBIT margin of the last seven fiscal years, plus the lease interest add-back
+    (leases are debt in the bridge, ADR 009). Maintenance capex is taken as equal to D&A, the standard simplification,
+    so no further adjustment. The firm value goes through the same EV -> equity bridge as the DCF.
+    """
+    if base.norm_margin is None or a.wacc <= 0 or base.diluted_shares <= 0:
+        return None
+    ebit = base.revenue_ttm * base.norm_margin + base.leases * a.cost_of_debt_pretax
+    nopat = ebit * (1 - a.tax_rate)
+    if nopat <= 0:
+        return None
+    firm = nopat / a.wacc
+    eps = (firm + net_adjustments) / base.diluted_shares
+    price = base.price
+    return EarningsPower(norm_margin=base.norm_margin, nopat_norm=nopat, epv_firm=firm, epv_per_share=eps,
+                         growth_value_per_share=value_per_share - eps,
+                         price_growth_share=(price - eps) / price if price else None)

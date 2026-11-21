@@ -311,3 +311,12 @@ def test_stale_interest_is_not_used_for_coverage():
 def test_loss_maker_gets_assumed_b_spread_not_default():
     a, prov = _derive(0.10, -0.08, 1.2)
     assert a.cost_of_debt_pretax == pytest.approx(0.045 + 0.0321) and "not meaningful" in prov["cost_of_debt_pretax"]
+
+
+def test_normalized_margin_is_median_of_recent_years():
+    from app.engine.inputs import normalized_margin
+    f = company(0.04, 0.22)
+    assert normalized_margin(f) == pytest.approx(0.22)
+    assert base_from_fundamentals(f, 50.0).norm_margin == pytest.approx(0.22)
+    f.annual = f.annual[-2:]
+    assert normalized_margin(f) is None  # fewer than 3 years

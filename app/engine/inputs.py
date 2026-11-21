@@ -26,6 +26,9 @@ class BaseInputs:  # $M / M shares
     pension_deficit: float = 0.0     # pre-tax net pension + retiree-medical liability (>= 0); the engine deducts it after tax
     growth_vol: float | None = None   # annual revenue growth
     margin_vol: float | None = None   # annual EBIT margin
+    # median EBIT margin over the last seven fiscal years (>= 3 observations), the "normalised" margin of the
+    # earnings-power value (#87); None when the history is too short
+    norm_margin: float | None = None
 
 
 def base_from_fundamentals(f: Fundamentals, price: float | None, splits=(), market_cap: float | None = None) -> BaseInputs:
@@ -79,7 +82,7 @@ def base_from_fundamentals(f: Fundamentals, price: float | None, splits=(), mark
             v = getattr(fy_bal, field)
         return v or 0.0
     return BaseInputs(
-        growth_vol=growth_vol, margin_vol=margin_vol,
+        growth_vol=growth_vol, margin_vol=margin_vol, norm_margin=normalized_margin(f),
         equity_investments=latest("equity_investments") / 1e6,
         pension_deficit=max(0.0, latest("pension_net_liability")) / 1e6,
         revenue_ttm=revenue / 1e6, fiscal_year_end=(f.annual[-1].period.end.year if f.annual else ttm.period.end.year),
@@ -98,6 +101,13 @@ def history_vol(f: Fundamentals, min_obs: int = 3) -> tuple[float | None, float 
                if p.income.ebit is not None and p.income.revenue and p.income.revenue > 0]
     sd = lambda xs: float(np.std(xs)) if len(xs) >= min_obs else None  # noqa: E731
     return sd(growth), sd(margins)
+
+
+def normalized_margin(f: Fundamentals, years: int = 7, min_obs: int = 3) -> float | None:
+    """Median EBIT margin over the last `years` fiscal years: one input to the earnings-power value (Greenwald)."""
+    margins = [p.income.ebit / p.income.revenue for p in f.annual[-years:]
+               if p.income.ebit is not None and p.income.revenue and p.income.revenue > 0]
+    return float(np.median(margins)) if len(margins) >= min_obs else None
 
 
 def ttm_metrics(f: Fundamentals) -> dict[str, float | None]:

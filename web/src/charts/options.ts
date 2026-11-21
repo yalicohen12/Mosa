@@ -129,7 +129,11 @@ export function heatmapOption({ t, grid, values, upside, compact }: HeatmapInput
     }),
     xAxis: categoryAxis(t, grid.x.values.map((v) => axisFmt(grid.x.param, v)), { name: xl, nameLocation: 'middle', nameGap: 26, nameTextStyle: axisText(t), axisLine: { show: false }, splitArea: { show: false } }),
     yAxis: categoryAxis(t, grid.y.values.map((v) => axisFmt(grid.y.param, v)), { name: yl, nameTextStyle: axisText(t), axisLine: { show: false } }),
-    visualMap: { show: false, type: 'continuous', seriesIndex: 0, dimension: 3, min: -HEAT_RANGE, max: HEAT_RANGE, inRange: { color: [t['heat-over'], t.surface, t['heat-under']] }, outOfRange: { color: t.border } },
+    // ECharts requires a visualMap on every heatmap series (its dev build throws otherwise): the n/a series gets a flat one
+    visualMap: [
+      { show: false, type: 'continuous', seriesIndex: 0, dimension: 3, min: -HEAT_RANGE, max: HEAT_RANGE, inRange: { color: [t['heat-over'], t.surface, t['heat-under']] }, outOfRange: { color: t.border } },
+      { show: false, type: 'piecewise', seriesIndex: 1, dimension: 0, pieces: [{ min: -Infinity, max: Infinity, color: t.surface }] },
+    ],
     series: [{
       id: 'sens', type: 'heatmap', data,
       label: { show: true, color: t.text, fontSize: compact ? 10 : 11, fontFamily: FONT, formatter: (p: { value: Cell }) => (p.value[2] == null ? '' : `$${Math.round(p.value[2])}`) },

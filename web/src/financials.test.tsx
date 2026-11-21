@@ -2,12 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Financials, StatementColumn, StatementLine } from './api/types'
-import { cell, columnsFor, notesFor, priorYear } from './financials'
+import { cell, columnsFor, notesFor, priorYear, sourceText } from './financials'
 import fixture from './fixtures/financials.json'
 
 const F = fixture as unknown as Financials
 const col = (label: string, kind: StatementColumn['kind'], fy: number, q: number | null, values: Record<string, number | null>, derived = false): StatementColumn =>
-  ({ label, kind, end: `${fy}-12-31`, fiscal_year: fy, fiscal_quarter: q, filed: `${fy + 1}-02-01`, derived, values })
+  ({ label, kind, end: `${fy}-12-31`, fiscal_year: fy, fiscal_quarter: q, filed: `${fy + 1}-02-01`, derived, values, sources: {} })
 const REV: StatementLine = { key: 'revenue', label: 'Revenue', statement: 'income' }
 const CASH: StatementLine = { key: 'cash', label: 'Cash', statement: 'balance' }
 const SH: StatementLine = { key: 'diluted_shares', label: 'Diluted shares', statement: 'income' }
@@ -66,5 +66,26 @@ describe('Financials tab', () => {
     expect(screen.getAllByText('*').length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('radio', { name: 'Common size' }))
     expect(screen.getByText(/common size/)).toBeTruthy()
+  })
+  it('links each value to its EDGAR filing when asked, with the XBRL tag in the tooltip', async () => {
+    const { FinancialsTab } = await import('./components/Financials')
+    render(<QueryClientProvider client={new QueryClient()}><FinancialsTab ticker="AAPL" /></QueryClientProvider>)
+    await screen.findByRole('table', { name: 'Financial statements' })
+    expect(screen.queryAllByRole('link', { name: /Opens the filing on EDGAR/ })).toHaveLength(0)
+    fireEvent.click(screen.getByRole('switch', { name: 'Link to filings' }))
+    const links = screen.getAllByRole('link', { name: /Opens the filing on EDGAR/ })
+    expect(links.length).toBeGreaterThan(10)
+    const rev = links.find((a) => /Revenue FY2026/.test(a.getAttribute('aria-label') ?? ''))
+    expect(rev?.getAttribute('href')).toMatch(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/320193\//)
+    expect(rev?.getAttribute('aria-label')).toMatch(/XBRL RevenueFromContractWithCustomerExcludingAssessedTax, 10-K filed/)
+  })
+})
+
+describe('source text', () => {
+  it('names the tag, form, date and accession, and how a computed value was made', () => {
+    expect(sourceText({ tag: 'Revenues', accn: '0001-26-1', form: '10-K', filed: '2026-11-03', derived: false, note: null, url: null }))
+      .toBe('XBRL Revenues, 10-K filed 2026-11-03, accession 0001-26-1')
+    expect(sourceText({ tag: 'Revenues', accn: '', form: '10-Q', filed: null, derived: true, note: 'sum of the last four quarters', url: null }))
+      .toBe('XBRL Revenues, 10-Q; computed: sum of the last four quarters')
   })
 })

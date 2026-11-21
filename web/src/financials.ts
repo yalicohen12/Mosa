@@ -1,3 +1,4 @@
+import type { SourceOut } from './api/gen/schemas'
 import type { Financials, StatementColumn, StatementLine, StatementNote } from './api/types'
 
 export type Period = 'annual' | 'quarterly'
@@ -36,3 +37,9 @@ export const notesFor = (notes: StatementNote[], line: string, col: StatementCol
   notes.filter((n) => n.line === line && (n.period_end == null || n.period_end === col.end))
 
 export const isShares = (key: string) => key === 'diluted_shares'
+
+/** "Revenues, 10-K filed 2026-11-03, accession 0000320193-26-000105" (+ how it was derived). */
+export function sourceText(s: SourceOut): string {
+  const base = `XBRL ${s.tag}, ${s.form || 'filing'}${s.filed ? ` filed ${s.filed}` : ''}${s.accn ? `, accession ${s.accn}` : ''}`
+  return s.derived ? `${base}; computed${s.note ? `: ${s.note}` : ''}` : base
+}

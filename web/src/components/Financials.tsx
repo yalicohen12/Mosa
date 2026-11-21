@@ -1,11 +1,13 @@
 import { Fragment, useMemo, useState } from 'react'
 import { useFinancials } from '../hooks'
 import type { Financials, StatementColumn, StatementKind, StatementLine } from '../api/types'
+import { Switch } from '@/components/ui/switch'
+import { Label } from '@/components/ui/label'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
-import { cell, columnsFor, isShares, notesFor, type Mode, type Period } from '../financials'
+import { cell, columnsFor, isShares, notesFor, sourceText, type Mode, type Period } from '../financials'
 import { fmtM, fmtPct, fmtSignedPct } from '../format'
 import { ComputeErrorAlert } from './ErrorAlert'
 import { Loading } from './Loading'
@@ -28,6 +30,7 @@ export function FinancialsTab({ ticker }: { ticker: string }) {
 function Statements({ f }: { f: Financials }) {
   const [period, setPeriod] = useState<Period>('annual')
   const [mode, setMode] = useState<Mode>('value')
+  const [showSources, setShowSources] = useState(false)
   const cols = useMemo(() => columnsFor(f, period), [f, period])
   const anyDerived = cols.some(isDerived)
   return (
@@ -43,20 +46,24 @@ function Statements({ f }: { f: Financials }) {
           <ToggleGroupItem value="common">Common size</ToggleGroupItem>
           <ToggleGroupItem value="yoy">YoY</ToggleGroupItem>
         </ToggleGroup>
+        <div className="flex items-center gap-2">
+          <Switch id="fin-sources" checked={showSources} onCheckedChange={setShowSources} />
+          <Label htmlFor="fin-sources" className="text-[.82rem]">Link to filings</Label>
+        </div>
       </div>
       {cols.length === 0
         ? <p className="text-muted-foreground">No {period} periods in the filings.</p>
-        : <StatementTable f={f} cols={cols} mode={mode} />}
+        : <StatementTable f={f} cols={cols} mode={mode} links={showSources} />}
       <ul className="mt-3 list-none space-y-1 p-0 text-[.8rem] text-muted-foreground">
         {anyDerived && <li><span aria-hidden="true">* </span>Derived period: at least one flow value is computed from year-to-date filings (for example Q4 = fiscal year minus the first nine months) rather than reported directly.</li>}
         {period === 'annual' && f.ttm && <li>TTM = the last four reported quarters; it is the base the valuation starts from. Year-over-year change is not shown for TTM because it overlaps the last fiscal year.</li>}
-        <li>Source: SEC EDGAR XBRL company facts, as normalised by Mosa. Missing values are shown as “–”, never as zero.</li>
+        <li>Source: SEC EDGAR XBRL company facts, as normalised by Mosa. Missing values are shown as “–”, never as zero. Hover a value for its XBRL tag and filing; turn on “Link to filings” to open the filing on EDGAR. Values marked <span aria-hidden="true">†</span><span className="sr-only">with a dagger</span> are computed from several facts.</li>
       </ul>
     </Card>
   )
 }
 
-function StatementTable({ f, cols, mode }: { f: Financials; cols: StatementColumn[]; mode: Mode }) {
+function StatementTable({ f, cols, mode, links }: { f: Financials; cols: StatementColumn[]; mode: Mode; links: boolean }) {
   return (
     <Table aria-label="Financial statements" className="whitespace-nowrap text-[.82rem]">
       <thead><tr className="border-b border-border">
@@ -74,7 +81,7 @@ function StatementTable({ f, cols, mode }: { f: Financials; cols: StatementColum
         {SECTIONS.map((s) => (
           <Fragment key={s.id}>
             <TableRow><TableHead scope="rowgroup" colSpan={cols.length + 2} className={cn(STICKY, 'pt-3 text-left font-semibold')}>{s.title}</TableHead></TableRow>
-            {f.lines.filter((l) => l.statement === s.id).map((l) => <Line key={l.key} f={f} line={l} cols={cols} mode={mode} />)}
+            {f.lines.filter((l) => l.statement === s.id).map((l) => <Line key={l.key} f={f} line={l} cols={cols} mode={mode} links={links} />)}
           </Fragment>
         ))}
       </TableBody>
@@ -87,7 +94,7 @@ const isDerived = (c: StatementColumn) => c.derived && c.kind !== 'TTM'
 const fmtCell = (v: number | null, mode: Mode) =>
   v == null ? '–' : mode === 'common' ? fmtPct(v) : mode === 'yoy' ? fmtSignedPct(v) : fmtM(v / 1e6)
 
-function Line({ f, line, cols, mode }: { f: Financials; line: StatementLine; cols: StatementColumn[]; mode: Mode }) {
+function Line({ f, line, cols, mode, links }: { f: Financials; line: StatementLine; cols: StatementColumn[]; mode: Mode; links: boolean }) {
   const label = isShares(line.key) ? `${line.label} (millions)` : line.label
   return (
     <TableRow>
@@ -96,10 +103,17 @@ function Line({ f, line, cols, mode }: { f: Financials; line: StatementLine; col
       {cols.map((c, i) => {
         const notes = notesFor(f.notes, line.key, c)
         const v = cell(line, cols, i, mode)
+        const src = v == null ? undefined : c.sources[line.key]
+        const tip = [src && sourceText(src), ...notes.map((n) => n.message)].filter(Boolean).join('\n') || undefined
+        const text = fmtCell(v, mode)
         return (
           <TableCell key={c.label} className={cn(c.kind === 'TTM' && 'border-l-2 border-border', notes.length > 0 && 'bg-warn-bg text-warn')}
-            title={notes.map((n) => n.message).join('\n') || undefined}>
-            {fmtCell(v, mode)}
+            title={tip}>
+            {links && src?.url
+              ? <a href={src.url} target="_blank" rel="noreferrer" className="text-inherit underline decoration-dotted underline-offset-2"
+                  aria-label={`${text}, ${line.label} ${c.label}. ${sourceText(src)}. Opens the filing on EDGAR`}>{text}</a>
+              : text}
+            {src?.derived && c.kind !== 'TTM' && <span aria-hidden="true" className="text-muted-foreground">†</span>}
             {notes.length > 0 && <span className="sr-only"> (data note: {notes.map((n) => n.message).join('; ')})</span>}
           </TableCell>
         )

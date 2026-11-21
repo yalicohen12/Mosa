@@ -514,6 +514,14 @@
             "title": "Label",
             "type": "string"
           },
+          "sources": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SourceOut"
+            },
+            "default": {},
+            "title": "Sources",
+            "type": "object"
+          },
           "values": {
             "additionalProperties": {
               "anyOf": [
@@ -4443,6 +4451,72 @@
           "created_at"
         ],
         "title": "SnapshotOut",
+        "type": "object"
+      },
+      "SourceOut": {
+        "description": "The XBRL fact behind one statement cell (#107).",
+        "properties": {
+          "accn": {
+            "title": "Accn",
+            "type": "string"
+          },
+          "derived": {
+            "title": "Derived",
+            "type": "boolean"
+          },
+          "filed": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filed"
+          },
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "tag",
+          "accn",
+          "form",
+          "filed",
+          "derived",
+          "note",
+          "url"
+        ],
+        "title": "SourceOut",
         "type": "object"
       },
       "StepOut": {

@@ -304,3 +304,26 @@ def test_old_debt_is_not_carried_past_a_year():
     flags = []
     carry_forward_debt(a, q, flags)
     assert q[0].balance.debt_noncurrent is None and not flags
+
+
+def test_statement_values_carry_their_filing_source():
+    # #107: every statement value names the XBRL fact and accession it came from; computed ones are marked derived
+    f = normalize(mk([INST("Assets", [("2024-12-31", 5000)])]), ticker="T", cik=1, today=date(2025, 6, 1))
+    fy = f.annual[-1]
+    rev = fy.sources["revenue"]
+    assert (rev.tag, rev.accn, rev.form, rev.filed, rev.derived) == ("Revenues", "a-2025-02-01", "10-K", date(2025, 2, 1), False)
+    assert fy.sources["total_assets"].accn == "a-2025-02-01"
+    q4 = next(p for p in f.quarterly if p.period.end == date(2024, 12, 31))
+    assert q4.sources["revenue"].derived and q4.sources["revenue"].note  # Q4 = FY - 9M
+    q1 = f.quarterly[0]
+    assert q1.sources["revenue"].accn == "a-2024-05-01" and not q1.sources["revenue"].derived
+    assert "cfo" in fy.sources and "gross_profit" not in fy.sources  # computed lines have no single filing
+
+
+def test_carried_debt_source_points_at_the_original_filing():
+    q = r(None, "2025-03-31", 0, "2025-05-01", "10-Q")
+    items = [INST("LongTermNotesPayable", [("2024-12-31", 1000)]),
+             fact("Assets", [r(None, "2024-12-31", 5000, "2025-02-01"), {**q, "val": 5100}])]
+    f = normalize(mk(items), ticker="T", cik=1, today=date(2025, 6, 1))
+    src = f.quarterly[-1].sources["debt_noncurrent"]
+    assert src.accn == "a-2025-02-01" and src.derived and "carried" in (src.note or "")

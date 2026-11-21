@@ -67,6 +67,30 @@ def test_provenance_and_notice(tmp_path):
     assert "SEC EDGAR" in text and "Not investment advice" in text and "n15" in text and "computed" in text
 
 
+def test_provenance_links_each_reported_input_to_its_filing():
+    meta = ExportMeta("T", "Test Co", "2026-11-21", "dev", [], [],
+                      filings=[("Revenue (TTM)", "Revenues, 10-Q filed 2026-10-30, accession 0001-26-9",
+                                "https://www.sec.gov/Archives/edgar/data/1/000126 9/0001-26-9-index.htm")])
+    ws = load_workbook(io.BytesIO(build_workbook(BASE, A(), meta)))["Provenance"]
+    row = next(r for r in ws.iter_rows() if r[0].value == "Revenue (TTM)")
+    assert "accession 0001-26-9" in row[1].value and row[2].hyperlink.target.startswith("https://www.sec.gov/Archives/")
+    assert any(r[0].value == "Where each reported input came from" for r in ws.iter_rows())
+
+
+def test_filing_lines_from_fundamentals():
+    from datetime import date
+
+    from app.data.normalize import normalize
+    from app.services.excel_export import filing_lines
+    from tests.data.test_normalize import INST, mk
+    f = normalize(mk([INST("Assets", [("2024-12-31", 5000)]), INST("CashAndCashEquivalentsAtCarryingValue", [("2024-12-31", 70), ("2025-03-31", 75)])]),
+                  ticker="T", cik=7, today=date(2025, 6, 1))
+    lines = {k: (v, u) for k, v, u in filing_lines(f)}
+    rev = next(v for k, v in lines.items() if k.startswith("Revenue"))
+    assert "Revenues" in rev[0] and rev[1].startswith("https://www.sec.gov/Archives/edgar/data/7/")
+    assert any(k.startswith("Cash & equivalents (balance sheet") for k in lines)
+
+
 def test_api_returns_workbook_and_refuses_bad_input():
     a = client.get("/api/companies/T").json()["default_assumptions"]["base"]
     r = client.post("/api/companies/T/export.xlsx", json={"assumptions": a})

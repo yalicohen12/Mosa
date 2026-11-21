@@ -17,6 +17,8 @@ Thin layer: validate with pydantic, call data layer + engine, return JSON. Auto 
 | POST | `/api/companies/{ticker}/refresh` | Re-check SEC and prices, rebuild, return the new company payload. 429 within 10 s of the last refresh of that ticker; 503 if upstream is down (the cached data stays) |
 | GET | `/api/companies/{ticker}/events` | 8-K red/amber items and restated values, last 3 years, with EDGAR links (#102) |
 | GET | `/api/system/status` | Cache and upstream rate-limiter counters |
+| GET | `/api/health` | Liveness: the process is up |
+| GET | `/api/ready` | Readiness: `DATA_DIR` writable and `mosa.db` migrated (required), SEC identity (advisory). `503` with per-check reasons when a required check fails; the Docker `HEALTHCHECK` uses it |
 | GET | `/api/system/rates` | Treasury curve, 10y breakeven inflation and Baa spread, with series and dates (#109) |
 | POST | `/api/companies/{ticker}/valuation-file` | Body: `{assumptions, montecarlo?, note?}` -> a `mosa.valuation/1` document (value recomputed on the server) |
 | POST | `/api/companies/{ticker}/export.xlsx` | Body: `{assumptions}` (DCF companies) -> an .xlsx whose Inputs, Forecast and Valuation sheets are live formulas reproducing the engine, plus a Provenance sheet. 422 `unsupported_model` for residual-income companies |
@@ -48,3 +50,6 @@ Notes
 - Valuation endpoints are stateless; assumptions are sent each call (saved scenarios later, stored as JSON files or a SQLite table).
 - Production: FastAPI serves the built `web/dist` as static files. Dev: Vite dev server proxies `/api` to FastAPI.
 - Long fetches (first load of a ticker) return a loading status; endpoint is idempotent.
+
+## Observability (#43)
+Every response carries `X-Request-ID` (a caller-supplied ID is echoed when it is a safe token of up to 64 characters, otherwise a new one is generated) and `Server-Timing`: `app` (total), `cache` (company-data cache, `desc` = cache name and hit/stale/miss), `data` (upstream SEC, Yahoo, FRED and Treasury calls) and `engine` (valuation math), each present only when that work happened. Logs: one access line per request and one line per upstream call (source, status, ms, bytes), with the request ID; `MOSA_LOG_FORMAT=json` emits one JSON object per line. Email addresses are masked in every log record, so the SEC identity never reaches logs.

@@ -79,6 +79,21 @@ def migrate(con: sqlite3.Connection, directory: Path = MIGRATIONS_DIR, backup_di
     return [p[0] for p in pending]
 
 
+def pending(path: Path | None = None, directory: Path = MIGRATIONS_DIR) -> list[int]:
+    """Migration versions not yet applied to `path` (read-only; a missing database counts every migration as pending)."""
+    path = path or db_path()
+    files = [f[0] for f in _files(directory)]
+    if not path.exists():
+        return files
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        has = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'").fetchone()
+        done = {r[0] for r in con.execute("SELECT version FROM schema_migrations")} if has else set()
+    finally:
+        con.close()
+    return [v for v in files if v not in done]
+
+
 def init(path: Path | None = None) -> list[int]:
     """Create or upgrade mosa.db (called at startup and by `python -m app.db migrate`)."""
     path = path or db_path()

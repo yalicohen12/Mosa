@@ -3,6 +3,7 @@ residual-income model from the company context. No HTTP, no data access beyond t
 import numpy as np
 
 from app.core.errors import InvalidInput
+from app.core.observability import timed
 from app.engine import montecarlo, ri_montecarlo
 from app.engine import residual_income as ri_eng
 from app.engine import stress as stress_eng
@@ -22,15 +23,17 @@ class ValuationService:
 
     def value(self, ticker: str, a: AnyAssumptions, reverse: bool = True, gradient: bool = False) -> ValuationResult | ri_eng.RIResult:
         c = self.companies.ready(ticker)
-        if c.is_ri:  # the gradient is DCF-only (#70); residual-income results never carry one
-            return ri_eng.ri_value(c.base, ri_assumptions(a), reverse=reverse)
-        return value(c.base, a, reverse=reverse, gradient=gradient)
+        with timed("engine"):
+            if c.is_ri:  # the gradient is DCF-only (#70); residual-income results never carry one
+                return ri_eng.ri_value(c.base, ri_assumptions(a), reverse=reverse)
+            return value(c.base, a, reverse=reverse, gradient=gradient)
 
     def sensitivity(self, ticker: str, a: AnyAssumptions, x: AxisSpec | None, y: AxisSpec | None) -> SensitivityGrid:
         c = self.companies.ready(ticker)
-        if c.is_ri:
-            return ri_eng.ri_sensitivity(c.base, ri_assumptions(a), x, y)
-        return sensitivity(c.base, a, x, y)
+        with timed("engine"):
+            if c.is_ri:
+                return ri_eng.ri_sensitivity(c.base, ri_assumptions(a), x, y)
+            return sensitivity(c.base, a, x, y)
 
     def mc_defaults(self, ticker: str, a: AnyAssumptions) -> MCConfig:
         """Default distributions + correlations centred on the given assumptions (to populate the editor)."""
@@ -47,9 +50,10 @@ class ValuationService:
                 raise InvalidInput("scenario mixtures apply to DCF (FCFF) companies only", code="mixture_unsupported")
             a = ri_assumptions(a)
         try:
-            if mixture is not None:
-                return montecarlo.run_mixture(c.base, mixture, config, n, seed)
-            return montecarlo.run(c.base, a, config, n, seed)
+            with timed("engine"):
+                if mixture is not None:
+                    return montecarlo.run_mixture(c.base, mixture, config, n, seed)
+                return montecarlo.run(c.base, a, config, n, seed)
         except np.linalg.LinAlgError as e:
             raise InvalidInput("correlation matrix is not positive definite: reduce the correlations") from e
 

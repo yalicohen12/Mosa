@@ -75,11 +75,14 @@ jobs:
           tags: mosa:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Smoke test (health, SPA deep link, asset caching, non-root)
+      - name: Smoke test (health, readiness, request ID, SPA deep link, asset caching, non-root)
         run: |
           docker run -d --name mosa -p 127.0.0.1:8000:8000 -e SEC_USER_AGENT="mosa-ci ci@example.com" mosa:ci
           for i in $(seq 1 30); do curl -fs localhost:8000/api/health && break; sleep 1; done
           curl -fs localhost:8000/api/health | grep -q '"ok":true'
+          curl -fs localhost:8000/api/ready | grep -q '"ready":true'
+          curl -fsI localhost:8000/api/health | grep -qi '^x-request-id:'
+          curl -fsI localhost:8000/api/health | grep -qi '^server-timing: app;dur='
           curl -fs localhost:8000/c/AAPL/dcf | grep -qi '<div id="root"'
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/api/nope)" = 404
           asset=$(curl -fs localhost:8000/ | grep -oE '/assets/[^"]+[.]js' | head -1)

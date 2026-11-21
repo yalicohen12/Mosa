@@ -15,6 +15,8 @@ from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from typing import Generic, TypeVar
 
+from app.core import observability as obs
+
 K = TypeVar("K", bound=Hashable)
 V = TypeVar("V")
 log = logging.getLogger(__name__)
@@ -64,6 +66,13 @@ class TTLCache(Generic[K, V]):
         _registry[name] = self  # type: ignore[assignment]
 
     def get(self, key: K, loader: Callable[[], V]) -> V:
+        """Cached value for `key`, loading it with `loader` when missing or expired; timed as the request's `cache` phase."""
+        t0 = time.perf_counter()
+        value, kind = self._get(key, loader)
+        obs.record("cache", (time.perf_counter() - t0) * 1000, f"{self.name} {kind}")
+        return value
+
+    def _get(self, key: K, loader: Callable[[], V]) -> tuple[V, str]:
         bg: _Flight[V] | None = None
         with self._lock:
             e = self._data.get(key)
@@ -72,7 +81,7 @@ class TTLCache(Generic[K, V]):
                 self._data.move_to_end(key)
                 if age < self.soft_ttl:
                     self.stats.hits += 1
-                    return e.value
+                    return e.value, "hit"
                 self.stats.stale_hits += 1
                 if key not in self._flights:  # one background reload per key
                     bg = self._flights[key] = _Flight()
@@ -84,12 +93,12 @@ class TTLCache(Generic[K, V]):
             flight_bg = bg
             self._spawn(lambda: self._load(key, loader, flight_bg, background=True))
         if e is not None and age is not None and age < self.hard_ttl:
-            return stale  # type: ignore[return-value]
+            return stale, "stale"  # type: ignore[return-value]
         with self._lock:
             e2 = self._data.get(key)  # another caller may have finished a load since the first check
             if e2 is not None and self._clock() - e2.made < self.hard_ttl:
                 self.stats.hits += 1
-                return e2.value
+                return e2.value, "hit"
             self.stats.misses += 1
             flight = self._flights.get(key)
             owner = flight is None
@@ -101,7 +110,7 @@ class TTLCache(Generic[K, V]):
             flight.done.wait()
         if flight.error is not None:
             raise flight.error
-        return flight.value  # type: ignore[return-value]
+        return flight.value, "miss"  # type: ignore[return-value]
 
     def _load(self, key: K, loader: Callable[[], V], flight: _Flight[V], *, background: bool) -> None:
         try:

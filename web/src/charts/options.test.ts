@@ -102,6 +102,32 @@ describe('priceValueOption', () => {
     expect(o.tooltip.confine).toBe(true)
     expect(o.tooltip.formatter([{ value: ['2024-06-01', 120] }])).toContain('$120.00')
   })
+
+  describe('with value history (ADR 029)', () => {
+    const history = [{ date: '2024-03-31', bear: 70, base: 100, bull: 140 }, { date: '2024-09-30', bear: 75, base: 115, bull: 150 }]
+    const o = priceValueOption({ ...base, live: 131, compact: false, history }) as Any
+    it('draws a bear-to-bull band and a value line over time instead of flat lines, and ends at today\'s values', () => {
+      expect(o.series.map((s: Any) => s.id)).toEqual(['price', 'band-lo', 'band-hi', 'hist-value'])
+      const [lo, hi, val] = o.series.slice(1)
+      expect(lo.stack).toBe(hi.stack)
+      expect(lo.data.at(-1)).toEqual(['2025-01-01', 80]) // today's bear at the last price date
+      expect(hi.data.at(-1)).toEqual(['2025-01-01', 160 - 80]) // stacked: the band height
+      expect(hi.data[0]).toEqual(['2024-03-31', 70])
+      expect(val.data.at(-1)).toEqual(['2025-01-01', 131]) // the live value
+      expect(o.series.some((s: Any) => s.markArea)).toBe(false)
+      expect(val.endLabel.formatter).toBe('Mosa value $131')
+    })
+    it('axis covers the history, tooltip names the value at the hovered date, no history means the old chart', () => {
+      expect(o.yAxis.min).toBeLessThanOrEqual(70)
+      expect(o.tooltip.formatter([{ value: ['2024-11-01', 120] }])).toContain('Value then')
+      expect(o.tooltip.formatter([{ value: ['2024-11-01', 120] }])).toContain('$115')
+      expect((priceValueOption({ ...base, compact: false, history: [] }) as Any).series.map((s: Any) => s.id)).toEqual(['price', 'value'])
+    })
+    it('end labels do not overlap', () => {
+      const labs = o.series.slice(1).map((s: Any) => s.endLabel).filter(Boolean) as Any[]
+      expect(labs.length).toBe(3)
+    })
+  })
 })
 
 const grid: SensitivityGrid = {

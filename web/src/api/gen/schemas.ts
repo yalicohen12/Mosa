@@ -227,6 +227,10 @@ export const ValuationFileExport = z.object({ "assumptions": z.union([Assumption
 export type ValuationFileExport = z.infer<typeof ValuationFileExport>
 export const ValuationRequest = z.object({ "assumptions": z.union([Assumptions, RIAssumptions]) })
 export type ValuationRequest = z.infer<typeof ValuationRequest>
+export const ValuePointOut = z.object({ "date": z.string(), "price": z.number(), "bear": z.number(), "base": z.number(), "bull": z.number(), "blended": z.number() })
+export type ValuePointOut = z.infer<typeof ValuePointOut>
+export const ValueHistoryOut = z.object({ "ticker": z.string(), "points": z.array(ValuePointOut), "reason": z.nullable(z.string()), "method": z.string() })
+export type ValueHistoryOut = z.infer<typeof ValueHistoryOut>
 export const VerdictThresholds = z.object({ "mos_undervalued": z.number(), "mos_overvalued": z.number() })
 export type VerdictThresholds = z.infer<typeof VerdictThresholds>
 export const VerdictThresholdsOut = z.object({ "mos_undervalued": z.number(), "mos_overvalued": z.number(), "is_default": z.boolean(), "default_mos_undervalued": z.number(), "default_mos_overvalued": z.number() })
@@ -309,6 +313,9 @@ export type ValuationResponse = z.infer<typeof valuationResponse>
 /** POST /api/companies/{ticker}/valuation-file */
 export const exportValuationFileResponse = MosaValuationFile
 export type ExportValuationFileResponse = z.infer<typeof exportValuationFileResponse>
+/** GET /api/companies/{ticker}/value-history */
+export const valueHistoryResponse = ValueHistoryOut
+export type ValueHistoryResponse = z.infer<typeof valueHistoryResponse>
 /** GET /api/health */
 export const healthResponse = Health
 export type HealthResponse = z.infer<typeof healthResponse>

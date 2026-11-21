@@ -21,6 +21,8 @@ export interface PriceValueInput {
   compact: boolean
   /** chart height in px, used to de-collide labels */
   height: number
+  /** point-in-time values at past quarter-ends (ADR 029): replaces the flat bear/base/bull lines with a band and a value line over time */
+  history?: { date: string; bear: number; base: number; bull: number }[]
 }
 
 const dateFmt = (d: string | number) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -28,7 +30,8 @@ const dateFmt = (d: string | number) => new Date(d).toLocaleDateString('en-US', 
 export function priceValueOption(i: PriceValueInput) {
   const { t, prices, sv, live, label, compact, height } = i
   const price = i.price ?? (prices.length ? prices[prices.length - 1][1] : null)
-  const vals = [sv.bear, sv.base, sv.bull, live, price, ...prices.map((p) => p[1])].filter((v): v is number => v != null && Number.isFinite(v))
+  const hist = i.history?.length ? i.history : null
+  const vals = [sv.bear, sv.base, sv.bull, live, price, ...prices.map((p) => p[1]), ...(hist?.flatMap((h) => [h.bear, h.base, h.bull]) ?? [])].filter((v): v is number => v != null && Number.isFinite(v))
   const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * 0.05
   const { min, max, step } = niceBounds(lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad, 4)
   const top = 12, bottom = 24
@@ -43,6 +46,7 @@ export function priceValueOption(i: PriceValueInput) {
   if (live != null) defs.push({ v: live, text: `${yours} ${fmtUsd(live, 0)}`, color: t.accent, style: 'solid', width: 2 })
   const dy = spreadLabels(defs.map((d) => px(d.v)), 13)
   const lines = defs.map((d, k) => refLine('yAxis', d.v, d.text, d.color, d.style, { width: d.width, position: 'end', dy: dy[k] }))
+  const histSeries = hist ? historySeries({ t, hist, sv, live, price, prices, yours, px, compact }) : null
   return {
     textStyle: { fontFamily: FONT },
     grid: { left: 44, right: compact ? 76 : 108, top, bottom },
@@ -50,6 +54,8 @@ export function priceValueOption(i: PriceValueInput) {
       trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: t.muted, opacity: 0.5 } },
       formatter: (p: { value: [string, number] }[]) => {
         const [d, v] = p[0].value
+        const h = hist && [...hist].reverse().find((x) => x.date <= new Date(d).toISOString().slice(0, 10))
+        if (h) return `${dateFmt(d)}<br/>Price <b>${fmtUsd(v)}</b><br/><span style="color:${t.muted}">Value then (${dateFmt(h.date)}): <b>${fmtUsd(h.base, 0)}</b>, range ${fmtUsd(h.bear, 0)} to ${fmtUsd(h.bull, 0)}; price ${fmtSignedPct(v / h.base - 1, 0)} vs value</span>`
         return `${dateFmt(d)}<br/>Price <b>${fmtUsd(v)}</b><br/><span style="color:${t.muted}">${fmtSignedPct(v / sv.base - 1, 0)} vs base value ${fmtUsd(sv.base, 0)}</span>`
       },
     }),
@@ -57,13 +63,44 @@ export function priceValueOption(i: PriceValueInput) {
     yAxis: valueAxis(t, fmtAxisUsd, { min, max, interval: step }),
     series: [
       { id: 'price', name: 'Price', type: 'line', showSymbol: false, data: prices, lineStyle: { color: t['chart-line'], width: 1.5 }, itemStyle: { color: t['chart-line'] }, areaStyle: { color: t['chart-line'], opacity: 0.07 } },
-      {
+      ...(histSeries ?? [{
         id: 'value', name: 'Value', type: 'line', data: [], silent: true,
         markLine: { symbol: 'none', silent: true, data: lines },
         markArea: { silent: true, itemStyle: { color: t['chart-line'], opacity: 0.06 }, data: [[{ yAxis: sv.bear }, { yAxis: sv.bull }]] },
-      },
+      }]),
     ],
   }
+}
+
+/** Bear-to-bull band and base-value line over past quarter-ends, extended to today's values so it meets the headline; price keeps one dotted level line. */
+function historySeries({ t, hist, sv, live, price, prices, yours, px, compact }: {
+  t: ChartTheme; hist: NonNullable<PriceValueInput['history']>; sv: PriceValueInput['sv']; live?: number; price: number | null
+  prices: [string, number][]; yours: string; px: (v: number) => number; compact: boolean
+}) {
+  const end = prices.length ? prices[prices.length - 1][0] : hist[hist.length - 1].date
+  const rows = [...hist.filter((h) => h.date < end.slice(0, 10)), { date: end, bear: sv.bear, base: live ?? sv.base, bull: sv.bull }]
+  const tail = rows[rows.length - 1]
+  const ends = [
+    { key: 'bull', v: tail.bull, text: `Bull ${fmtUsd(tail.bull, 0)}`, color: valueColor(tail.bull, price, t) },
+    { key: 'base', v: tail.base, text: `${live != null ? yours : 'Base'} ${fmtUsd(tail.base, 0)}`, color: t.accent },
+    { key: 'bear', v: tail.bear, text: `Bear ${fmtUsd(tail.bear, 0)}`, color: valueColor(tail.bear, price, t) },
+    ...(price != null ? [{ key: 'price', v: price, text: `Price ${fmtUsd(price, 0)}`, color: t.text }] : []),
+  ]
+  const dy = spreadLabels(ends.map((e) => px(e.v)), 13)
+  const lab = (key: string) => {
+    const k = ends.findIndex((e) => e.key === key)
+    return k < 0 ? undefined : { show: true, formatter: ends[k].text, color: ends[k].color, fontSize: 11, fontFamily: FONT, offset: [0, dy[k]], distance: 6 }
+  }
+  const quiet = { type: 'line' as const, silent: true, symbol: 'none', lineStyle: { width: 0 }, smooth: false }
+  return [
+    { id: 'band-lo', name: 'Bear', stack: 'band', ...quiet, data: rows.map((r) => [r.date, r.bear]), areaStyle: { opacity: 0 }, endLabel: lab('bear') },
+    { id: 'band-hi', name: 'Bull', stack: 'band', ...quiet, data: rows.map((r) => [r.date, r.bull - r.bear]), areaStyle: { color: t['chart-line'], opacity: 0.14 }, endLabel: lab('bull') },
+    {
+      id: 'hist-value', name: 'Value', type: 'line', silent: true, data: rows.map((r) => [r.date, r.base]), symbolSize: compact ? 4 : 6,
+      lineStyle: { color: t.accent, width: 2 }, itemStyle: { color: t.accent }, endLabel: lab('base'),
+      markLine: price == null ? undefined : { symbol: 'none', silent: true, data: [refLine('yAxis', price, ends[ends.length - 1].text, t.text, 'dotted', { position: 'end', dy: dy[ends.length - 1] })] },
+    },
+  ]
 }
 
 // ---- sensitivity heatmap -------------------------------------------------------------------------------------------

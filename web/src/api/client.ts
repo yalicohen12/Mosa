@@ -1,4 +1,4 @@
-import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
+import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, ValueHistory, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
 
 import * as S from './gen/schemas'
 
@@ -386,6 +386,11 @@ export async function getBaseRates(ticker: string, signal?: AbortSignal): Promis
 export async function getFinancials(ticker: string, signal?: AbortSignal): Promise<Financials> {
   if (FIX) return check(S.FinancialsOut, { ...(await import('../fixtures/financials.json')).default, ticker }, 'fixture financials.json')
   return req(`/api/companies/${encodeURIComponent(ticker)}/financials`, S.financialsResponse, { signal })
+}
+
+export async function getValueHistory(ticker: string, signal?: AbortSignal): Promise<ValueHistory> {
+  if (FIX) return check(S.ValueHistoryOut, { ...(await import('../fixtures/value-history.json')).default, ticker }, 'fixture value-history.json')
+  return req(`/api/companies/${encodeURIComponent(ticker)}/value-history`, S.valueHistoryResponse, { signal })
 }
 
 export async function getQuality(ticker: string, signal?: AbortSignal): Promise<QualityReport> {

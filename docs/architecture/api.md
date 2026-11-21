@@ -53,3 +53,6 @@ Notes
 
 ## Observability (#43)
 Every response carries `X-Request-ID` (a caller-supplied ID is echoed when it is a safe token of up to 64 characters, otherwise a new one is generated) and `Server-Timing`: `app` (total), `cache` (company-data cache, `desc` = cache name and hit/stale/miss), `data` (upstream SEC, Yahoo, FRED and Treasury calls) and `engine` (valuation math), each present only when that work happened. Logs: one access line per request and one line per upstream call (source, status, ms, bytes), with the request ID; `MOSA_LOG_FORMAT=json` emits one JSON object per line. Email addresses are masked in every log record, so the SEC identity never reaches logs.
+
+### GET /api/companies/{ticker}/value-history
+Point-in-time value at each of the last ~20 quarter-ends (ADR 029): `{ticker, points:[{date, price, bear, base, bull, blended}], reason, method}`. `reason` is set (and `points` empty) when the company cannot be valued point-in-time, e.g. financials on the residual-income model. 404/503 like the other company endpoints.

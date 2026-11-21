@@ -103,10 +103,11 @@ def evaluate(c: CompanyData, m: MarketData, asof: date, *, horizons: tuple[int, 
         raise Skip(f"valuation failed: {e}") from e
     vals["blended"] = sum(vals[k] * w for k, w in BLEND.items())
     prob = None
-    try:
-        prob = montecarlo.run(base, sc.base, n=mc_n, seed=42, breakeven=False).prob_above_price
-    except (ValueError, ArithmeticError):
-        prob = None
+    if mc_n > 0:  # 0 = skip (the value-history chart needs only the values)
+        try:
+            prob = montecarlo.run(base, sc.base, n=mc_n, seed=42, breakeven=False).prob_above_price
+        except (ValueError, ArithmeticError):
+            prob = None
     row = {"ticker": c.ticker, "asof": asof.isoformat(), "sector": sector(c.sic), "sic": c.sic, "price": price,
            **{k: vals[k] for k in ("bear", "base", "bull", "blended")},
            "ratio_base": vals["base"] / price, "ratio_blended": vals["blended"] / price, "prob_above_price": prob,

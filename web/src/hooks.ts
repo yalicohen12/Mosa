@@ -6,7 +6,7 @@ import { useMedia } from './media'
 import { useDragging, useSettled } from './drag'
 import { useCoalesced } from './live'
 import { buildSearch, parseSearch, type Origin, type Rec } from './urlstate'
-import { getBaseRates, getCompany, getFinancials, getQuality, getQualityPeers, getRelative, getRoic, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
+import { getBaseRates, getCompany, getFinancials, getValueHistory, getQuality, getQualityPeers, getRelative, getRoic, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
 import type { Assumptions, AxisSpec, RIAssumptions, SensParam } from './api/types'
 
 export function useDebouncedValue<T>(value: T, ms: number): T {
@@ -37,6 +37,10 @@ export const useRoic = (ticker: string) =>
 /** Normalised statements for the Financials tab; filings change at most daily. */
 export const useFinancials = (ticker: string) =>
   useQuery({ queryKey: ['financials', ticker], queryFn: ({ signal }) => getFinancials(ticker, signal), staleTime: 3600e3, retry: false, refetchOnReconnect: false })
+
+/** Point-in-time value history for the price-vs-value chart; slow-moving, and the chart works without it while it loads. */
+export const useValueHistory = (ticker: string) =>
+  useQuery({ queryKey: ['value-history', ticker], queryFn: ({ signal }) => getValueHistory(ticker, signal), staleTime: 3600e3, retry: false, refetchOnReconnect: false })
 
 export const useCompany = (ticker: string) =>
   useQuery({ queryKey: ['company', ticker], queryFn: ({ signal }) => getCompany(ticker, signal), staleTime: 3600e3, retry: false, refetchOnReconnect: false })

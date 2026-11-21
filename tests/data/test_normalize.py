@@ -236,3 +236,11 @@ def test_split_ratio_detection():
     from app.data.normalize import _nice_ratio
     assert _nice_ratio(4.0002) == 4 and _nice_ratio(10.0) == 10 and _nice_ratio(1.5) == 1.5 and _nice_ratio(0.1) == 0.1
     assert _nice_ratio(1.0015) is None and _nice_ratio(1.2) is None and _nice_ratio(3.3) is None and _nice_ratio(1000.0) is None
+
+
+def test_debt_missing_flagged_when_interest_paid_without_debt_tags():
+    base = [_fy("InterestExpense", 50)]  # 50 / 1000 revenue: clearly borrowing
+    f = _cop_like(base, ebit=200)
+    assert any(x.code == "debt_missing" and x.severity == "critical" for x in f.quality.flags)
+    g = _cop_like(base + [fact("LongTermDebtNoncurrent", [r(None, "2024-12-31", 900, "2025-02-01")])], ebit=200)
+    assert not any(x.code == "debt_missing" for x in g.quality.flags)

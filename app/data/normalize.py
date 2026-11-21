@@ -638,6 +638,13 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
             flags.append(Flag(code="sbc_missing", severity="warn", field="sbc", period=e))
         if inc.interest_expense is None:
             flags.append(Flag(code="interest_missing", field="interest_expense", period=e))
+        bal = latest_fy.balance
+        if sm == "fcff" and bal.debt_current is None and bal.debt_noncurrent is None and inc.revenue \
+                and (inc.interest_expense or 0) > 0.005 * inc.revenue:
+            # interest is being paid on debt that no standard tag reports (Ford puts debt only in its own extension tags,
+            # which SEC company facts omit): a silent 0 would overstate equity, so mark the valuation unreliable
+            flags.append(Flag(code="debt_missing", severity="critical", field="total_debt", period=e,
+                              message=f"interest expense {inc.interest_expense:,.0f} but no standard debt tag; debt treated as 0"))
         if ctx.tags_used.get("diluted_shares") == DUR["diluted_shares"][1]:
             flags.append(Flag(code="shares_basic_fallback", severity="warn", field="diluted_shares", period=e))
         gp = ctx.dur("gross_reported", e, "FY", s)

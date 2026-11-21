@@ -33,6 +33,10 @@ export function fieldRows(bars: FieldBar[], mults: [MultipleKey, string][] = mul
   return rows
 }
 
+/** Football-field x-axis start: 0 while every range is positive; below zero (to the lowest low) when a value range goes
+ *  negative, e.g. a DCF bear case under a loss-maker's placeholder margin, so the bar is drawn instead of clipped. */
+export const fieldAxisMin = (rows: FieldRow[]): 0 | 'dataMin' => (rows.some((q) => q.bar && q.bar.low < 0) ? 'dataMin' : 0)
+
 /** "top 3% of its own history" style text from a 0..1 percentile. */
 export const pctileText = (p: number | null | undefined) =>
   p == null ? '–' : p >= 0.995 ? 'at its 10y high' : p <= 0.005 ? 'at its 10y low' : `${Math.round(p * 100)}th pct`

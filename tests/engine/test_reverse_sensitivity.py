@@ -108,3 +108,45 @@ def test_growth_axis_moves_a_custom_path():
     assert row[2] == pytest.approx(value(BASE, a, reverse=False).value_per_share, rel=1e-12)
     r = solve_reverse(replace(BASE, price=row[4]), a, "revenue_growth_y1")
     assert r.solved and r.implied == pytest.approx(0.10 + 0.04, abs=1e-6)  # A() has y1 = 10%; the path shifted by +4 pt
+
+
+
+def test_reverse_matches_scalar_bisection_and_round_trips():
+    # #38: the batched zoom must find the same root as plain bisection (to 1e-6) and value at the root must equal price
+    from dataclasses import replace as dc_replace
+
+    import numpy as np
+
+    from app.engine.dcf import apply_overrides, dcf_core, params_from
+    from app.engine.reverse import VARS, solve_reverse
+    from tests.engine.test_dcf_golden import A as GA, BASE as GBASE
+
+    def bisect(base, a, var, lo, hi):
+        p = params_from(a)
+        f = lambda x: dcf_core(base, apply_overrides(a, p, {var: x}))["value_per_share"][0] - base.price  # noqa: E731
+        flo = f(lo)
+        for _ in range(80):
+            mid = (lo + hi) / 2
+            if flo * f(mid) <= 0:
+                hi = mid
+            else:
+                lo, flo = mid, f(mid)
+        return (lo + hi) / 2
+
+    rng = np.random.default_rng(7)
+    checked = 0
+    for _ in range(40):
+        a = GA(horizon_years=int(rng.choice([5, 10])), revenue_growth_y1=float(rng.uniform(-0.05, 0.25)),
+               ebit_margin_target=float(rng.uniform(0.05, 0.35)), wacc_override=float(rng.uniform(0.07, 0.12)))
+        base = dc_replace(GBASE, price=float(rng.uniform(5, 40)))
+        for var in VARS:
+            r = solve_reverse(base, a, var)
+            if not r.solved:
+                continue
+            p = params_from(a)
+            v = dcf_core(base, apply_overrides(a, p, {var: r.implied}))["value_per_share"][0]
+            assert abs(v - base.price) / base.price < 1e-4, (var, v, base.price)
+            step = 1e-3
+            assert abs(bisect(base, a, var, r.implied - step, r.implied + step) - r.implied) < 1e-6
+            checked += 1
+    assert checked > 50

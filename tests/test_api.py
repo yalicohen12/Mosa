@@ -46,6 +46,23 @@ def test_company_valuation_sensitivity_flow():
     assert len(s["values"]) == 7 and len(s["values"][0]) == 9 and s["base_cell"] == [3, 4]
 
 
+def test_patch_endpoint_values_before_and_after():
+    a = client.get("/api/companies/T").json()["default_assumptions"]["base"]
+    body = {"assumptions": a, "patch": {"label": "lower margin", "source": "agent",
+                                        "ops": [{"field": "ebit_margin_target", "op": "add", "value": -0.05}]}}
+    r = client.post("/api/companies/T/patch", json=body)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["assumptions"]["ebit_margin_target"] == pytest.approx(a["ebit_margin_target"] - 0.05)
+    assert d["delta"] < 0 and d["value_after"] == pytest.approx(d["result"]["value_per_share"])
+    assert [c["field"] for c in d["changes"]] == ["ebit_margin_target"] and d["result"]["reverse"] is None
+    bad = {"assumptions": a, "patch": {"label": "x", "ops": [{"field": "terminal_growth", "op": "set", "value": 0.06}]}}
+    r = client.post("/api/companies/T/patch", json=bad)
+    assert r.status_code == 422 and r.json()["code"] == "invalid_patch"
+    r = client.post("/api/companies/T/patch", json={"assumptions": a, "patch": {"label": "x", "ops": [{"field": "nope", "op": "set", "value": 1}]}})
+    assert r.status_code == 422
+
+
 def test_validation_and_errors():
     a = client.get("/api/companies/T").json()["default_assumptions"]["base"]
     bad = {**a, "wacc_override": 0.03, "terminal_growth": 0.03}

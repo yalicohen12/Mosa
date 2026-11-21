@@ -1,7 +1,7 @@
 import type { AnyReady, Assumptions, ReverseSolve, RIAssumptions } from './api/types'
-import { fmtPct } from './format'
+import { fmtPct, fmtUsd } from './format'
 import type { ScenarioName } from './store'
-import { explain, verdictOf, type Implied, type Verdict } from './verdict'
+import { explain, VERDICT_LABEL, verdictOf, type Implied, type Verdict } from './verdict'
 
 // ---- Tabs: Summary is the landing tab; every older URL keeps working ----
 export const TAB_IDS = ['summary', 'overview', 'dcf', 'mc', 'rel', 'financials'] as const
@@ -67,3 +67,9 @@ export function riDrivers(a: RIAssumptions | null, prov: Record<string, string>)
     { key: 'pay', label: 'Payout ratio', value: fmtPct(a.payout), note: prov.payout, tab: 'dcf', field: 'payout-n' },
   ]
 }
+
+/** The one sentence read out when a valuation settles (#80): value, price and verdict, never the drag frames. */
+export const settledText = (vm: SummaryVM) =>
+  vm.verdict.kind === 'nm'
+    ? `${vm.ticker}: ${VERDICT_LABEL.nm}.`
+    : `${vm.ticker} ${vm.valueName.toLowerCase()} ${fmtUsd(vm.value)}, price ${fmtUsd(vm.price)}: ${VERDICT_LABEL[vm.verdict.kind]}.`

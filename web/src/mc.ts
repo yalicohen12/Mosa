@@ -1,6 +1,8 @@
 import { ApiError, getMCDefaults, runMC } from './api/client'
 import type { Assumptions, Model, RIAssumptions, MCConfig, MCCorrelation, MCVarName, MCVariable } from './api/types'
 import { useAssumptions, useMC, useRI } from './store'
+import { announce } from './announce'
+import { fmtPct, fmtUsd } from './format'
 
 export const MC_VARS: Record<MCVarName, { label: string; phrase: string; unit: 'pct' | 'x' }> = {
   revenue_growth_y1: { label: 'Year-1 revenue growth', phrase: 'year-1 growth', unit: 'pct' },
@@ -82,6 +84,10 @@ export async function mcResetAction(ticker: string, a: Assumptions | RIAssumptio
   }
 }
 
+/** Screen-reader line when a simulation finishes: the median and the odds, the two numbers the tab leads with. */
+export const mcDoneText = (median: number, pAbove: number | null, n: number) =>
+  `Simulation complete, ${n.toLocaleString('en-US')} draws: median value ${fmtUsd(median)}${pAbove != null ? `, ${fmtPct(pAbove, 0)} chance the value is above the price` : ''}.`
+
 /** Run with the current assumptions. Untouched distributions are re-centred first; edited ones are kept as typed. */
 export async function mcRun(ticker: string, model: Model = 'fcff') {
   const { patch } = useMC.getState()
@@ -96,7 +102,10 @@ export async function mcRun(ticker: string, model: Model = 'fcff') {
     if (!config) return
     const { n, seed } = useMC.getState()
     const res = await runMC(ticker, { ...(model === 'ri' && { model }), assumptions: a, config, n, seed }, op.signal)
-    if (op.live()) patch({ result: res, ranKey: mcKey(a, config, n, seed) })
+    if (op.live()) {
+      patch({ result: res, ranKey: mcKey(a, config, n, seed) })
+      announce(mcDoneText(res.percentiles.p50, res.prob_above_price, n)) // the run takes seconds: say when it is done (#80)
+    }
   } catch (e) {
     if (op.live()) patch({ error: msg(e) })
   } finally {

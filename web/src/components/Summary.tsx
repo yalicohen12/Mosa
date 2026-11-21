@@ -67,14 +67,14 @@ export function VerdictHero({ vm, notes, controls }: { vm: SummaryVM; notes: Not
       <h1 className="text-2xl font-semibold">{vm.ticker} <span className="text-base font-normal text-muted-foreground">{vm.name}</span></h1>
       <div className="mt-0.5 text-[.85rem] text-muted-foreground">{vm.sector} · {vm.industry} · as of {vm.asOf} <DataQualityBadge notes={notes} reliability={rel.level === 'ok' ? null : rel} /></div>
       {v.kind === 'nm' ? (
-        <div className="mt-4" aria-live="polite">
+        <div className="mt-4">
           <VerdictChip kind="nm" />
           <p className="mt-2 text-[.95rem]">Price <strong className="tabular-nums">{fmtUsd(vm.price)}</strong>. No value or verdict is shown, because the numbers would mislead.</p>
           <ul className="mt-1.5 list-disc pl-5 text-[.9rem]">{v.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         </div>
       ) : (
         <>
-          <div className="mt-4 flex flex-wrap items-end gap-x-7 gap-y-3" aria-live="polite">
+          <div className="mt-4 flex flex-wrap items-end gap-x-7 gap-y-3">
             <div className="flex flex-col items-start gap-1">
               <Sub>{vm.valueName} <span className="sr-only">per share</span></Sub>
               <Num value={vm.value} className="text-[2.5rem] font-semibold leading-none tabular-nums" />
@@ -106,7 +106,7 @@ export function VerdictHero({ vm, notes, controls }: { vm: SummaryVM; notes: Not
 export function VerdictCompact({ vm, className, children }: { vm: SummaryVM; className?: string; children?: ReactNode }) {
   const v = vm.verdict
   return (
-    <div className={cn('flex items-center gap-3', className)} aria-live="polite">
+    <div className={cn('flex items-center gap-3', className)}>
       <strong>{vm.ticker}</strong>
       {v.kind === 'nm' ? <VerdictChip kind="nm" className="px-2 py-0.5 text-xs" /> : <>
         <span className="tabular-nums text-muted-foreground max-[420px]:hidden">{fmtUsd(vm.price)}</span>

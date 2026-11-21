@@ -3,6 +3,7 @@ import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import './index.css'
+import { Announcer } from './components/Announcer'
 import { FirstVisitNotice } from './components/Disclaimer'
 import { Loading } from './components/Loading'
 import { RouteFocus } from './components/RouteFocus'
@@ -33,6 +34,7 @@ createRoot(document.getElementById('root')!).render(
           </Suspense>
           <FirstVisitNotice />
           <RouteFocus />
+          <Announcer />
         </ErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>

@@ -31,10 +31,15 @@ class BaseInputs:  # $M / M shares
 def base_from_fundamentals(f: Fundamentals, price: float | None, splits=(), market_cap: float | None = None) -> BaseInputs:
     """`splits`: [(date, ratio)] from prices. Yahoo prices are split-adjusted, so shares reported before a split must be scaled to match."""
     ttm = f.ttm or (f.annual[-1] if f.annual else None)
-    if ttm is None or ttm.income.revenue is None:
+    warn = []
+    revenue = ttm.income.revenue if ttm else None
+    if revenue is None and f.annual and f.annual[-1].income.revenue is not None:
+        # quarterly revenue untagged while the 10-K has it (XOM, MPC 2014-2016): value from the latest fiscal year
+        revenue = f.annual[-1].income.revenue
+        warn.append(f"quarterly revenue not tagged; using FY{f.annual[-1].period.fiscal_year} revenue instead of TTM")
+    if ttm is None or revenue is None:
         raise Unsupported(f"{f.ticker}: no TTM/annual revenue in US-GAAP filings (foreign private issuer filing IFRS/20-F?)")
     b = ttm.balance
-    warn = []
     leases = b.operating_leases or 0.0
     if b.finance_leases and not any(x.code == "finance_leases_in_debt" for x in f.quality.flags):
         leases += b.finance_leases
@@ -77,7 +82,7 @@ def base_from_fundamentals(f: Fundamentals, price: float | None, splits=(), mark
         growth_vol=growth_vol, margin_vol=margin_vol,
         equity_investments=latest("equity_investments") / 1e6,
         pension_deficit=max(0.0, latest("pension_net_liability")) / 1e6,
-        revenue_ttm=ttm.income.revenue / 1e6, fiscal_year_end=(f.annual[-1].period.end.year if f.annual else ttm.period.end.year),
+        revenue_ttm=revenue / 1e6, fiscal_year_end=(f.annual[-1].period.end.year if f.annual else ttm.period.end.year),
         debt=(b.total_debt or 0.0) / 1e6, leases=leases / 1e6, minorities=(b.nci or 0.0) / 1e6, preferred=latest("preferred") / 1e6,
         cash=(b.cash_and_investments or 0.0) / 1e6, diluted_shares=sh / 1e6, price=price, ticker=f.ticker, warnings=tuple(warn))
 

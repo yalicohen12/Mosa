@@ -6,7 +6,7 @@ FRED_API_KEY = os.environ.get("FRED_API_KEY")  # optional; the CSV endpoint need
 # Host header allowlist (blocks DNS-rebinding pages from driving the unauthenticated API). Comma-separated; "*" allows any.
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("MOSA_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
 ENGINE_VERSION = os.environ.get("MOSA_VERSION", "dev")  # stored on every snapshot; set to a release tag or git sha in deploys
-NORMALIZER_VERSION = 20  # 16: preferred, equity-method stakes, pensions (#85); 17: anti-dilutive securities excluded from EPS; 18: split-adjusted history (#293); 19: debt_missing flag (#290); 20: LongTermNotesPayable and combined debt fallbacks
+NORMALIZER_VERSION = 21  # 16: preferred, equity-method stakes, pensions (#85); 17: anti-dilutive securities excluded from EPS; 18: split-adjusted history (#293); 19: debt_missing flag (#290); 20: LongTermNotesPayable and combined debt fallbacks; 21: last-resort revenue tags (#265)
 
 
 def sec_user_agent() -> str:

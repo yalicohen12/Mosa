@@ -23,6 +23,7 @@ from app.api.baserates import router as baserates_router
 from app.api.events import router as events_router
 from app.api.export import router as export_router
 from app.api.financials import router as financials_router
+from app.api.journal import router as journal_router
 from app.api.limits import BodySizeLimit
 from app.api.models import Health, Readiness
 from app.api.observability import RequestContext
@@ -106,6 +107,7 @@ app.include_router(valuation_file_router)
 app.include_router(system_router)
 app.include_router(events_router)
 app.include_router(settings_router)
+app.include_router(journal_router)
 app.mount("/mcp", mcp_mount)
 
 

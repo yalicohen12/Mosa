@@ -4,6 +4,7 @@ import type { Scenario } from '../api/types'
 import { ApiError } from '../api/client'
 import { EarningsPowerCard } from '../components/EarningsPower'
 import { RoicCard } from '../components/RoicCard'
+import { JournalCard } from '../components/Journal'
 import type { CompanyReady, CompanyRI } from '../api/types'
 import { AssumptionPanel } from '../components/AssumptionPanel'
 import { ReliabilityBanner, WarningsPanel } from '../components/Notes'
@@ -138,7 +139,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
         : <><CompanyHeader company={company} result={val.data} notes={notes} invalid={isInputError(val.error)} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <FreshnessStrip company={company} />
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<><WatchButton ticker={company.ticker} /><CopyLink /></>}>
-        {summary && <SummaryTab vm={vm} notes={notes} model="fcff" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useAssumptions.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /><ValuationFileCard ticker={company.ticker} model="fcff" assumptions={live} onLoad={useAssumptions.getState().load} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />} />}
+        {summary && <SummaryTab vm={vm} notes={notes} model="fcff" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useAssumptions.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /><JournalCard ticker={company.ticker} value={val.data?.value_per_share ?? null} /><ValuationFileCard ticker={company.ticker} model="fcff" assumptions={live} onLoad={useAssumptions.getState().load} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />} />}
         {tab === 'overview' && (
           <div className="flex flex-col gap-3.5">
             <PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />
@@ -203,7 +204,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
         : <><RIHeader company={company} result={val.data} notes={notes} invalid={isInputError(val.error)} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <FreshnessStrip company={company} />
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<><WatchButton ticker={company.ticker} /><CopyLink /></>}>
-        {summary && <SummaryTab vm={vm} notes={notes} model="ri" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useRI.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /><ValuationFileCard ticker={company.ticker} model="ri" assumptions={live} onLoad={useRI.getState().load} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />} />}
+        {summary && <SummaryTab vm={vm} notes={notes} model="ri" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useRI.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /><JournalCard ticker={company.ticker} value={val.data?.value_per_share ?? null} /><ValuationFileCard ticker={company.ticker} model="ri" assumptions={live} onLoad={useRI.getState().load} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />} />}
         {tab === 'overview' && <div className="flex flex-col gap-3.5"><PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} /><RIHistoryChart company={company} /></div>}
         <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
           {tab === 'rel' && <RelativeTab company={company} />}

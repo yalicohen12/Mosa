@@ -8,7 +8,7 @@ export function Footer() {
     <footer className="mx-auto mt-6 max-w-[1500px] border-t border-border p-4 text-[.8rem] text-muted-foreground">
       <p className="my-1.5 max-w-[80ch]">
         <strong>Not investment advice.</strong> {DISCLAIMER} Values are estimates, not price targets; you are responsible for your decisions.{' '}
-        <Link className="text-primary" to="/methodology">Methodology</Link>{' · '}<Link className="text-primary" to="/glossary">Glossary</Link>
+        <Link className="text-primary" to="/methodology">Methodology</Link>{' · '}<Link className="text-primary" to="/glossary">Glossary</Link>{' · '}<Link className="text-primary" to="/journal">Journal</Link>{' · '}<Link className="text-primary" to="/settings">Settings</Link>
       </p>
       <p className="my-1.5 max-w-[80ch]">
         Fundamentals: <a className="text-primary" href="https://www.sec.gov/edgar" rel="noreferrer">SEC EDGAR</a>

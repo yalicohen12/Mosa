@@ -475,6 +475,133 @@
         "title": "Bridge",
         "type": "object"
       },
+      "CalibrationBin": {
+        "properties": {
+          "hi": {
+            "title": "Hi",
+            "type": "number"
+          },
+          "lo": {
+            "title": "Lo",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "realised": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Realised"
+          },
+          "stated": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stated"
+          }
+        },
+        "required": [
+          "lo",
+          "hi",
+          "n",
+          "stated",
+          "realised"
+        ],
+        "title": "CalibrationBin",
+        "type": "object"
+      },
+      "CalibrationReport": {
+        "properties": {
+          "band_expected": {
+            "default": 0.8,
+            "title": "Band Expected",
+            "type": "number"
+          },
+          "band_hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Hit Rate"
+          },
+          "band_reviews": {
+            "title": "Band Reviews",
+            "type": "integer"
+          },
+          "bins": {
+            "items": {
+              "$ref": "#/components/schemas/CalibrationBin"
+            },
+            "title": "Bins",
+            "type": "array"
+          },
+          "brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier"
+          },
+          "brier_baseline": {
+            "default": 0.25,
+            "title": "Brier Baseline",
+            "type": "number"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "needed": {
+            "default": 5,
+            "title": "Needed",
+            "type": "integer"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "resolved": {
+            "title": "Resolved",
+            "type": "integer"
+          },
+          "widen_bands": {
+            "title": "Widen Bands",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "resolved",
+          "ready",
+          "brier",
+          "bins",
+          "band_reviews",
+          "band_hit_rate",
+          "widen_bands",
+          "message"
+        ],
+        "title": "CalibrationReport",
+        "type": "object"
+      },
       "ColumnOut": {
         "properties": {
           "derived": {
@@ -2073,6 +2200,212 @@
         "title": "Imported",
         "type": "object"
       },
+      "JournalEntryIn": {
+        "properties": {
+          "mc_p10": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mc P10"
+          },
+          "mc_p90": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mc P90"
+          },
+          "probability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability",
+            "type": "number"
+          },
+          "review_date": {
+            "format": "date",
+            "title": "Review Date",
+            "type": "string"
+          },
+          "thesis": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Thesis",
+            "type": "string"
+          },
+          "ticker": {
+            "maxLength": 10,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9.\\-]+$",
+            "title": "Ticker",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "ticker",
+          "thesis",
+          "probability",
+          "review_date"
+        ],
+        "title": "JournalEntryIn",
+        "type": "object"
+      },
+      "JournalEntryOut": {
+        "properties": {
+          "band_hit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Hit"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mc_p10": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mc P10"
+          },
+          "mc_p90": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mc P90"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "price_at_entry": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price At Entry"
+          },
+          "price_at_review": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price At Review"
+          },
+          "probability": {
+            "title": "Probability",
+            "type": "number"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "review_date": {
+            "title": "Review Date",
+            "type": "string"
+          },
+          "thesis": {
+            "title": "Thesis",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "value_at_entry": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value At Entry"
+          }
+        },
+        "required": [
+          "id",
+          "ticker",
+          "thesis",
+          "probability",
+          "review_date",
+          "price_at_entry",
+          "value_at_entry",
+          "mc_p10",
+          "mc_p90",
+          "outcome",
+          "resolved_at",
+          "price_at_review",
+          "band_hit",
+          "created_at"
+        ],
+        "title": "JournalEntryOut",
+        "type": "object"
+      },
       "LatestFiling": {
         "additionalProperties": false,
         "description": "Newest filed period the numbers include (10-K for a fiscal year, 10-Q for a quarter).",
@@ -2842,6 +3175,26 @@
           "period_end"
         ],
         "title": "NoteOut",
+        "type": "object"
+      },
+      "OutcomeIn": {
+        "properties": {
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "OutcomeIn",
         "type": "object"
       },
       "PatchOp": {
@@ -7597,6 +7950,208 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/journal": {
+      "get": {
+        "description": "Your theses, newest first; entries past their review date get the P10-P90 band check filled in.",
+        "operationId": "list_journal",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ticker",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JournalEntryOut"
+                  },
+                  "title": "Response List Journal",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Journal",
+        "tags": [
+          "journal"
+        ]
+      },
+      "post": {
+        "operationId": "create_journal_entry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalEntryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Create Journal Entry",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/journal/calibration": {
+      "get": {
+        "description": "Brier score and calibration curve of your resolved theses, and how often the price landed in your P10-P90 bands.\nHidden (ready = false) until 5 theses are resolved.",
+        "operationId": "journal_calibration",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Journal Calibration",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/journal/{entry_id}": {
+      "delete": {
+        "operationId": "delete_journal_entry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Journal Entry",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/journal/{entry_id}/outcome": {
+      "put": {
+        "description": "Mark whether the thesis held (true / false), or re-open it (null).",
+        "operationId": "resolve_journal_entry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutcomeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Journal Entry",
+        "tags": [
+          "journal"
+        ]
       }
     },
     "/api/ready": {

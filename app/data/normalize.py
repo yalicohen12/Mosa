@@ -54,6 +54,15 @@ INST = {
     "op_lease": ["OperatingLeaseLiability"],
     "op_lease_c": ["OperatingLeaseLiabilityCurrent"],
     "op_lease_nc": ["OperatingLeaseLiabilityNoncurrent"],
+    "equity_method_inv": ["EquityMethodInvestments"],
+    # pension and retiree-medical obligations as recognised on the balance sheet (noncurrent), net of overfunded plan assets
+    "pension_liab_all": ["PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent",
+                         "PensionAndOtherPostretirementAndPostemploymentBenefitPlansLiabilitiesNoncurrent"],
+    "pension_liab_db": ["DefinedBenefitPensionPlanLiabilitiesNoncurrent"],
+    "opeb_liab": ["OtherPostretirementDefinedBenefitPlanLiabilitiesNoncurrent"],
+    "postemployment_liab": ["PostemploymentBenefitsLiabilityNoncurrent"],
+    "pension_assets": ["DefinedBenefitPlanAssetsForPlanBenefitsNoncurrent"],
+    "pension_funded": ["DefinedBenefitPlanFundedStatusOfPlan"],
     "total_assets": ["Assets"],
     "total_liabilities": ["Liabilities"],
     "l_and_e": ["LiabilitiesAndStockholdersEquity"],
@@ -233,10 +242,22 @@ class _Ctx:
         tl = g("total_liabilities")
         if tl is None and (le := g("l_and_e")) is not None and eq is not None:
             tl = le - eq - (nci or 0.0)
+        pl = first_of("pension_liab_all")
+        if pl is None:
+            pl = total("pension_liab_db", "opeb_liab")
+        if pl is None:
+            pl = first_of("postemployment_liab")
+        pa = first_of("pension_assets")
+        if pl is None and pa is None:
+            fs = first_of("pension_funded")  # funded status: assets - obligation, < 0 = deficit
+            pen = None if fs is None else -fs
+        else:
+            pen = (pl or 0.0) - (pa or 0.0)
         bs = BalanceSheet(cash=first_of("cash"), short_term_investments=first_of("short_term_investments"), long_term_securities=first_of("long_term_securities"),
                           debt_current=dc, debt_noncurrent=dnc, finance_leases=fl, operating_leases=ol,
                           total_assets=g("total_assets"), total_liabilities=tl, equity=eq, nci=nci,
-                          current_assets=g("current_assets"), current_liabilities=g("current_liabilities"))
+                          current_assets=g("current_assets"), current_liabilities=g("current_liabilities"),
+                          preferred=g("preferred"), equity_investments=g("equity_method_inv"), pension_net_liability=pen)
         if record:
             self.tags_used.update({f"balance.{k}": v for k, v in used.items()})
         return bs

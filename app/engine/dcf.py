@@ -141,7 +141,9 @@ def _dcf_core(base: BaseInputs, p: ParamArrays, detail: bool) -> dict[str, np.nd
     pv_tv = tv * (1 + w) ** -N
     sum_pv = pv.sum(axis=1, keepdims=True)
     ev = sum_pv + pv_tv
-    equity = ev - base.debt - base.leases - base.minorities - base.preferred + base.cash
+    # pension deficits are debt-like but tax-deductible when funded: deduct them after tax (#85)
+    equity = (ev - base.debt - base.leases - base.minorities - base.preferred + base.cash + base.equity_investments
+              - base.pension_deficit * (1 - c["tax"]))
     out = {
         "value_per_share": (equity / base.diluted_shares)[:, 0], "ev": ev[:, 0], "equity": equity[:, 0],
         "tv_share": (pv_tv / ev)[:, 0], "sum_pv": sum_pv[:, 0], "pv_tv": pv_tv[:, 0], "tv_gordon": tv_g[:, 0],
@@ -220,7 +222,8 @@ def value(base: BaseInputs, a: Assumptions, *, reverse: bool = True, as_of: date
                               pv_tv=g("pv_tv"), tv_share_of_ev=_finite(share) if abs(ev) > 1e-9 else None),
         enterprise_value=ev,
         bridge=Bridge(debt=base.debt, leases=base.leases, minorities=base.minorities, preferred=base.preferred,
-                      cash_and_investments=base.cash, net_adjustments=eq - ev),
+                      cash_and_investments=base.cash, equity_investments=base.equity_investments,
+                      pension_deficit_after_tax=base.pension_deficit * (1 - a.tax_rate), net_adjustments=eq - ev),
         equity_value=eq, diluted_shares=base.diluted_shares, value_per_share=vps, price=price,
         upside=(vps / price - 1) if price else None, margin_of_safety=(1 - price / vps) if price and vps > 0 else None,
         warnings=warnings)

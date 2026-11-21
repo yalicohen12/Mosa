@@ -16,7 +16,11 @@
 - Always display **TV share of EV**.
 
 ## Bridge to per-share
-EV − debt − leases − minorities − preferred + cash & investments = equity; ÷ diluted shares (treasury-method for options, RSUs).
+EV − debt − leases − minorities − preferred − pension deficit × (1 − tax) + cash & investments + equity-method investments = equity; ÷ diluted shares (treasury-method for options, RSUs).
+
+- **Preferred**: `PreferredStockValue` (permanent equity). Redeemable preferred in temporary equity is already counted with redeemable NCI.
+- **Equity-method investments** (`EquityMethodInvestments`) are added at book. Their income is excluded from EBIT (derived EBIT strips it, and reported operating income omits it), so the stake would otherwise go unvalued.
+- **Pension and retiree medical**: the net liability recognised on the balance sheet is deducted after tax, because contributions are tax-deductible when paid. It is computed as noncurrent pension + OPEB liabilities (combined tag first, else the sum of the components, else `PostemploymentBenefitsLiabilityNoncurrent`), minus overfunded plan assets (`DefinedBenefitPlanAssetsForPlanBenefitsNoncurrent`), with `DefinedBenefitPlanFundedStatusOfPlan` as the fallback. A surplus is not added. These items are usually reported only in the 10-K, so the TTM bridge uses the latest fiscal year's value when the quarter omits them.
 
 ## Reverse DCF
 Solve (root-find) the single assumption (e.g. growth, margin or WACC) that makes value = market price.

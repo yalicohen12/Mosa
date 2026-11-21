@@ -55,6 +55,9 @@ class BalanceSheet(BaseModel):
     nci: float | None = None
     current_assets: float | None = None
     current_liabilities: float | None = None
+    preferred: float | None = None             # PreferredStockValue (permanent equity); redeemable preferred sits in nci
+    equity_investments: float | None = None    # EquityMethodInvestments (income excluded from EBIT, so valued at book)
+    pension_net_liability: float | None = None # noncurrent pension + retiree-medical liabilities - overfunded plan assets
 
     @property
     def total_debt(self) -> float | None:  # finance leases excluded (see spec 3.5)

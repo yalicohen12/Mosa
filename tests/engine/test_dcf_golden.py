@@ -105,3 +105,20 @@ def test_validation():
     assert A(terminal_method="exit_multiple", wacc_override=0.032).terminal_method == "exit_multiple"  # warning only
     a = A()
     assert Assumptions.model_validate(a.model_dump()) == a
+
+
+def test_full_bridge_lines():
+    # #85: preferred and an after-tax pension deficit are deducted, equity-method stakes added; each line moves equity 1:1
+    from dataclasses import replace
+    a = A()
+    plain = value(BASE, a, reverse=False)
+    rich = replace(BASE, preferred=30, equity_investments=40, pension_deficit=100)
+    full = value(rich, a, reverse=False)
+    assert full.enterprise_value == pytest.approx(plain.enterprise_value)
+    after_tax = 100 * (1 - a.tax_rate)
+    assert full.equity_value == pytest.approx(plain.equity_value - 30 + 40 - after_tax)
+    b = full.bridge
+    assert (b.preferred, b.equity_investments) == (30, 40) and b.pension_deficit_after_tax == pytest.approx(after_tax)
+    assert b.net_adjustments == pytest.approx(full.equity_value - full.enterprise_value)
+    # the vectorised path (MC, reverse, heatmap) agrees with value()
+    assert value_per_share_batch(rich, params_from(a))[0] == pytest.approx(full.value_per_share)

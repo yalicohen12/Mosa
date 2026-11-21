@@ -15,7 +15,10 @@ CLASSES = {"Q": (80, 100), "H1": (170, 195), "M9": (260, 285), "FY": (350, 380)}
 # Duration fields: ordered tag fallback, chosen PER PERIOD (history stitches across tag changes).
 DUR = {
     "revenue": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet",
-                "RevenueFromContractWithCustomerIncludingAssessedTax"],
+                "RevenueFromContractWithCustomerIncludingAssessedTax",
+                # last resorts, chosen per period only when no total tag exists: PFE 2014-15 tagged total revenue only as
+                # goods sales; utilities (DUK 2017) only as regulated + unregulated operating revenue
+                "SalesRevenueGoodsNet", "RegulatedAndUnregulatedOperatingRevenue"],
     "cogs": ["CostOfGoodsAndServicesSold", "CostOfRevenue", "CostOfGoodsSold",
              "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization"],
     "gross_reported": ["GrossProfit"],

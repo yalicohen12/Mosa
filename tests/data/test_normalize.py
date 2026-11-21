@@ -254,3 +254,22 @@ def test_long_term_notes_payable_and_combined_debt_fallbacks():
     assert g.annual[-1].balance.debt_noncurrent == 1223
     h = _cop_like([inst("LongTermDebtNoncurrent", 500), inst("LongTermNotesPayable", 200)], ebit=200)  # component: not added
     assert h.annual[-1].balance.debt_noncurrent == 500
+
+
+def test_revenue_last_resort_tags_per_period():
+    # PFE 2014: total revenue only as SalesRevenueGoodsNet; later years use the standard tag, which wins where present
+    goods = fact("SalesRevenueGoodsNet", [r("2023-01-01", "2023-12-31", 900, "2024-02-01"), r("2024-01-01", "2024-12-31", 990, "2025-02-01")])
+    std = fact("RevenueFromContractWithCustomerExcludingAssessedTax", [r("2024-01-01", "2024-12-31", 1000, "2025-02-01")])
+    ni = fact("NetIncomeLoss", [r("2023-01-01", "2023-12-31", 50, "2024-02-01"), r("2024-01-01", "2024-12-31", 60, "2025-02-01")])
+    f = normalize(build([goods, std, ni]), ticker="T", cik=1, today=date(2025, 6, 1))
+    assert {p.period.fiscal_year: p.income.revenue for p in f.annual} == {2023: 900, 2024: 1000}
+
+
+def test_base_inputs_fall_back_to_annual_revenue_when_quarters_untagged():
+    # XOM 2014-16: the 10-K tags revenue, the 10-Qs don't, so TTM revenue is None while the FY has it
+    from app.engine.inputs import base_from_fundamentals
+    f = normalize(mk([_sh([r("2024-01-01", "2024-12-31", 100e6, "2025-02-01")])]), ticker="T", cik=1, today=date(2025, 6, 1))
+    income = f.ttm.income.model_copy(update={"revenue": None})
+    f = f.model_copy(update={"shares_outstanding": 100e6, "ttm": f.ttm.model_copy(update={"income": income})})
+    base = base_from_fundamentals(f, 10.0)
+    assert base.revenue_ttm == 460 / 1e6 and any("quarterly revenue not tagged" in w for w in base.warnings)

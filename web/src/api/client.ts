@@ -1,4 +1,4 @@
-import type { Assumptions, Company, CompanyBaseRates, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
+import type { Assumptions, Company, CompanyBaseRates, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
 
 const FIX = import.meta.env.VITE_USE_FIXTURES === '1'
 
@@ -160,6 +160,25 @@ export async function createSnapshot(ticker: string, assumptions: Assumptions | 
     return s
   }
   return req(`/api/companies/${encodeURIComponent(ticker)}/snapshots`, post({ assumptions, ...(label && { label }) }))
+}
+
+/** Re-run a snapshot's assumptions on today's data and attribute the change. */
+export async function rerunSnapshot(id: string): Promise<Rerun> {
+  if (FIX) {
+    await sleep(250)
+    const s = fixtureSnapshots.find((x) => x.id === id)
+    if (!s) throw new ApiError(404, 'snapshot not found')
+    const now = s.value_per_share * 1.08
+    const step = (group: string, label: string, from: number, to: number) => ({ group, label, value_before: from, value_after: to, delta: to - from })
+    const a = s.value_per_share, b = a + (now - a) * 0.7, c = b + (now - a) * 0.2
+    return { snapshot_id: id, ticker: s.ticker, created_at: s.created_at,
+      then: { value_per_share: a, price: s.price, price_as_of: s.price_as_of, data_version: s.data_version, margin_of_safety: s.price ? 1 - s.price / a : null },
+      now: { value_per_share: now, price: 190, price_as_of: '2026-11-21', data_version: 'fixture', margin_of_safety: 1 - 190 / now },
+      steps: [step('fundamentals', 'Revenue base (new filings)', a, b), step('net_debt', 'Debt, leases and cash', b, c), step('shares', 'Share count', c, now)],
+      mos_value_effect: s.price ? (1 - s.price / now) - (1 - s.price / a) : null, mos_price_effect: s.price ? (1 - 190 / now) - (1 - s.price / now) : null,
+      defaults_value_now: now * 0.97, notes: [] }
+  }
+  return req(`/api/snapshots/${encodeURIComponent(id)}/rerun`, { method: 'POST' })
 }
 
 // ---- watchlist (one list per install) ----

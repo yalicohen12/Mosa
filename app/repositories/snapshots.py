@@ -63,6 +63,14 @@ class SnapshotRepository:
             con.close()
         return [self._read(r) for r in rows]
 
+    def get(self, snapshot_id: str, user_id: str = "local") -> SnapshotRecord | None:
+        con = self._connect()
+        try:
+            r = con.execute(f"SELECT {', '.join(_COLS)} FROM snapshots WHERE id = ? AND user_id = ?", (snapshot_id, user_id)).fetchone()
+        finally:
+            con.close()
+        return self._read(r) if r else None
+
     @staticmethod
     def _read(r: sqlite3.Row) -> SnapshotRecord:
         d = {k: r[k] for k in _COLS if not k.endswith("_json")}

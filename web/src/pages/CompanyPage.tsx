@@ -19,6 +19,7 @@ import { ResultsCol } from '../components/Bits'
 import { AssumptionsLayout } from '../components/AssumptionsLayout'
 import { ScenarioChips, ScenarioStatus } from '../components/ScenarioStatus'
 import { SavedScenariosCard } from '../components/SavedScenarios'
+import { WhyDrawer } from '../components/Provenance'
 import { WatchButton } from '../components/Watchlist'
 import { SnapshotsCard } from '../components/Snapshots'
 import { ValuationFileCard } from '../components/ValuationFile'
@@ -149,6 +150,7 @@ function ReadyCompany({ company, tab }: { company: CompanyReady; tab: Tab }) {
         reverse={val.data ? <div className={BELOW_FOLD}><ReverseDcfCard r={val.data} /></div> : null}
         forecast={val.data ? <div className={BELOW_FOLD}><ForecastTable r={val.data} company={company} /></div> : null}
         heatmap={heatmap}
+        why={<WhyDrawer ticker={company.ticker} />}
         earnings={<div className="grid gap-3.5 min-[900px]:grid-cols-2"><EarningsPowerCard result={val.data} /><RoicCard ticker={company.ticker} assumptions={live} /></div>}
         snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /><JournalCard ticker={company.ticker} value={val.data?.value_per_share ?? null} /><ValuationFileCard ticker={company.ticker} model="fcff" assumptions={live} onLoad={load} /></>}
         resultsCol={(c) => <ResultsCol stale={val.stale}>{c}</ResultsCol>}

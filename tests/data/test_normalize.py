@@ -327,3 +327,12 @@ def test_carried_debt_source_points_at_the_original_filing():
     f = normalize(mk(items), ticker="T", cik=1, today=date(2025, 6, 1))
     src = f.quarterly[-1].sources["debt_noncurrent"]
     assert src.accn == "a-2025-02-01" and src.derived and "carried" in (src.note or "")
+
+
+def test_fallback_tag_is_marked_in_the_source():
+    # #107: a value read from a later tag in the fallback list says so; the preferred concept does not
+    prim = normalize(mk([INST("CashAndCashEquivalentsAtCarryingValue", [("2024-12-31", 10)])]), ticker="T", cik=1, today=date(2025, 6, 1))
+    fb = normalize(mk([INST("CashAndDueFromBanks", [("2024-12-31", 10)])]), ticker="T", cik=1, today=date(2025, 6, 1))
+    assert not prim.annual[-1].sources["cash"].fallback
+    assert fb.annual[-1].sources["cash"].fallback and fb.annual[-1].sources["cash"].tag == "CashAndDueFromBanks"
+    assert fb.annual[-1].sources["revenue"].fallback  # "Revenues" is the second revenue tag, so a filer using it is on the fallback list

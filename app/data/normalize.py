@@ -182,6 +182,9 @@ def build_index(facts: dict) -> dict[str, dict[date, list[Row]]]:
     return out
 
 
+# tags that are only ever a fallback for their field (a field's first tag is the preferred concept)
+FALLBACK_TAGS = {t for tags in (*DUR.values(), *INST.values()) for t in tags[1:]} - {tags[0] for tags in (*DUR.values(), *INST.values())}
+
 # balance-sheet field -> INST names that can feed it (first hits recorded while the balance sheet is built)
 BAL_SOURCES: dict[str, tuple[str, ...]] = {
     "cash": ("cash",), "short_term_investments": ("short_term_investments",), "long_term_securities": ("long_term_securities",),
@@ -192,6 +195,7 @@ BAL_SOURCES: dict[str, tuple[str, ...]] = {
     "total_assets": ("total_assets",), "total_liabilities": ("total_liabilities", "l_and_e"),
     "equity": ("equity", "equity_incl_nci"), "nci": ("nci", "nci_redeemable"),
     "current_assets": ("current_assets",), "current_liabilities": ("current_liabilities",),
+    "preferred": ("preferred",), "equity_investments": ("equity_method_inv",),
     "receivables": ("receivables",), "ppe_net": ("ppe_net",), "retained_earnings": ("retained_earnings",),
 }
 
@@ -201,7 +205,7 @@ def _src(rows: list[Row], exact: float | None = None, note: str | None = None) -
     r = max(rows, key=lambda x: x.filed)
     derived = len(rows) > 1 or (exact is not None and abs(exact - r.val) > 0.5)
     return FactSource(tag=" + ".join(dict.fromkeys(x.tag for x in rows)) if len(rows) > 1 else r.tag, accn=r.accn, form=r.form,
-                      filed=r.filed, derived=derived or note is not None, note=note)
+                      filed=r.filed, fallback=any(x.tag in FALLBACK_TAGS for x in rows), derived=derived or note is not None, note=note)
 
 
 # income/cash-flow field -> FLOW field(s) its value is read from

@@ -27,6 +27,7 @@ from app.api.journal import router as journal_router
 from app.api.limits import BodySizeLimit
 from app.api.models import Health, Readiness
 from app.api.observability import RequestContext
+from app.api.provenance import router as provenance_router
 from app.api.quality_peers import router as quality_peers_router
 from app.api.relative import router as relative_router
 from app.api.routes import router
@@ -105,6 +106,7 @@ app.include_router(scenarios_router)
 app.include_router(watchlist_router)
 app.include_router(financials_router)
 app.include_router(value_history_router)
+app.include_router(provenance_router)
 app.include_router(export_router)
 app.include_router(valuation_file_router)
 app.include_router(system_router)

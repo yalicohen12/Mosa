@@ -91,6 +91,7 @@ class FactSource(BaseModel):
     accn: str = ""              # EDGAR accession number, e.g. "0000320193-26-000105"
     form: str = ""              # 10-K / 10-Q / ...
     filed: date | None = None
+    fallback: bool = False      # read from a later tag in the field's fallback list, not its preferred us-gaap concept (#107)
     derived: bool = False       # computed from several facts (Q4 = FY - 9M, TTM sum, debt = total - current, carried forward)
     note: str | None = None     # how it was derived, when it was
 

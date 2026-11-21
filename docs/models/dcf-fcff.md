@@ -16,7 +16,7 @@
 - Always display **TV share of EV**.
 
 ## Bridge to per-share
-EV − debt − leases − minorities − preferred − pension deficit × (1 − tax) + cash & investments + equity-method investments = equity; ÷ diluted shares (treasury-method for options, RSUs).
+EV − debt − leases − minorities − preferred − pension deficit × (1 − tax) + cash & investments + equity-method investments = equity; ÷ diluted shares (latest weighted-average diluted count, ADR 007; treasury method deferred, ADR 024).
 
 - **Preferred**: `PreferredStockValue` (permanent equity). Redeemable preferred in temporary equity is already counted with redeemable NCI.
 - **Equity-method investments** (`EquityMethodInvestments`) are added at book. Their income is excluded from EBIT (derived EBIT strips it, and reported operating income omits it), so the stake would otherwise go unvalued.

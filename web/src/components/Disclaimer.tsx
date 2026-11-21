@@ -18,7 +18,7 @@ export function FirstVisitNotice() {
   const [open, setOpen] = useState(() => !noticeAcknowledged())
   if (!open) return null
   return (
-    <section aria-label="Disclaimer" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur-sm">
+    <section aria-label="Disclaimer" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur-sm reduce-transparency:bg-card reduce-transparency:backdrop-blur-none">
       <div className="mx-auto flex max-w-[1100px] flex-col gap-2 text-sm sm:flex-row sm:items-center sm:gap-4">
         <p className="m-0 flex-1">
           <strong>Before you start.</strong> {DISCLAIMER} <Link className="text-primary" to="/methodology">Methodology</Link>

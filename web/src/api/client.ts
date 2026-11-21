@@ -1,4 +1,4 @@
-import type { AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
+import type { RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
 
 import * as S from './gen/schemas'
 
@@ -382,6 +382,11 @@ export async function getFinancials(ticker: string, signal?: AbortSignal): Promi
 export async function getQuality(ticker: string, signal?: AbortSignal): Promise<QualityReport> {
   if (FIX) return check(S.QualityReport, { ...(await import('../fixtures/quality.json')).default, ticker }, 'fixture quality.json')
   return req(`/api/companies/${encodeURIComponent(ticker)}/quality`, S.qualityResponse, { signal })
+}
+
+export async function getRoic(ticker: string, signal?: AbortSignal): Promise<RoicTree> {
+  if (FIX) return check(S.RoicTree, { ...(await import('../fixtures/roic.json')).default, ticker }, 'fixture roic.json')
+  return req(`/api/companies/${encodeURIComponent(ticker)}/roic`, S.roicResponse, { signal })
 }
 
 // ---- settings: verdict thresholds on margin of safety (#112) ----

@@ -4254,6 +4254,298 @@
         "title": "ReverseSolve",
         "type": "object"
       },
+      "RoicTree": {
+        "properties": {
+          "capital_turnover": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capital Turnover"
+          },
+          "ebit_margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ebit Margin"
+          },
+          "latest_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Year"
+          },
+          "nopat_margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nopat Margin"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "reinvestment_rate_3y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reinvestment Rate 3Y"
+          },
+          "roic": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roic"
+          },
+          "roiic": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roiic"
+          },
+          "roiic_years": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roiic Years"
+          },
+          "sustainable_growth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sustainable Growth"
+          },
+          "tax_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Rate"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/RoicYear"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ticker",
+          "years",
+          "latest_year",
+          "roic",
+          "nopat_margin",
+          "ebit_margin",
+          "tax_rate",
+          "capital_turnover",
+          "reinvestment_rate_3y",
+          "roiic",
+          "roiic_years",
+          "sustainable_growth",
+          "notes"
+        ],
+        "title": "RoicTree",
+        "type": "object"
+      },
+      "RoicYear": {
+        "properties": {
+          "avg_invested_capital": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Invested Capital"
+          },
+          "capital_turnover": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capital Turnover"
+          },
+          "ebit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ebit"
+          },
+          "fiscal_year": {
+            "title": "Fiscal Year",
+            "type": "integer"
+          },
+          "ic_method": {
+            "title": "Ic Method",
+            "type": "string"
+          },
+          "invested_capital": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invested Capital"
+          },
+          "nopat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nopat"
+          },
+          "nopat_margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nopat Margin"
+          },
+          "reinvestment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reinvestment"
+          },
+          "reinvestment_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reinvestment Rate"
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          },
+          "roic": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roic"
+          },
+          "tax_rate": {
+            "title": "Tax Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "fiscal_year",
+          "revenue",
+          "ebit",
+          "tax_rate",
+          "nopat",
+          "invested_capital",
+          "ic_method",
+          "avg_invested_capital",
+          "nopat_margin",
+          "capital_turnover",
+          "roic",
+          "reinvestment",
+          "reinvestment_rate"
+        ],
+        "title": "RoicYear",
+        "type": "object"
+      },
       "ScenarioCreate": {
         "properties": {
           "assumptions": {
@@ -6801,6 +7093,47 @@
           }
         },
         "summary": "Relative Live"
+      }
+    },
+    "/api/companies/{ticker}/roic": {
+      "get": {
+        "description": "ROIC = NOPAT margin x capital turnover per fiscal year, reinvestment rate, return on new capital and the\nimplied sustainable growth (3-year reinvestment rate x ROIC) (#118).",
+        "operationId": "roic",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoicTree"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Roic"
       }
     },
     "/api/companies/{ticker}/scenarios": {

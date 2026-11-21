@@ -178,3 +178,10 @@ def test_valuation_gradient_flag_and_response_time():
             ts.append(time.perf_counter() - t)
         return min(ts)
     assert best(url + "&gradient=true") < 2 * best(url)  # #70: under 2x the reverse=false response
+
+
+def test_roic_endpoint():
+    r = client.get("/api/companies/T/roic")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["ticker"] == "T" and d["years"] and "sustainable_growth" in d

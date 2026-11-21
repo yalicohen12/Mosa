@@ -8,7 +8,8 @@ import { Card, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import type { Note } from '../dataQuality'
 import { fmtPct, fmtSignedPct, fmtUsd } from '../format'
-import { isStale, mcKey } from '../mc'
+import { isStale, mcKey, mixWeights } from '../mc'
+import { useWeights } from '../scenarioWeights'
 import { useMC } from '../store'
 import type { SummaryVM } from '../summary'
 import { VERDICT_LABEL, type VerdictKind } from '../verdict'
@@ -161,6 +162,7 @@ export function McTeaser({ vm, model, live }: { vm: SummaryVM; model: Model; liv
   const mc = useMC()
   const { search } = useLocation()
   const to = { pathname: `/c/${vm.ticker}/mc`, search }
+  const [weights] = useWeights(vm.ticker)
   const r = mc.ticker === vm.ticker ? mc.result : null
   if (!r) {
     return (
@@ -171,7 +173,7 @@ export function McTeaser({ vm, model, live }: { vm: SummaryVM; model: Model; liv
       </Card>
     )
   }
-  const stale = isStale(mc.ranKey, mcKey(live as never, mc.config, mc.n, mc.seed))
+  const stale = isStale(mc.ranKey, mcKey(live as never, mc.config, mc.n, mc.seed, mixWeights(mc.mix, model, weights)))
   return (
     <Card>
       <CardTitle>Odds <Sub>Monte Carlo, {r.n.toLocaleString('en-US')} runs{model === 'ri' ? ', residual income' : ''}</Sub></CardTitle>

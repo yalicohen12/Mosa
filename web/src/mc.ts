@@ -1,5 +1,6 @@
 import { ApiError, getMCDefaults, runMC } from './api/client'
-import type { Assumptions, Model, RIAssumptions, MCConfig, MCCorrelation, MCVarName, MCVariable } from './api/types'
+import type { Assumptions, Model, RIAssumptions, MCConfig, MCCorrelation, MCVarName, MCVariable, ScenarioWeights } from './api/types'
+import { DEFAULT_WEIGHTS, useScenarioWeights } from './scenarioWeights'
 import { useAssumptions, useMC, useRI } from './store'
 import { announce } from './announce'
 import { fmtPct, fmtUsd } from './format'
@@ -17,7 +18,14 @@ export const MC_VARS: Record<MCVarName, { label: string; phrase: string; unit: '
   cost_of_equity: { label: 'Cost of equity', phrase: 'cost of equity', unit: 'pct' },
 }
 
-export const mcKey = (a: Assumptions | RIAssumptions | null, c: MCConfig | null, n: number, seed: number) => JSON.stringify([a, c, n, seed])
+/** `mix`: the scenario weights when the run mixes bear / base / bull (#88), else null; part of the key so toggling it, or
+ *  changing a weight, marks the result stale. */
+export const mcKey = (a: Assumptions | RIAssumptions | null, c: MCConfig | null, n: number, seed: number, mix: ScenarioWeights | null = null) =>
+  JSON.stringify([a, c, n, seed, mix])
+
+/** The weights a run uses when "Mix scenarios" is on. Only the DCF model has bear / base / bull scenario sets to mix. */
+export const mixWeights = (on: boolean, model: Model, weights: ScenarioWeights | undefined): ScenarioWeights | null =>
+  on && model !== 'ri' ? weights ?? DEFAULT_WEIGHTS : null
 /** Results are stale when anything that feeds the run differs from what produced them. */
 export const isStale = (ranKey: string | null, curKey: string) => ranKey !== curKey
 export const isEdited = (cfg: MCConfig | null, defaults: MCConfig | null) => JSON.stringify(cfg) !== JSON.stringify(defaults)
@@ -100,10 +108,12 @@ export async function mcRun(ticker: string, model: Model = 'fcff') {
     let { config } = useMC.getState()
     if (!config || !isEdited(config, defaults) && defaultsKey !== JSON.stringify(a)) config = await mcReset(ticker, a, model, op)
     if (!config) return
-    const { n, seed } = useMC.getState()
-    const res = await runMC(ticker, { ...(model === 'ri' && { model }), assumptions: a, config, n, seed }, op.signal)
+    const { n, seed, mix: mixOn } = useMC.getState()
+    const scenarios = useAssumptions.getState().defaults
+    const mix = scenarios ? mixWeights(mixOn, model, useScenarioWeights.getState().byTicker[ticker]) : null
+    const res = await runMC(ticker, { ...(model === 'ri' && { model }), assumptions: a, config, n, seed, ...(mix && scenarios && { mixture: { scenarios, weights: mix } }) }, op.signal)
     if (op.live()) {
-      patch({ result: res, ranKey: mcKey(a, config, n, seed) })
+      patch({ result: res, ranKey: mcKey(a, config, n, seed, mix) })
       announce(mcDoneText(res.percentiles.p50, res.prob_above_price, n)) // the run takes seconds: say when it is done (#80)
     }
   } catch (e) {

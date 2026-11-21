@@ -182,10 +182,12 @@ interface MCState {
   ranKey: string | null
   busy: boolean
   error: string | null
+  /** draw bear / base / bull by the scenario weights and pool them (#88) */
+  mix: boolean
   start: (ticker: string) => void
   patch: (p: Partial<Omit<MCState, 'start' | 'patch'>>) => void
 }
-const MC_EMPTY = { config: null, defaults: null, defaultsKey: null, n: 10000, seed: 42, result: null, ranKey: null, busy: false, error: null }
+const MC_EMPTY = { config: null, defaults: null, defaultsKey: null, n: 10000, seed: 42, result: null, ranKey: null, busy: false, error: null, mix: false }
 export const useMC = create<MCState>((set) => ({
   ticker: null, ...MC_EMPTY,
   start: (ticker) => set({ ticker, ...MC_EMPTY }),

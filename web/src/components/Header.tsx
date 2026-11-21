@@ -15,6 +15,8 @@ import { HowLink } from './HowLink'
 import { DataQualityBadge } from './Notes'
 import { MODEL_NAME, valueName, type ValueModel } from '../mosaValue'
 import { ScenarioChips, ScenarioStatus } from './ScenarioStatus'
+import { ScenarioWeightsEditor } from './ScenarioWeights'
+import { useWeights, weightedValue } from '../scenarioWeights'
 
 interface Props {
   company: { ticker: string; name: string; sector: string | null; industry: string | null; as_of: string; price: number; reliability?: Reliability | null; scenario_values: Record<Origin | 'blended', number> }
@@ -39,6 +41,7 @@ export function CompanyHeaderView({ company, notes, model, value, upside, mos, t
   const nm = company.reliability?.level === 'unusable' // no colour that reads as a verdict
   const tone = (n: number | null | undefined) => (nm ? '' : upsideClass(n))
   const label = valueName(store.scenario)
+  const [weights, setWeights] = useWeights(company.ticker)
   return (
     <header id="verdict-anchor" className="grid grid-cols-[1fr_auto_auto] items-center gap-x-7 gap-y-3 rounded-[10px] border border-border bg-card px-[18px] py-3.5 max-[1099px]:grid-cols-1">
       <div>
@@ -49,8 +52,8 @@ export function CompanyHeaderView({ company, notes, model, value, upside, mos, t
       <div className="flex flex-wrap items-center justify-end gap-1.5 max-[1099px]:justify-start">
         <ScenarioChips scenario={store.scenario} values={sv} fmt={(n) => fmtUsd(n, 0)} onPick={store.applyScenario} />
         <Popover>
-          <PopoverTrigger className="cursor-pointer rounded px-1.5 text-[.85rem] text-secondary-foreground underline decoration-dotted underline-offset-4 outline-ring focus-visible:outline-2">Scenario-weighted <strong><AnimatedNumber value={sv.blended} format={(n) => fmtUsd(n, 0)} /></strong></PopoverTrigger>
-          <PopoverContent>Bear, base and bull values weighted by scenario probability.</PopoverContent>
+          <PopoverTrigger className="cursor-pointer rounded px-1.5 text-[.85rem] text-secondary-foreground underline decoration-dotted underline-offset-4 outline-ring focus-visible:outline-2">Scenario-weighted <strong><AnimatedNumber value={weightedValue(sv, weights)} format={(n) => fmtUsd(n, 0)} /></strong></PopoverTrigger>
+          <PopoverContent><ScenarioWeightsEditor weights={weights} values={sv} onChange={setWeights} /></PopoverContent>
         </Popover>
       </div>
       <ScenarioStatus scenario={store.scenario} origin={store.origin} canUndo={!!store.prev} onUndo={store.undo} onResetScenario={store.reset} />

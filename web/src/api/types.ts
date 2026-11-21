@@ -42,6 +42,8 @@ export type MCCorrelation = G.MCCorrelation
 export type MCConfig = G.MCConfig
 export type MCTornadoRow = G.MCTornadoRow
 export type MCResult = G.MCResult
+/** bear / base / bull probabilities for the scenario-mixture Monte Carlo (#88) */
+export type ScenarioWeights = G.ScenarioWeights
 
 // ---- Relative valuation
 export type MultipleKey = 'pe' | 'pb' | 'ptbv' | 'ps' | 'ev_sales' | 'ev_ebitda' | 'ev_ebit' | 'ev_fcf'

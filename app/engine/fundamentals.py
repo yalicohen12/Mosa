@@ -42,6 +42,7 @@ class IncomeStmt(BaseModel):
     income_tax: float | None = None
     net_income: float | None = None
     diluted_shares: float | None = None
+    sga: float | None = None  # SellingGeneralAndAdministrativeExpense (quality scores)
 
 
 class BalanceSheet(BaseModel):
@@ -61,6 +62,9 @@ class BalanceSheet(BaseModel):
     preferred: float | None = None             # PreferredStockValue (permanent equity); redeemable preferred sits in nci
     equity_investments: float | None = None    # EquityMethodInvestments (income excluded from EBIT, so valued at book)
     pension_net_liability: float | None = None # noncurrent pension + retiree-medical liabilities - overfunded plan assets
+    receivables: float | None = None           # quality scores (#105): Beneish DSRI
+    ppe_net: float | None = None               # Beneish AQI / DEPI
+    retained_earnings: float | None = None     # Altman RE / TA
 
     @property
     def total_debt(self) -> float | None:  # finance leases excluded (see spec 3.5)

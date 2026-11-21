@@ -3,7 +3,7 @@ import type { Origin } from './urlstate'
 
 /** Keyboard model (#73). Pure helpers so the routing and guards are tested without a DOM. */
 
-export const TAB_LABEL: Record<Tab, string> = { summary: 'Summary', overview: 'Overview', dcf: 'Valuation (DCF or residual income)', mc: 'Monte Carlo', rel: 'Relative', financials: 'Financials' }
+export const TAB_LABEL: Record<Tab, string> = { summary: 'Summary', overview: 'Overview', dcf: 'Valuation (DCF or residual income)', mc: 'Monte Carlo', rel: 'Relative', financials: 'Financials', quality: 'Quality' }
 
 /** Single-letter shortcuts never fire while the user is typing or inside a dialog. */
 export function isTyping(el: Element | null): boolean {
@@ -24,7 +24,7 @@ export function tickerPath(ticker: string, pathname: string): string {
   return tab && (TAB_IDS as readonly string[]).includes(tab) ? `/c/${t}/${tab}` : `/c/${t}`
 }
 
-/** 1-6 switch tabs; B / N / U apply the bear, base (normal) and bull scenarios. */
+/** 1-7 switch tabs; B / N / U apply the bear, base (normal) and bull scenarios. */
 export const TAB_KEYS: Record<string, Tab> = Object.fromEntries(TAB_IDS.map((t, i) => [String(i + 1), t]))
 export const SCENARIO_KEYS: Record<string, Origin> = { b: 'bear', n: 'base', u: 'bull' }
 
@@ -32,7 +32,7 @@ export const SHORTCUTS: [keys: string, what: string][] = [
   ['⌘K or Ctrl+K', 'Open the command palette'],
   ['/', 'Open the command palette (when not typing)'],
   ['?', 'Show these shortcuts'],
-  ['1 – 6', 'Company page: Summary, Overview, Valuation, Monte Carlo, Relative, Financials'],
+  ['1 – 7', 'Company page: Summary, Overview, Valuation, Monte Carlo, Relative, Financials, Quality'],
   ['B / N / U', 'Company page: apply the bear, base or bull scenario'],
   ['↑ ↓ Enter', 'Move through a list and open the highlighted item'],
   ['Esc', 'Close the palette or a popover'],

@@ -9,8 +9,10 @@ from app.api.models import CompanyView, TickerHit
 from app.api.params import Ticker
 from app.engine import residual_income as ri_eng
 from app.engine.patch import PatchRequest, PatchResult
+from app.engine.quality import QualityReport
 from app.engine.schemas import Assumptions, MCConfig, MCRequest, MCResult, SensitivityGrid, SensitivityRequest, ValuationRequest, ValuationResult
 from app.engine.stress import StressReport, StressRequest
+from app.services.quality import QualityService
 
 router = APIRouter(prefix="/api")
 
@@ -77,3 +79,9 @@ def patch_assumptions(ticker: Ticker, req: PatchRequest, svc: Valuations, revers
 def stress(ticker: Ticker, req: StressRequest, svc: Valuations):
     """Value the company under macro stress templates (2008 crisis, 2022 rates, 2020 pandemic) as AssumptionPatches (#108)."""
     return svc.stress(ticker, req.assumptions, req.templates)
+
+
+@router.get("/companies/{ticker}/quality", response_model=QualityReport)
+def quality(ticker: Ticker, svc: Companies):
+    """Altman Z / Z'', Beneish M and Piotroski F for the latest fiscal year, every component with its formula (#105)."""
+    return QualityService(svc).report(ticker)

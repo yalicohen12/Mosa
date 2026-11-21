@@ -1,4 +1,4 @@
-import type { AssumptionPatch, Assumptions, Company, PatchResult, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
+import type { AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
 
 import * as S from './gen/schemas'
 
@@ -377,4 +377,9 @@ export async function getBaseRates(ticker: string, signal?: AbortSignal): Promis
 export async function getFinancials(ticker: string, signal?: AbortSignal): Promise<Financials> {
   if (FIX) return check(S.FinancialsOut, { ...(await import('../fixtures/financials.json')).default, ticker }, 'fixture financials.json')
   return req(`/api/companies/${encodeURIComponent(ticker)}/financials`, S.financialsResponse, { signal })
+}
+
+export async function getQuality(ticker: string, signal?: AbortSignal): Promise<QualityReport> {
+  if (FIX) return check(S.QualityReport, { ...(await import('../fixtures/quality.json')).default, ticker }, 'fixture quality.json')
+  return req(`/api/companies/${encodeURIComponent(ticker)}/quality`, S.qualityResponse, { signal })
 }

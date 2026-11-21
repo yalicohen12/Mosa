@@ -44,6 +44,7 @@ import { useCompanyUrl } from '../useCompanyUrl'
 const MonteCarloTab = lazy(() => import('../components/MonteCarlo').then((m) => ({ default: m.MonteCarloTab })))
 const RelativeTab = lazy(() => import('../components/Relative').then((m) => ({ default: m.RelativeTab })))
 const FinancialsTab = lazy(() => import('../components/Financials').then((m) => ({ default: m.FinancialsTab })))
+const QualityTab = lazy(() => import('../components/Quality').then((m) => ({ default: m.QualityTab })))
 
 const NO_ERRORS: Record<string, string> = {}
 /** Below-the-fold result tables skip layout and paint until scrolled near (#77); the intrinsic size keeps the scrollbar stable. */
@@ -52,6 +53,8 @@ const BELOW_FOLD = '[content-visibility:auto] [contain-intrinsic-size:auto_420px
 const tabsFor = (ri: boolean): TabDef[] => [
   { id: 'summary', label: 'Summary' }, { id: 'overview', label: 'Overview' }, { id: 'dcf', label: ri ? 'Residual income' : 'DCF' }, { id: 'mc', label: 'Monte Carlo' }, { id: 'rel', label: 'Relative' },
   { id: 'financials', label: 'Financials' },
+  // Altman / Beneish / Piotroski are fitted on industrial companies; meaningless for banks and insurers
+  ...(ri ? [] : [{ id: 'quality', label: 'Quality' } satisfies TabDef]),
 ]
 
 const CopyLink = () => (
@@ -141,6 +144,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
         <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
           {tab === 'rel' && <RelativeTab company={company} />}
           {tab === 'financials' && <FinancialsTab ticker={company.ticker} />}
+          {tab === 'quality' && <QualityTab ticker={company.ticker} />}
           {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} name={company.name} priceDate={company.as_of} vm={vm} />}
         </Suspense>
         {tab === 'dcf' && (

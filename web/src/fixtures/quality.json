@@ -1,0 +1,298 @@
+{
+ "ticker": "AAPL",
+ "fiscal_year": 2026,
+ "prior_fiscal_year": 2025,
+ "sic": 3571,
+ "altman": {
+  "name": "Altman",
+  "variant": "Z (public manufacturers)",
+  "score": 12.745240039045845,
+  "out_of": null,
+  "zone": "safe",
+  "zone_rule": "Z > 2.99 safe; 1.81-2.99 grey; < 1.81 distress",
+  "components": [
+   {
+    "key": "x1",
+    "label": "Working capital / total assets",
+    "formula": "(current assets - current liabilities) / total assets",
+    "value": 0.009744208351048578,
+    "coefficient": 1.2,
+    "contribution": 0.011693050021258294,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "x2",
+    "label": "Retained earnings / total assets",
+    "formula": "retained earnings / total assets",
+    "value": 0.03386495545646005,
+    "coefficient": 1.4,
+    "contribution": 0.04741093763904407,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "x3",
+    "label": "EBIT / total assets",
+    "formula": "EBIT / total assets",
+    "value": 0.3907150696579887,
+    "coefficient": 3.3,
+    "contribution": 1.2893597298713626,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "x4",
+    "label": "Market value of equity / total liabilities",
+    "formula": "market cap / total liabilities",
+    "value": 17.021915270523806,
+    "coefficient": 0.6,
+    "contribution": 10.213149162314282,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "x5",
+    "label": "Sales / total assets",
+    "formula": "revenue / total assets",
+    "value": 1.1836271591998972,
+    "coefficient": 1.0,
+    "contribution": 1.1836271591998972,
+    "imputed": false,
+    "missing": []
+   }
+  ],
+  "missing": [],
+  "note": "Original Z for SIC 2000-3999 manufacturers; Z'' (no sales term, book equity) for everyone else, since asset turnover varies too much across industries.",
+  "source": "Altman (1968), J. Finance 23(4); Altman (2000) 'Predicting financial distress of companies', Z'' model"
+ },
+ "beneish": {
+  "name": "Beneish",
+  "variant": "M-score (8 variables)",
+  "score": -2.491071690782351,
+  "out_of": null,
+  "zone": "unlikely_manipulator",
+  "zone_rule": "M > -1.78 likely manipulator",
+  "components": [
+   {
+    "key": "dsri",
+    "label": "Days sales in receivables index",
+    "formula": "(receivables / sales) t / (receivables / sales) t-1",
+    "value": 0.9573858676868526,
+    "coefficient": 0.92,
+    "contribution": 0.8807949982719044,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "gmi",
+    "label": "Gross margin index",
+    "formula": "gross margin t-1 / gross margin t",
+    "value": 0.9614552679381199,
+    "coefficient": 0.528,
+    "contribution": 0.5076483814713273,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "aqi",
+    "label": "Asset quality index",
+    "formula": "[1 - (current assets + net PP&E + securities) / total assets] t / same t-1",
+    "value": 1.0435636042107503,
+    "coefficient": 0.404,
+    "contribution": 0.4215996961011432,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "sgi",
+    "label": "Sales growth index",
+    "formula": "sales t / sales t-1",
+    "value": 1.150597965691163,
+    "coefficient": 0.892,
+    "contribution": 1.0263333853965173,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "depi",
+    "label": "Depreciation index",
+    "formula": "[D&A / (D&A + net PP&E)] t-1 / same t",
+    "value": 0.9277879040221073,
+    "coefficient": 0.115,
+    "contribution": 0.10669560896254235,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "sgai",
+    "label": "SG&A index",
+    "formula": "(SG&A / sales) t / (SG&A / sales) t-1",
+    "value": 0.9375377531706623,
+    "coefficient": -0.172,
+    "contribution": -0.1612564935453539,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "lvgi",
+    "label": "Leverage index",
+    "formula": "[(current liabilities + long-term debt) / total assets] t / same t-1",
+    "value": 0.8667629501232443,
+    "coefficient": -0.327,
+    "contribution": -0.2834314846903009,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "tata",
+    "label": "Total accruals to total assets",
+    "formula": "(net income - cash from operations) / total assets",
+    "value": -0.031941821489662535,
+    "coefficient": 4.679,
+    "contribution": -0.14945578275013102,
+    "imputed": false,
+    "missing": []
+   }
+  ],
+  "missing": [],
+  "note": "Eight-variable model. Above -1.78 the profile resembles the earnings manipulators in Beneish's sample; it is a screen, not proof.",
+  "source": "Beneish (1999), 'The Detection of Earnings Manipulation', Financial Analysts Journal 55(5)"
+ },
+ "piotroski": {
+  "name": "Piotroski",
+  "variant": "F-score",
+  "score": 9.0,
+  "out_of": 9,
+  "zone": "strong",
+  "zone_rule": "8-9 strong; 0-2 weak",
+  "components": [
+   {
+    "key": "roa",
+    "label": "Positive return on assets",
+    "formula": "net income / beginning total assets > 0",
+    "value": 1.0,
+    "coefficient": 1.0,
+    "contribution": 1.0,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "cfo",
+    "label": "Positive cash from operations",
+    "formula": "cash from operations > 0",
+    "value": 1.0,
+    "coefficient": 1.0,
+    "contribution": 1.0,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "droa",
+    "label": "Improving return on assets",
+    "formula": "ROA t > ROA t-1",
+    "value": 1.0,
+    "coefficient": 1.0,
+    "contribution": 1.0,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "accrual",
+    "label": "Cash earnings exceed accounting earnings",
+    "formula": "CFO / assets > ROA",
+    "value": 1.0,
+    "coefficient": 1.0,
+    "contribution": 1.0,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "dlever",
+    "label": "Falling leverage",
+    "formula": "long-term debt / assets t < t-1",
+    "value": 1.0,
+    "coefficient": 1.0,
+    "contribution": 1.0,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "dliquid",
+    "label": "Improving current ratio",
+    "formula": "current ratio t > t-1",
+    "value": 1.0,
+    "coefficient": 1.0,
+    "contribution": 1.0,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "eq_offer",
+    "label": "No new shares issued",
+    "formula": "diluted shares t <= t-1",
+    "value": 1.0,
+    "coefficient": 1.0,
+    "contribution": 1.0,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "dmargin",
+    "label": "Improving gross margin",
+    "formula": "gross margin t > t-1",
+    "value": 1.0,
+    "coefficient": 1.0,
+    "contribution": 1.0,
+    "imputed": false,
+    "missing": []
+   },
+   {
+    "key": "dturn",
+    "label": "Improving asset turnover",
+    "formula": "sales / beginning assets t > t-1",
+    "value": 1.0,
+    "coefficient": 1.0,
+    "contribution": 1.0,
+    "imputed": false,
+    "missing": []
+   }
+  ],
+  "missing": [],
+  "note": "Nine binary signals of profitability, funding and efficiency; 8-9 strong, 0-2 weak (scaled when some signals cannot be computed).",
+  "source": "Piotroski (2000), 'Value Investing: The Use of Historical Financial Statement Information', J. Accounting Research 38"
+ },
+ "checks": [
+  {
+   "key": "sloan",
+   "label": "Sloan accruals ratio",
+   "formula": "(net income - CFO) / average total assets; above about 10% is a warning",
+   "value": -0.033836570047486934,
+   "coefficient": null,
+   "contribution": null,
+   "imputed": false,
+   "missing": []
+  },
+  {
+   "key": "cfo_ni",
+   "label": "Cash conversion",
+   "formula": "CFO / net income; persistently below 1 means earnings are not turning into cash",
+   "value": 1.09776432759599,
+   "coefficient": null,
+   "contribution": null,
+   "imputed": false,
+   "missing": []
+  },
+  {
+   "key": "sbc_fcf",
+   "label": "Stock compensation / free cash flow",
+   "formula": "SBC / (CFO - capex); the share of FCF paid in stock",
+   "value": 0.10134797436349738,
+   "coefficient": null,
+   "contribution": null,
+   "imputed": false,
+   "missing": []
+  }
+ ],
+ "flags": []
+}

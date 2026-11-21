@@ -12,6 +12,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app import config
 from app.api import errors
 from app.api.limits import BodySizeLimit
+from app.api.models import Health
 from app.api.relative import router as relative_router
 from app.api.routes import router
 from app.api.baserates import router as baserates_router
@@ -43,7 +44,7 @@ app.include_router(financials_router)
 app.include_router(system_router)
 
 
-@app.get("/api/health")
+@app.get("/api/health", response_model=Health)
 def health():
     return {"ok": True}
 

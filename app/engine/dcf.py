@@ -155,6 +155,8 @@ def _dcf_core(base: BaseInputs, p: ParamArrays, detail: bool) -> dict[str, np.nd
     fcffN = fcff[:, -1:]
     den = T + fcffN
     out["implied_growth"] = np.where((fcffN > 0) & (den != 0), (T * w - fcffN) / np.where(den != 0, den, 1.0), np.nan)[:, 0]  # approximation (uses FCFF_N)
+    # an override the active method ignores (e.g. exit multiples under Gordon) must still give one row per input row
+    out = {k: np.broadcast_to(v, (n,)).copy() if v.shape[0] != n else v for k, v in out.items()}
     if detail:
         out.update(rev=rev, growth=gr, margin=m, ebit=ebit, taxes=taxes, nopat=nopat, da=da, capex=capex, dnwc=dnwc,
                    sbc_add=sbc_add, fcff=fcff, dper=np.broadcast_to(dper, rev.shape), df=df, pv=pv,

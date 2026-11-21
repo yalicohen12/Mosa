@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useId, useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { exportValuationFile, importValuationFile, readValuationFile } from '../api/client'
+import { exportExcel, exportValuationFile, importValuationFile, readValuationFile } from '../api/client'
 import type { Assumptions, ImportedValuation, Model, RIAssumptions } from '../api/types'
 import { download, fileName } from '../download'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import { notify } from '../lib/notify'
 import { Sub } from './Bits'
 
 type A = Assumptions | RIAssumptions
+const isDcf = (a: A): a is Assumptions => !('roe_end' in a)
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { dateStyle: 'medium' })
 
 /** Export the current inputs as a portable .mosa.json file, or import one and compare what it said with today's data. */
@@ -26,6 +27,12 @@ export function ValuationFileCard<T extends A>({ ticker, model, assumptions, onL
     onSuccess: (f) => { download(fileName(f), JSON.stringify(f, null, 2) + '\n'); void notify(`Exported ${fileName(f)}`, { kind: 'success' }) },
     onError: (e) => { void notify(`Export failed: ${e instanceof Error ? e.message : 'error'}`, { kind: 'error' }) },
   })
+  const xlsx = useMutation({
+    mutationFn: (a: Assumptions) => exportExcel(ticker, a),
+    onSuccess: (r) => { download(r.name, r.blob); void notify(`Exported ${r.name}`, { kind: 'success' }) },
+    onError: (e) => { void notify(`Excel export failed: ${e instanceof Error ? e.message : 'error'}`, { kind: 'error' }) },
+  })
+  const dcfInputs: Assumptions | null = assumptions && isDcf(assumptions) ? assumptions : null
   const imp = useMutation({
     mutationFn: importValuationFile,
     onSuccess: (r) => { setImported(r); setProblem(null) },
@@ -59,11 +66,17 @@ export function ValuationFileCard<T extends A>({ ticker, model, assumptions, onL
 
   return (
     <Card aria-labelledby="vfile-title">
-      <CardTitle id="vfile-title">Valuation file <Sub>share or archive these inputs as .mosa.json</Sub></CardTitle>
+      <CardTitle id="vfile-title">Export and import <Sub>share or archive these inputs as .mosa.json{model === 'fcff' ? ', or model them in Excel' : ''}</Sub></CardTitle>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" disabled={!assumptions || exp.isPending} onClick={() => { if (assumptions) exp.mutate(assumptions) }}>
           {exp.isPending ? 'Exporting…' : 'Export .mosa.json'}
         </Button>
+        {model === 'fcff' && (
+          <Button variant="outline" disabled={!dcfInputs || xlsx.isPending} onClick={() => { if (dcfInputs) xlsx.mutate(dcfInputs) }}
+            title="The DCF as a workbook whose formulas recompute when you change an input">
+            {xlsx.isPending ? 'Building workbook…' : 'Export to Excel'}
+          </Button>
+        )}
         <label htmlFor={inputId} className="sr-only">Import a .mosa.json valuation file</label>
         <input id={inputId} ref={input} type="file" accept=".json,application/json" className="sr-only" onChange={(e) => { void choose(e) }} />
         <Button variant="outline" disabled={imp.isPending} onClick={() => input.current?.click()}>{imp.isPending ? 'Re-running…' : 'Import…'}</Button>

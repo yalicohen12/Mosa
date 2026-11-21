@@ -21,6 +21,7 @@ from app.api.relative import router as relative_router
 from app.api.routes import router
 from app.api.baserates import router as baserates_router
 from app.api.financials import router as financials_router
+from app.api.export import router as export_router
 from app.api.valuation_file import router as valuation_file_router
 from app.api.scenarios import router as scenarios_router
 from app.api.watchlist import router as watchlist_router
@@ -82,6 +83,7 @@ app.include_router(baserates_router)
 app.include_router(scenarios_router)
 app.include_router(watchlist_router)
 app.include_router(financials_router)
+app.include_router(export_router)
 app.include_router(valuation_file_router)
 app.include_router(system_router)
 app.mount("/mcp", mcp_mount)

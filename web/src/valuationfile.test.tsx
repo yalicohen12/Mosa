@@ -18,7 +18,11 @@ let nextImport: (f: ValuationFile) => ImportedValuation = (f) => ({ file: f, val
 vi.mock('./api/client', async (orig) => ({
   ...(await orig<typeof import('./api/client')>()),
   importValuationFile: async (f: ValuationFile) => { imported.push(f); return nextImport(f) },
+  exportExcel: async (t: string) => { excel.push(t); return { name: `${t}-2026-11-21-dcf.xlsx`, blob: new Blob(['x']) } },
 }))
+const excel: string[] = []
+const downloads: string[] = []
+vi.mock('./download', async (orig) => ({ ...(await orig<typeof import('./download')>()), download: (name: string) => { downloads.push(name) } }))
 vi.mock('./lib/notify', () => ({ notify: async () => undefined }))
 const { readValuationFile } = await import('./api/client')
 const { ValuationFileCard } = await import('./components/ValuationFile')
@@ -74,6 +78,13 @@ describe('valuation file card', () => {
     expect(await screen.findByText(/data changed since the file was written/)).toBeTruthy()
     expect(screen.getByText('$190.00')).toBeTruthy()
     expect(screen.getByText(/different Mosa version/)).toBeTruthy()
+  })
+
+  it('downloads the Excel workbook under the server-given name', async () => {
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Export to Excel' }))
+    await vi.waitFor(() => expect(downloads).toContain('AAPL-2026-11-21-dcf.xlsx'))
+    expect(excel).toEqual(['AAPL'])
   })
 
   it('refuses another ticker or a broken file without calling the server', async () => {

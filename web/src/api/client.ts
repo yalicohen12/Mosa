@@ -252,6 +252,25 @@ export async function importValuationFile(file: ValuationFile): Promise<Imported
   return req('/api/valuation-file/import', S.importValuationFileResponse, post(file))
 }
 
+/** The DCF for these assumptions as an Excel workbook with live formulas (binary, so it bypasses the JSON validators). */
+export async function exportExcel(ticker: string, assumptions: Assumptions): Promise<{ name: string; blob: Blob }> {
+  const fallback = `${ticker}-${new Date().toISOString().slice(0, 10)}-dcf.xlsx`
+  if (FIX) { await sleep(150); return { name: fallback, blob: new Blob(['fixture'], { type: 'application/octet-stream' }) } }
+  let r: Response
+  try {
+    r = await fetch(`/api/companies/${encodeURIComponent(ticker)}/export.xlsx`, post({ assumptions }))
+  } catch {
+    throw new ApiError(0, 'Network error: the Mosa server could not be reached', { code: 'network_error', retryable: true })
+  }
+  if (!r.ok) {
+    let body: ErrorBody = {}
+    try { body = (await r.json()) as ErrorBody } catch { /* non-JSON error page */ }
+    throw new ApiError(r.status, body.detail ?? r.statusText, body)
+  }
+  const m = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') ?? '')
+  return { name: m?.[1] ?? fallback, blob: await r.blob() }
+}
+
 // ---- watchlist (one list per install) ----
 const fixtureWatch: WatchRow[] = []
 

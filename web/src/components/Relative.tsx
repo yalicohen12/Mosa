@@ -8,7 +8,7 @@ import { fmtBig, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
 import { isWeightFallback, useDcfWeight } from '../dcfWeight'
 import { useRelative } from '../hooks'
 import { useAssumptions, useRI } from '../store'
-import { axisName, CHART_MULT, CORE, fieldRows, FIN_MULT, MULT, multBars, multHeight, multsFor, pctileText, peerDraftSeed, valueName, weightName } from '../relative'
+import { axisName, CHART_MULT, CORE, fieldAxisMin, fieldRows, FIN_MULT, MULT, multBars, multHeight, multsFor, pctileText, peerDraftSeed, valueName, weightName } from '../relative'
 import { multipleOption, targetColor } from '../charts/options'
 import { axisText, categoryAxis, fmtAxisUsd, tooltip, valueAxis } from '../charts/kit'
 import { useChartTheme, useCompact, useEChart } from '../theme'
@@ -114,12 +114,13 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
           return q.bar ? `<strong>${q.label}</strong><br/>Low <b>${fmtUsd(q.bar.low)}</b><br/>Mid <b>${fmtUsd(q.bar.mid)}</b><br/>High <b>${fmtUsd(q.bar.high)}</b> per share` : `${q.label}: n/m`
         },
       }),
-      xAxis: valueAxis(t, fmtAxisUsd, { min: 0, axisLabel: { ...axisText(t), hideOverlap: true, formatter: fmtAxisUsd } }),
+      xAxis: valueAxis(t, fmtAxisUsd, { min: fieldAxisMin(rows), axisLabel: { ...axisText(t), hideOverlap: true, formatter: fmtAxisUsd } }),
       yAxis: categoryAxis(t, cats, { inverse: true, axisLabel: { ...axisText(t), color: (_v: string, i: number) => (rows[i].bar ? t.text : t.muted), width: compact ? 104 : 178, overflow: 'truncate', fontSize: 12 } }),
       series: [
-        { id: 'ff-base', type: 'bar', stack: 'ff', silent: true, itemStyle: { color: 'transparent' }, data: rows.map((q) => (q.bar ? q.bar.low : 0)), tooltip: { show: false } },
+        // stackStrategy 'all': a negative low and the positive range stack together, so a range that crosses zero draws from low to high
+        { id: 'ff-base', type: 'bar', stack: 'ff', stackStrategy: 'all', silent: true, itemStyle: { color: 'transparent' }, data: rows.map((q) => (q.bar ? q.bar.low : 0)), tooltip: { show: false } },
         {
-          id: 'ff-range', type: 'bar', stack: 'ff', barWidth: 20,
+          id: 'ff-range', type: 'bar', stack: 'ff', stackStrategy: 'all', barWidth: 20,
           data: rows.map((q) => ({ value: q.bar ? q.bar.high - q.bar.low : 0, itemStyle: { color: color[q.kind], opacity: q.kind === 'blend' ? 1 : 0.8 } })),
           markLine: { symbol: 'none', silent: true, data: lines },
         },

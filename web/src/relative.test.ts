@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldBar } from './api/types'
-import { axisName, fieldRows, multBars, multHeight, multsFor, pctileText, peerDraftSeed, weightName } from './relative'
+import { axisName, fieldAxisMin, fieldRows, multBars, multHeight, multsFor, pctileText, peerDraftSeed, weightName } from './relative'
 
 describe('peer editor draft', () => {
   const peers = (source: 'default' | 'custom') => ({
@@ -39,6 +39,13 @@ describe('fieldRows', () => {
     expect(r[2]).toMatchObject({ label: 'P/B (peers)', bar: null })
     expect(r[8]).toMatchObject({ label: 'P/E (own history)', kind: 'history', bar: null })
     expect(r.at(-1)!.kind).toBe('blend')
+  })
+})
+describe('football field axis (#173)', () => {
+  it('starts at zero for positive ranges and extends below zero when a range is negative', () => {
+    const row = (low: number) => ({ label: 'x', kind: 'dcf' as const, bar: { label: 'x', kind: 'dcf' as const, low, mid: low + 10, high: low + 20 } as FieldBar })
+    expect(fieldAxisMin([row(5), { label: 'n', kind: 'peer', bar: null }])).toBe(0)
+    expect(fieldAxisMin([row(5), row(-12)])).toBe('dataMin')
   })
 })
 describe('wording by model', () => {

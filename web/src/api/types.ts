@@ -141,7 +141,22 @@ export interface Reliability {
   level: 'ok' | 'low' | 'unusable'
   reasons: string[]
 }
+export interface LatestFiling {
+  form: '10-K' | '10-Q'
+  filed: string
+  period_end: string
+  fiscal_year: number
+  fiscal_quarter: number | null
+}
+/** What a company's numbers are built from (POST /companies/{t}/refresh returns a new one). */
+export interface DataVersion {
+  normalizer: number
+  latest_filing: LatestFiling | null
+  fundamentals_as_of: string
+  prices_as_of: string
+}
 export interface CompanyReady {
+  data_version?: DataVersion
   reliability?: Reliability
   status: 'ready'
   model?: 'fcff'
@@ -273,6 +288,7 @@ export interface RIHistoryRow {
   payout: number | null
 }
 export interface CompanyRI {
+  data_version?: DataVersion
   reliability?: Reliability
   status: 'ready'
   model: 'ri'

@@ -4,9 +4,11 @@ Fundamentals, price, macro and beta come from the MarketData repository; the eng
 scenarios and their values. Raises domain errors (app.core.errors) or data errors (app.data.errors); never HTTP."""
 import math
 import time
+from datetime import date
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from app import config
 from app.core.cache import TTLCache
 from app.core.ratelimit import TokenBucket
 from app.core.errors import CompanyUnsupported, InvalidData, InvalidInput, RateLimited
@@ -24,6 +26,7 @@ from app.services import ri_context
 
 CTX_TTL = 3600  # seconds: soft TTL (prices move); served stale while one background rebuild runs
 CTX_HARD_TTL = 24 * 3600  # older than this a request waits for a rebuild
+REFRESH_COOLDOWN = 10.0  # seconds between refreshes of one ticker
 BLEND = {"bear": 0.25, "base": 0.50, "bull": 0.25}
 Payload = dict  # the JSON body of GET /companies/{t}; typed as a response model in #41
 
@@ -37,6 +40,19 @@ class Ctx:
     @property
     def is_ri(self) -> bool:
         return self.payload.get("model") == "ri"
+
+
+def data_version(f: Fundamentals, prices_as_of: date) -> dict[str, object]:
+    """What the numbers are built from: the newest filed period (10-K or 10-Q), when fundamentals were fetched, the price date."""
+    periods = [*f.annual, *f.quarterly]
+    newest = max(periods, key=lambda p: (p.period.filed, p.period.end)) if periods else None
+    filing = None
+    if newest is not None:
+        p = newest.period
+        filing = {"form": "10-K" if p.kind == "FY" else "10-Q", "filed": p.filed.isoformat(), "period_end": p.end.isoformat(),
+                  "fiscal_year": p.fiscal_year, "fiscal_quarter": p.fiscal_quarter if p.kind == "Q" else None}
+    return {"normalizer": config.NORMALIZER_VERSION, "latest_filing": filing,
+            "fundamentals_as_of": f.as_of.isoformat(), "prices_as_of": prices_as_of.isoformat()}
 
 
 def _unsupported(ticker: str, reason: str, **meta: object) -> Ctx:
@@ -82,6 +98,7 @@ class CompanyContextService:
                                                    hard_ttl=max(ttl, CTX_HARD_TTL), clock=clock)
         # 10 at once, then one every 2 s: browsing is far below this, scripted ticker enumeration is not
         self._new_companies = TokenBucket("new_companies", rate=0.5, burst=10)
+        self._last_refresh: dict[str, float] = {}
 
     def clear(self, ticker: str | None = None) -> None:
         if ticker is None:
@@ -105,6 +122,27 @@ class CompanyContextService:
             raise InvalidData(str(e)) from e
         c.made = self._clock()
         return c
+
+    def refresh(self, ticker: str) -> Ctx:
+        """Re-check upstream (submissions-first, ADR 022) and prices, then rebuild. At most once per 10 s per ticker.
+        If upstream is down the error propagates and the cached context stays in place."""
+        t = ticker.upper()
+        wait = self._refresh_cooldown(t)
+        if wait:
+            raise RateLimited(f"{t} was refreshed moments ago", wait)
+        self.market.refresh(t)
+        self.clear(t)
+        return self._cache.get(t, lambda: self._load(t))  # a known ticker: not counted as a new company
+
+    def _refresh_cooldown(self, t: str) -> float:
+        now = self._clock()
+        last = self._last_refresh.get(t)
+        if last is not None and now - last < REFRESH_COOLDOWN:
+            return REFRESH_COOLDOWN - (now - last)
+        self._last_refresh[t] = now
+        if len(self._last_refresh) > 1024:
+            self._last_refresh.pop(next(iter(self._last_refresh)))
+        return 0.0
 
     def ready(self, ticker: str) -> Ctx:
         """Context of a company that can be valued; otherwise CompanyUnsupported."""
@@ -136,7 +174,8 @@ class CompanyContextService:
         px = self.market.prices(ticker)
         meta = {"ticker": f.ticker, "name": f.name, "sector": px.sector, "industry": px.industry, "sector_model": f.sector_model,
                 "as_of": px.last_date.isoformat(), "price": px.last_price, "sic": f.sic,
-                "latest_filing": f.latest_filing.isoformat() if f.latest_filing else None}
+                "latest_filing": f.latest_filing.isoformat() if f.latest_filing else None,
+                "data_version": data_version(f, px.last_date)}
         if f.sector_model != "fcff" and f.sector_model != "residual_income":
             return Ctx(BaseInputs(1, 0, 0, 0, 0, 0, 0, 1), {"status": "unsupported", "reason": unsupported_reason(f.sic), **meta})
         ri = f.sector_model == "residual_income"

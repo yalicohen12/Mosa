@@ -36,6 +36,8 @@ def get_fundamentals(ticker: str, *, refresh: bool = False) -> Fundamentals:
     accn = _latest_accession(cik) if download else None
     if stored and accn is not None and accn == cache.marker(key):
         cache.touch(key)  # no new 10-K/10-Q since the stored facts: one submissions request instead of a multi-MB download
+        stored.as_of = cache.now()  # "checked" time shown in the freshness strip
+        _store(stored)
         return stored
     try:
         facts = edgar.fetch_companyfacts(cik, refresh=download)

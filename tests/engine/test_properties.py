@@ -50,6 +50,9 @@ def vps(a: Assumptions, **upd) -> float:
 def test_value_falls_as_wacc_rises(a, method, d):
     a = a.model_copy(update={"terminal_method": method})
     assume(a.wacc_override + d <= LIMITS["wacc_override"][1])
+    # only true when every cash flow is positive: discounting negative FCFF harder makes value less negative
+    r = value(BASE, a, reverse=False)
+    assume(all(row.fcff > 0 for row in r.forecast) and r.forecast_terminal is not None and r.forecast_terminal.fcff > 0)
     assert vps(a, wacc_override=a.wacc_override + d) < vps(a)
 
 

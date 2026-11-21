@@ -20,6 +20,8 @@ import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/u
 import { cn } from '@/lib/utils'
 import { AnimatedNumber } from '../motion'
 import { ChartFrame, chartHeight } from './ChartFrame'
+import { AssumptionsLayout } from './AssumptionsLayout'
+import type { SummaryVM } from '../summary'
 import { IntInput } from './IntInput'
 import { Loading } from './Loading'
 import { ResultsCol, Split, Sub } from './Bits'
@@ -209,7 +211,8 @@ function Breakeven({ r }: { r: MCResult }) {
   )
 }
 
-export function MonteCarloTab({ ticker, model = 'fcff', name, priceDate }: { ticker: string; model?: Model; name?: string | null; priceDate?: string | null }) {
+/** `vm`: when given, a phone gets the results first with the distributions in a bottom sheet (AssumptionsLayout). */
+export function MonteCarloTab({ ticker, model = 'fcff', name, priceDate, vm }: { ticker: string; model?: Model; name?: string | null; priceDate?: string | null; vm?: SummaryVM }) {
   const fcff = useAssumptions((s) => s.assumptions), ri = useRI((s) => s.assumptions)
   const a = model === 'ri' ? ri : fcff
   const mc = useMC()
@@ -226,8 +229,7 @@ export function MonteCarloTab({ ticker, model = 'fcff', name, priceDate }: { tic
   const recentre = edited && mc.defaultsKey !== JSON.stringify(a)
   const setCfg = (c: MCConfig) => mc.patch({ config: c })
   const r = mc.result
-  return (
-    <Split>
+  const panel = (
       <Card as="aside" aria-label="Distributions" className="sticky top-[calc(var(--verdict-bar-h,0px)+8px)] max-h-[calc(100vh-16px-var(--verdict-bar-h,0px)-var(--notice-h,0px))] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
         <div className="mb-2.5 flex flex-wrap gap-2">
           <Button variant="default" onClick={() => void mcRun(ticker, model)} disabled={mc.busy || !a}>
@@ -246,6 +248,8 @@ export function MonteCarloTab({ ticker, model = 'fcff', name, priceDate }: { tic
         </>}
         {!mc.config && <Sub className="flex items-center gap-2"><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading default distributions…</Sub>}
       </Card>
+  )
+  const results = (
       <ResultsCol stale={mc.busy}>
         {mc.error && <Alert variant="critical" role="alert">Simulation failed: {mc.error}{r ? '. Showing the last successful run.' : ''}</Alert>}
         {stale && !mc.busy && <Alert variant="warn" role="status">
@@ -270,6 +274,6 @@ export function MonteCarloTab({ ticker, model = 'fcff', name, priceDate }: { tic
           </p>
         </>}
       </ResultsCol>
-    </Split>
   )
+  return vm ? <AssumptionsLayout vm={vm} panel={panel} title="Distributions">{results}</AssumptionsLayout> : <Split>{panel}{results}</Split>
 }

@@ -139,7 +139,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
         <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
           {tab === 'rel' && <RelativeTab company={company} />}
           {tab === 'financials' && <FinancialsTab ticker={company.ticker} />}
-          {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} name={company.name} priceDate={company.as_of} />}
+          {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} name={company.name} priceDate={company.as_of} vm={vm} />}
         </Suspense>
         {tab === 'dcf' && (
           <AssumptionsLayout vm={vm} panel={<AssumptionPanel company={company} result={val.data} errors={errs} />}>
@@ -194,7 +194,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
         <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
           {tab === 'rel' && <RelativeTab company={company} />}
           {tab === 'financials' && <FinancialsTab ticker={company.ticker} />}
-          {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} model="ri" name={company.name} priceDate={company.as_of} />}
+          {tab === 'mc' && live && <MonteCarloTab ticker={company.ticker} model="ri" name={company.name} priceDate={company.as_of} vm={vm} />}
         </Suspense>
         {tab === 'dcf' && (
           <AssumptionsLayout vm={vm} panel={<RIPanel company={company} errors={errs} />}>

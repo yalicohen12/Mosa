@@ -78,6 +78,18 @@ describe('mobile assumptions sheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close assumptions' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
+  it('on a phone docks a result bar with the value and verdict, replacing the top sticky bar (#58)', () => {
+    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia
+    const { unmount } = wrap(<AssumptionsLayout vm={mk()} panel={<div>the panel</div>} title="Distributions"><div>results</div></AssumptionsLayout>)
+    const bar = screen.getByRole('region', { name: 'Result' })
+    expect(bar.textContent).toContain('$147.21')
+    expect(bar.textContent).toMatch(/Overvalued|Fair|Undervalued/)
+    expect(document.documentElement.hasAttribute('data-result-bar')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Distributions' }))
+    expect(screen.getByRole('button', { name: 'Close distributions' })).toBeTruthy()
+    unmount()
+    expect(document.documentElement.hasAttribute('data-result-bar')).toBe(false)
+  })
 })
 
 describe('sticky verdict bar offset', () => {

@@ -122,7 +122,7 @@ export function StickyVerdictBar({ vm, action }: { vm: SummaryVM; action?: React
     <div
       ref={bar}
       inert={!show} aria-hidden={!show}
-      className={cn('fixed inset-x-0 top-0 z-40 border-b border-border bg-card/95 shadow-sm backdrop-blur reduce-transparency:bg-card reduce-transparency:backdrop-blur-none transition-[transform,opacity] duration-200 motion-reduce:transition-none', show ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0')}
+      className={cn('verdict-top-bar fixed inset-x-0 top-0 z-40 border-b border-border bg-card/95 shadow-sm backdrop-blur reduce-transparency:bg-card reduce-transparency:backdrop-blur-none transition-[transform,opacity] duration-200 motion-reduce:transition-none', show ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0')}
     >
       <VerdictCompact vm={vm} className="mx-auto max-w-[1500px] px-4 py-2">{action && <span className="ml-auto">{action}</span>}</VerdictCompact>
     </div>

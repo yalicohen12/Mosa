@@ -22,6 +22,7 @@ import { ChartFrame, chartHeight } from './ChartFrame'
 import { IntInput } from './IntInput'
 import { Loading } from './Loading'
 import { ResultsCol, Split, Sub } from './Bits'
+import { ShareCard } from './ShareCard'
 
 type Unit = 'pct' | 'x'
 const toDisp = (v: number, u: Unit) => (u === 'pct' ? +(v * 100).toFixed(2) : +v.toFixed(2))
@@ -206,7 +207,7 @@ function Breakeven({ r }: { r: MCResult }) {
   )
 }
 
-export function MonteCarloTab({ ticker, model = 'fcff' }: { ticker: string; model?: Model }) {
+export function MonteCarloTab({ ticker, model = 'fcff', name, priceDate }: { ticker: string; model?: Model; name?: string | null; priceDate?: string | null }) {
   const fcff = useAssumptions((s) => s.assumptions), ri = useRI((s) => s.assumptions)
   const a = model === 'ri' ? ri : fcff
   const mc = useMC()
@@ -259,6 +260,7 @@ export function MonteCarloTab({ ticker, model = 'fcff' }: { ticker: string; mode
             <Tornado r={r} />
           </div>
           <Breakeven r={r} />
+          {!stale && <ShareCard ticker={ticker} name={name} priceDate={priceDate} model={model} result={r} assumptions={a} config={mc.config} />}
           {(r.warnings.length > 0) && <ul className="list-disc pl-5 text-[.85rem] text-warn">{r.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
           <p className="m-0 text-[.85em] text-muted-foreground">
             Median terminal value share {fmtPct(r.median_tv_share, 0)} · {fmtPct(r.rejection_rate, 1)} of draws rejected as infeasible.

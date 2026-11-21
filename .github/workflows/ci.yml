@@ -75,6 +75,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: manifests/Dockerfile
           load: true
           tags: mosa:ci
           cache-from: type=gha

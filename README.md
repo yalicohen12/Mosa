@@ -35,7 +35,7 @@ As of November 2026, from public product pages and reviews ([market plan](docs/p
 ## Quick start
 ```bash
 cp .env.example .env              # set SEC_USER_AGENT="Your Name you@example.com" (SEC requires it)
-docker compose up -d --build      # then open http://localhost:8000
+docker compose -f manifests/docker-compose.yml up -d --build      # then open http://localhost:8000
 ```
 Or run from source with Tilt or `./dev.sh`, below.
 
@@ -73,7 +73,7 @@ Production-style: `npm --prefix web run build`, then run `.venv/bin/uvicorn app.
 ## Docker
 ```bash
 cp .env.example .env            # set SEC_USER_AGENT
-docker compose up -d --build    # http://localhost:8000
+docker compose -f manifests/docker-compose.yml up -d --build    # http://localhost:8000
 ```
 One container serves the API and the built web app, as a non-root user, published on `127.0.0.1` only (there is no login). Data lives in the `mosa-data` volume. Hashed `/assets/` files are cached for a year; `index.html` is revalidated, so a rebuild shows up on reload.
 

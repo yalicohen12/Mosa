@@ -1,5 +1,5 @@
 # Mosa: one image serving the API and the built web app on :8000 (ADR 012: self-hosted, one user per install).
-#   docker compose up            (see docker-compose.yml; needs SEC_USER_AGENT in .env)
+#   docker compose -f manifests/docker-compose.yml up   (see docker-compose.yml here; needs SEC_USER_AGENT in .env)
 
 # --- web build ---------------------------------------------------------------------------------------------
 FROM node:22-slim AS web

@@ -6,6 +6,7 @@ import { EarningsPowerCard } from '../components/EarningsPower'
 import type { CompanyReady, CompanyRI } from '../api/types'
 import { AssumptionPanel } from '../components/AssumptionPanel'
 import { ReliabilityBanner, WarningsPanel } from '../components/Notes'
+import { ImpliedStory } from '../components/ImpliedStory'
 import { PriceValueChart } from '../components/PriceValueChart'
 import { CompanyHeader, ForecastTable, ReverseDcfCard, ValuationSummary } from '../components/Results'
 import { RIForecastTable, RIHeader, RIHistoryChart, RIPanel, RIReverseCard, RISummary } from '../components/RI'
@@ -138,6 +139,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
         {tab === 'overview' && (
           <div className="flex flex-col gap-3.5">
             <PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />
+            <ImpliedStory r={val.data} history={company.history} />
             <EarningsPowerCard result={val.data} />
           </div>
         )}
@@ -151,6 +153,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
           <AssumptionsLayout vm={vm} panel={<AssumptionPanel company={company} result={val.data} errors={errs} />}>
             <ResultsCol stale={val.stale}>
               {val.error && <ComputeErrorAlert error={val.error} hasLast={!!val.data} onRetry={val.retry} />}
+              <ImpliedStory r={val.data} history={company.history} />
               <PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />
               {!val.data && !val.error && <Loading skeleton="results">Computing…</Loading>}
               {val.data && <>

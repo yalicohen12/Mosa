@@ -73,11 +73,11 @@ describe('kit', () => {
 
 describe('priceValueOption', () => {
   const prices: [string, number][] = [['2024-01-01', 100], ['2024-06-01', 120], ['2025-01-01', 110]]
-  const base = { t, prices, sv: { bear: 80, base: 130, bull: 160 }, label: 'DCF', price: 110, height: 280 }
+  const base = { t, prices, sv: { bear: 80, base: 130, bull: 160 }, label: 'Mosa value', price: 110, height: 280 }
   it('marks bear/base/bull, price and the live value with semantic colours and non-overlapping labels', () => {
     const o = priceValueOption({ ...base, live: 131, compact: false }) as Any
     const lines = o.series[1].markLine.data as Any[]
-    expect(lines.map((l) => l.label.formatter)).toEqual(['Bull $160', 'Base $130', 'Bear $80', 'Price $110', 'Your DCF $131'])
+    expect(lines.map((l) => l.label.formatter)).toEqual(['Bull $160', 'Base $130', 'Bear $80', 'Price $110', 'Mosa value $131'])
     expect(lines[0].lineStyle.color).toBe(t.under) // +45 % vs price
     expect(lines[2].lineStyle.color).toBe(t.over) // -27 %
     expect(lines[4].lineStyle.color).toBe(t.accent)
@@ -151,7 +151,7 @@ describe('histogram and tornado', () => {
     expect(bars.map((b) => b.itemStyle.color)).toEqual([t.over, t.over, t.under, t.under]) // mids 25,75 < 110 < 125,175
     expect(o.series[0].markArea.label.formatter).toBe('P(value > price) 60%')
     const texts = o.series[0].markLine.data.map((l: Any) => l.label.formatter).filter(Boolean)
-    expect(texts).toEqual(['Median $100', 'DCF $120', 'Price $110'])
+    expect(texts).toEqual(['Median $100', 'Current inputs $120', 'Price $110'])
   })
   it('omits the price band when the price is off-chart', () => {
     const o = histogramOption({ t, r: { ...r, price: 900 }, compact: true }) as Any

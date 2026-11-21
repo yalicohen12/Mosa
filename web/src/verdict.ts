@@ -28,12 +28,12 @@ export function verdictOf(price: number | null | undefined, value: number | null
 export interface Implied { noun: string; implied: number; current: number }
 const pct0 = (x: number) => `${Math.round(x * 100)}%`
 
-/** One plain sentence from the numbers; `who` is "our base value" / "your value". Pure, so it is unit-tested. */
+/** One plain sentence from the numbers; `who` is "Mosa's value" / "your value" (mosaValue.valueWho). Pure, so it is unit-tested. */
 export function explain(price: number, value: number, who: string, implied?: Implied | null): string {
   const gap = price / value - 1
   const rel = Math.abs(gap) < 0.01 ? 'about equal to' : gap > 0 ? `${pct0(gap)} above` : `${pct0(-gap)} below`
   const head = `At ${fmtUsd(price)} the price is ${rel} ${who} of ${fmtUsd(value)}`
   if (!implied) return `${head}.`
-  const mine = who.startsWith('your') ? 'your' : 'our'
+  const mine = who.startsWith('your') ? 'your' : who.startsWith('the ') ? "the scenario's" : "Mosa's"
   return `${head}; the market is pricing in about ${pct0(implied.implied)} ${implied.noun} vs ${mine} ${pct0(implied.current)}.`
 }

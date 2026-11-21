@@ -33,7 +33,7 @@ export function priceValueOption(i: PriceValueInput) {
   const { min, max, step } = niceBounds(lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad, 4)
   const top = 12, bottom = 24
   const px = (v: number) => ((max - v) / (max - min)) * (height - top - bottom)
-  const yours = compact ? 'You' : `Your ${label}`
+  const yours = compact ? (label.startsWith('Your') ? 'You' : 'Mosa') : label
   const defs: { v: number; text: string; color: string; style: 'solid' | 'dashed' | 'dotted'; width?: number }[] = [
     { v: sv.bull, text: `Bull ${fmtUsd(sv.bull, 0)}`, color: valueColor(sv.bull, price, t), style: 'dashed' },
     { v: sv.base, text: `Base ${fmtUsd(sv.base, 0)}`, color: valueColor(sv.base, price, t), style: 'solid' },
@@ -163,7 +163,7 @@ export function histogramOption({ t, r, compact }: { t: ChartTheme; r: HistInput
   const px = (v: number) => ((v - lo) / (hi - lo)) * plotW
   const labelled = [
     { v: r.percentiles.p50, text: `Median ${fmtUsd(r.percentiles.p50, 0)}`, color: t.muted, style: 'dashed' as const },
-    { v: r.current_value, text: `DCF ${fmtUsd(r.current_value, 0)}`, color: t.accent, style: 'solid' as const },
+    { v: r.current_value, text: `Current inputs ${fmtUsd(r.current_value, 0)}`, color: t.accent, style: 'solid' as const },
     ...(r.price != null && inside(r.price) ? [{ v: r.price, text: `Price ${fmtUsd(r.price, 0)}`, color: t.text, style: 'solid' as const }] : []),
   ].filter((d) => inside(d.v))
   const dx = spreadLabels(labelled.map((d) => px(d.v)), compact ? 70 : 84)
@@ -233,7 +233,7 @@ export function tornadoOption({ t, rows: raw, current, compact }: { t: ChartThem
       { id: 'low', name: 'Input low', type: 'bar', stack: 's', barWidth: 16, itemStyle: { color: t['chart-line'], opacity: 0.85 }, data: rows.map((x) => x.left) },
       {
         id: 'high', name: 'Input high', type: 'bar', stack: 's', barWidth: 16, itemStyle: { color: t.accent, opacity: 0.85 }, data: rows.map((x) => x.right),
-        markLine: { symbol: 'none', silent: true, data: [refLine('xAxis', current, `DCF ${fmtUsd(current, 0)}`, t.accent, 'solid', { position: 'start' })] },
+        markLine: { symbol: 'none', silent: true, data: [refLine('xAxis', current, `Current inputs ${fmtUsd(current, 0)}`, t.accent, 'solid', { position: 'start' })] },
       },
     ],
   }

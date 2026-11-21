@@ -11,7 +11,7 @@ beforeEach(() => sessionStorage.clear())
 afterEach(cleanup)
 
 const vm = (value: number, price: number, ticker = 'TEST'): SummaryVM => ({
-  ticker, name: 'Test Co', sector: '', industry: '', asOf: '2026-11-20', price, model: 'fcff', value, valueName: 'Base value',
+  ticker, name: 'Test Co', sector: '', industry: '', asOf: '2026-11-20', price, model: 'fcff', value, valueName: 'Mosa value',
   bear: value * 0.7, bull: value * 1.3, sentence: null, drivers: [],
   verdict: { kind: 'fair', mos: 1 - price / value, upside: value / price - 1, low: false, reasons: [] },
 } as SummaryVM)

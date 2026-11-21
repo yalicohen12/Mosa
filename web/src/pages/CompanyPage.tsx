@@ -134,10 +134,10 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
         : <><CompanyHeader company={company} result={val.data} notes={notes} invalid={isInputError(val.error)} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <FreshnessStrip company={company} />
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<><WatchButton ticker={company.ticker} /><CopyLink /></>}>
-        {summary && <SummaryTab vm={vm} notes={notes} model="fcff" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useAssumptions.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /><ValuationFileCard ticker={company.ticker} model="fcff" assumptions={live} onLoad={useAssumptions.getState().load} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} />} />}
+        {summary && <SummaryTab vm={vm} notes={notes} model="fcff" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useAssumptions.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /><ValuationFileCard ticker={company.ticker} model="fcff" assumptions={live} onLoad={useAssumptions.getState().load} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />} />}
         {tab === 'overview' && (
           <div className="flex flex-col gap-3.5">
-            <PriceValueChart company={company} live={val.data?.value_per_share} />
+            <PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />
             <EarningsPowerCard result={val.data} />
           </div>
         )}
@@ -151,7 +151,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
           <AssumptionsLayout vm={vm} panel={<AssumptionPanel company={company} result={val.data} errors={errs} />}>
             <ResultsCol stale={val.stale}>
               {val.error && <ComputeErrorAlert error={val.error} hasLast={!!val.data} onRetry={val.retry} />}
-              <PriceValueChart company={company} live={val.data?.value_per_share} />
+              <PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />
               {!val.data && !val.error && <Loading skeleton="results">Computing…</Loading>}
               {val.data && <>
                 <ValuationSummary r={val.data} />
@@ -195,8 +195,8 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
         : <><RIHeader company={company} result={val.data} notes={notes} invalid={isInputError(val.error)} /><ReliabilityBanner reliability={company.reliability} /><WarningsPanel notes={notes} /></>}
       <FreshnessStrip company={company} />
       <Tabs base={`/c/${company.ticker}`} tabs={tabs} active={tab} extra={<><WatchButton ticker={company.ticker} /><CopyLink /></>}>
-        {summary && <SummaryTab vm={vm} notes={notes} model="ri" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useRI.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /><ValuationFileCard ticker={company.ticker} model="ri" assumptions={live} onLoad={useRI.getState().load} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label="RI" />} />}
-        {tab === 'overview' && <div className="flex flex-col gap-3.5"><PriceValueChart company={company} live={val.data?.value_per_share} label="RI" /><RIHistoryChart company={company} /></div>}
+        {summary && <SummaryTab vm={vm} notes={notes} model="ri" live={live} snapshots={<><SavedScenariosCard ticker={company.ticker} assumptions={live} onLoad={useRI.getState().load} /><SnapshotsCard ticker={company.ticker} assumptions={live} /><ValuationFileCard ticker={company.ticker} model="ri" assumptions={live} onLoad={useRI.getState().load} /></>} chart={<PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />} />}
+        {tab === 'overview' && <div className="flex flex-col gap-3.5"><PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} /><RIHistoryChart company={company} /></div>}
         <Suspense fallback={<Loading skeleton="tab">Loading tab…</Loading>}>
           {tab === 'rel' && <RelativeTab company={company} />}
           {tab === 'financials' && <FinancialsTab ticker={company.ticker} />}
@@ -206,7 +206,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
           <AssumptionsLayout vm={vm} panel={<RIPanel company={company} errors={errs} />}>
             <ResultsCol stale={val.stale}>
               {val.error && <ComputeErrorAlert error={val.error} hasLast={!!val.data} onRetry={val.retry} />}
-              <PriceValueChart company={company} live={val.data?.value_per_share} label="RI" />
+              <PriceValueChart company={company} live={val.data?.value_per_share} label={vm.valueName} />
               <RIHistoryChart company={company} />
               {!val.data && !val.error && <Loading>Computing…</Loading>}
               {val.data && live && <>

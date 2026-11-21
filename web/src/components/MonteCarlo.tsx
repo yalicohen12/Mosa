@@ -133,7 +133,7 @@ function PercentileTable({ r }: { r: MCResult }) {
     ...Object.entries(r.percentiles).map(([k, v]) => ({ label: k.toUpperCase(), v, kind: '' })),
     { label: 'Mean', v: r.mean, kind: 'mean' },
     ...(r.price != null ? [{ label: 'Market price', v: r.price, kind: 'mark' }] : []),
-    { label: 'Your DCF value', v: r.current_value, kind: 'mark accent' },
+    { label: 'Value at current inputs', v: r.current_value, kind: 'mark accent' },
   ].sort((x, y) => x.v - y.v)
   return (
     <Card>
@@ -160,7 +160,7 @@ function Histogram({ r }: { r: MCResult }) {
     <ChartFrame
       chartRef={ref} option={option} height={chartHeight(compact)} status={r.histogram.counts.some((c) => c > 0) ? 'ready' : 'empty'} message="No draws to show."
       title="Histogram" sub={`${r.n.toLocaleString()} draws · blue = value above the price, orange = below · dashed median${beyond ? ` · price ${fmtUsd(r.price, 0)} lies beyond the right edge (P99)` : ''}`}
-      aria={`Histogram of ${r.n} simulated values per share: median ${fmtUsd(r.percentiles.p50, 0)}, ${fmtPct(r.prob_above_price, 0)} of draws above the price${r.price != null ? ` of ${fmtUsd(r.price, 0)}` : ''}, DCF value ${fmtUsd(r.current_value, 0)}`}
+      aria={`Histogram of ${r.n} simulated values per share: median ${fmtUsd(r.percentiles.p50, 0)}, ${fmtPct(r.prob_above_price, 0)} of draws above the price${r.price != null ? ` of ${fmtUsd(r.price, 0)}` : ''}, value at current inputs ${fmtUsd(r.current_value, 0)}`}
       summary={<>Median {fmtUsd(r.percentiles.p50, 0)}; 90% of draws between {fmtUsd(r.percentiles.p5, 0)} and {fmtUsd(r.percentiles.p95, 0)}{r.prob_above_price != null && <>; {fmtPct(r.prob_above_price, 0)} above the price</>}.</>}
       table={{
         caption: 'Simulated value per share by bin', head: ['Value per share', 'Draws', 'Share of draws'],

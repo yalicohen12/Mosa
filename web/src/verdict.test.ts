@@ -42,13 +42,13 @@ describe('reliability', () => {
 describe('explain', () => {
   const impl = { noun: 'year-one revenue growth', implied: 0.2, current: 0.09 }
   it('premium with the market-implied clause', () => {
-    expect(explain(347.86, 199.63, 'our base value', impl)).toBe('At $347.86 the price is 74% above our base value of $199.63; the market is pricing in about 20% year-one revenue growth vs our 9%.')
+    expect(explain(347.86, 199.63, "Mosa's value", impl)).toBe("At $347.86 the price is 74% above Mosa's value of $199.63; the market is pricing in about 20% year-one revenue growth vs Mosa's 9%.")
   })
   it('discount, user value, no reverse solve', () => {
     expect(explain(75, 100, 'your value')).toBe('At $75.00 the price is 25% below your value of $100.00.')
     expect(explain(75, 100, 'your value', impl)).toContain('vs your 9%')
   })
-  it('about equal', () => expect(explain(100.4, 100, 'our base value')).toContain('about equal to'))
+  it('about equal', () => expect(explain(100.4, 100, "Mosa's value")).toContain('about equal to'))
 })
 
 describe('value colours use the verdict bands', () => {

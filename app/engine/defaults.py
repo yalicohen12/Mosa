@@ -4,8 +4,7 @@ from __future__ import annotations
 import statistics
 from dataclasses import dataclass
 
-from app.data.models import Fundamentals, PeriodData
-from app.data.normalize import build_ttm
+from app.engine.fundamentals import Fundamentals, PeriodData, build_ttm
 from app.engine.inputs import BaseInputs
 from app.engine.schemas import LIMITS, MIN_SPREAD, Assumptions, ScenarioSet
 

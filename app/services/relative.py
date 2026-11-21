@@ -6,11 +6,12 @@ from dataclasses import dataclass
 from app.core.cache import TTLCache
 from app.core.errors import InvalidData, InvalidInput
 from app.data import multiples
-from app.data.errors import DataError
+from app.data.errors import DataError, Unsupported
 from app.data.models import PriceHistory
 from app.engine import relative
 from app.engine import residual_income as ri_eng
 from app.engine.dcf import value
+from app.engine.errors import Unsupported as EngineUnsupported
 from app.engine.inputs import base_from_fundamentals, ttm_metrics
 from app.engine.ri_defaults import ri_base_from_financials
 from app.engine.schemas import Assumptions
@@ -129,6 +130,8 @@ class RelativeService:
             return self._cache.get(t, lambda: self._build_ri(t) if ri else self._build(t))
         except DataError:
             raise  # data errors (incl. Unsupported, also a ValueError) keep their 404/503 mapping
+        except EngineUnsupported as e:  # raised by the engine (no revenue / shares): same 404 'unsupported' as the data layer's
+            raise Unsupported(e.message) from e
         except ValueError as e:  # unusable data is a 422
             raise InvalidData(str(e)) from e
 

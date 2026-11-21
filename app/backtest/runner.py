@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.backtest.pit import PriceSeries, beta_as_of, facts_as_of, value_on
-from app.data.errors import NoFinancials, Unsupported
+from app.data.errors import NoFinancials
+from app.engine.errors import Unsupported
 from app.data.normalize import normalize
 from app.engine import montecarlo
 from app.engine.dcf import value

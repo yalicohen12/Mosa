@@ -1,8 +1,8 @@
 """Layer contract (ADR 019): Controller -> Service -> Repository, checked on every test run.
 
 A plain AST scan instead of a linter dependency: it runs in the existing pytest job, covers lazy imports inside
-functions, and the rules sit next to their reasons. app/container.py is the composition root and may import anything;
-the engine's own boundary is tracked separately (#243)."""
+functions, and the rules sit next to their reasons. app/container.py is the composition root and may import anything.
+The engine is Apache-2.0 while the rest is AGPL (ADR 014), so it must not import any other part of Mosa (#243)."""
 import ast
 import sys
 from pathlib import Path
@@ -22,6 +22,8 @@ RULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "services": (WEB + ("app.api", "app.container", "sqlite3", "httpx", "yfinance", "app.core.db") + DATA_IO, ()),
     "repositories": (WEB + ("app.api", "app.services", "app.container"), ()),
     "core": (WEB[1:] + ("app.api", "app.services", "app.repositories", "app.container"), ()),
+    # self-contained so it can be reused outside Mosa under its own licence: only itself, numpy/scipy/pydantic and stdlib
+    "engine": (("app", "fastapi", "starlette", "httpx", "yfinance", "sqlite3", "pandas"), ("app.engine",)),
 }
 
 
@@ -63,3 +65,22 @@ def test_contract_catches_a_violation(tmp_path, monkeypatch):
     monkeypatch.setattr(sys.modules[__name__], "APP", fake)
     assert violations("services") == ["app/services/bad.py:1 imports fastapi", "app/services/bad.py:1 imports fastapi.HTTPException",
                                       "app/services/bad.py:2 imports app.data.prices"]
+
+
+def test_engine_rule_catches_an_import_from_the_data_layer(tmp_path, monkeypatch):
+    fake = tmp_path / "app"
+    (fake / "engine").mkdir(parents=True)
+    (fake / "engine" / "bad.py").write_text("from app.data.models import Fundamentals\nfrom app.engine.schemas import LIMITS\n")
+    monkeypatch.setattr(sys.modules[__name__], "APP", fake)
+    assert violations("engine") == ["app/engine/bad.py:1 imports app.data.models", "app/engine/bad.py:1 imports app.data.models.Fundamentals"]
+
+
+def test_engine_types_are_the_data_layer_types():
+    # one class each, re-exported: pydantic models and except clauses must not see two copies
+    from app.data import errors as data_errors
+    from app.data import models
+    from app.engine import errors as engine_errors
+    from app.engine import fundamentals
+    assert models.Fundamentals is fundamentals.Fundamentals and models.PeriodData is fundamentals.PeriodData
+    e = data_errors.Unsupported("x")
+    assert isinstance(e, engine_errors.Unsupported) and isinstance(e, data_errors.NoFinancials) and e.code == "unsupported"

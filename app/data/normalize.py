@@ -7,6 +7,7 @@ from typing import NamedTuple
 
 from app.data.errors import NoFinancials
 from app.data.models import (BalanceSheet, CashFlow, FinPeriod, Financials, Flag, Fundamentals, IncomeStmt, Period, PeriodData, Quality)
+from app.engine.fundamentals import build_ttm  # noqa: F401  (re-exported: app.data.multiples)
 
 FORMS = {"10-K", "10-K/A", "10-Q", "10-Q/A"}
 FORM_RANK = {"10-K/A": 3, "10-K": 2, "10-Q/A": 1, "10-Q": 0}
@@ -428,23 +429,6 @@ def build_quarterly(ctx: _Ctx, fys) -> list[PeriodData]:
             if approx:
                 ctx.flags.append(Flag(code="q4_shares_approx", period=ends[k], message="Q4 weighted shares approximated"))
     return out[-40:]
-
-
-def build_ttm(quarterly: list[PeriodData]) -> PeriodData | None:
-    q = quarterly[-4:]
-    if len(q) < 4 or any(not 75 <= (b.period.end - a.period.end).days <= 105 for a, b in zip(q, q[1:])):
-        return None
-    add = lambda objs, f: None if any(getattr(o, f) is None for o in objs) else sum(getattr(o, f) for o in objs)  # noqa: E731
-    inc = [p.income for p in q]
-    cf = [p.cashflow for p in q]
-    income = IncomeStmt(**{f: add(inc, f) for f in IncomeStmt.model_fields if f != "diluted_shares"})
-    shares = [i.diluted_shares for i in inc]
-    income.diluted_shares = sum(shares) / 4 if all(s is not None for s in shares) else None
-    cash = CashFlow(cfo=add(cf, "cfo"), capex=add(cf, "capex"), fcf=add(cf, "fcf"))
-    last = q[-1].period
-    return PeriodData(period=Period(start=q[0].period.start, end=last.end, kind="Q", fiscal_year=last.fiscal_year,
-                                    fiscal_quarter=last.fiscal_quarter, filed=last.filed, first_filed=last.first_filed, derived=True),
-                      income=income, balance=q[-1].balance, cashflow=cash)
 
 
 SHARE_TAGS = ("WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic")

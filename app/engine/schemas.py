@@ -112,6 +112,9 @@ class TerminalInfo(BaseModel):
     implied_growth: float | None
     pv_tv: float
     tv_share_of_ev: float | None
+    # return on new capital the terminal year implies: g x NOPAT(N+1) / net reinvestment(N+1). None when growth is
+    # "free" (net reinvestment <= 0 with g > 0, i.e. unbounded), when NOPAT is not positive, or for exit multiples.
+    implied_ronic: float | None = None
 
 
 class Bridge(BaseModel):

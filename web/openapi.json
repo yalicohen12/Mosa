@@ -4626,6 +4626,17 @@
             ],
             "title": "Implied Growth"
           },
+          "implied_ronic": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implied Ronic"
+          },
           "method": {
             "title": "Method",
             "type": "string"

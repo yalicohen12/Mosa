@@ -197,6 +197,12 @@ def value(base: BaseInputs, a: Assumptions, *, reverse: bool = True, as_of: date
         sbc_addback=a.sbc_pct_rev * revT if a.sbc_treatment == "addback" else 0.0, fcff=g("fcff_terminal"),
         discount_period=None, discount_factor=None, pv_fcff=None)  # the terminal PV is terminal.pv_tv
     vps, eq, ev = g("value_per_share"), g("equity"), g("ev")
+    implied_ronic = None
+    wt = a.wacc + a.terminal_wacc_delta  # terminal-stage discount rate
+    if a.terminal_method == "gordon" and term_row.nopat > 0:
+        reinvest = term_row.capex - term_row.da + term_row.delta_nwc
+        if reinvest > 0 and a.terminal_growth != 0:
+            implied_ronic = a.terminal_growth * term_row.nopat / reinvest
     tvg = g("tv_gordon")
     warnings = list(base.warnings)
     share = g("tv_share")
@@ -213,6 +219,13 @@ def value(base: BaseInputs, a: Assumptions, *, reverse: bool = True, as_of: date
             warnings.append("WACC is within 0.5 pt of terminal growth (only used for the implied-growth cross-check)")
         if a.terminal_growth > a.risk_free:
             warnings.append("terminal_growth exceeds the risk-free rate (cross-check only)")
+    if a.terminal_method == "gordon" and term_row.nopat > 0 and a.terminal_growth > 0:
+        if implied_ronic is None:
+            warnings.append(f"Terminal growth of {a.terminal_growth:.1%} comes with no net reinvestment: the terminal value assumes growth is free "
+                            "(an unbounded return on new capital); set a terminal ROIC to charge for it")
+        elif implied_ronic > 3 * wt:
+            warnings.append(f"Terminal year implies a {implied_ronic:.0%} return on new capital, over 3x the {wt:.1%} discount rate: "
+                            "growth is nearly free in the terminal value; consider a lower terminal ROIC")
     if a.wacc < 0.06 and a.wacc_override is None:
         warnings.append("Computed WACC is below 6%; consider a higher discount rate")
     price = base.price
@@ -221,7 +234,8 @@ def value(base: BaseInputs, a: Assumptions, *, reverse: bool = True, as_of: date
         forecast=rows, forecast_terminal=term_row, sum_pv_fcff=g("sum_pv"),
         terminal=TerminalInfo(method=a.terminal_method, tv_gordon=_finite(tvg), tv_exit=g("tv_exit"), tv_used=g("tv_used"),
                               implied_exit_multiple=_finite(g("implied_exit_multiple")), implied_growth=_finite(g("implied_growth")),
-                              pv_tv=g("pv_tv"), tv_share_of_ev=_finite(share) if abs(ev) > 1e-9 else None),
+                              pv_tv=g("pv_tv"), tv_share_of_ev=_finite(share) if abs(ev) > 1e-9 else None,
+                              implied_ronic=_finite(implied_ronic) if implied_ronic is not None else None),
         enterprise_value=ev,
         bridge=Bridge(debt=base.debt, leases=base.leases, minorities=base.minorities, preferred=base.preferred,
                       cash_and_investments=base.cash, equity_investments=base.equity_investments,

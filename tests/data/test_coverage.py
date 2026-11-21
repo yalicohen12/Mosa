@@ -100,3 +100,11 @@ def test_da_components_for_filers_without_combined_tag():
         a = f.annual[-1].income
         assert "da_components" in codes(f) and "da_partial" not in codes(f), t
         assert 0.05 < a.da / a.revenue < 0.30, (t, a.da, a.revenue)
+
+
+def test_history_split_adjusted():
+    # #293: years only ever filed before a split are restated to today's basis (AAPL 4:1 2020, NVDA 4:1 + 10:1)
+    for t in ["AAPL", "NVDA"]:
+        f = service.get_fundamentals(t)
+        s = [p.income.diluted_shares for p in f.annual if p.income.diluted_shares]
+        assert max(s) / min(s) < 1.6, (t, s)

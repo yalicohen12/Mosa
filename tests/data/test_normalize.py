@@ -214,3 +214,25 @@ def test_antidilutive_securities_warning():
     small = normalize(mk([shares, fact(anti[1], [r("2024-01-01", "2024-12-31", 1e6, "2025-02-01")], unit="shares")]),
                       ticker="T", cik=1, today=date(2025, 6, 1))
     assert not [x for x in base_from_fundamentals(small.model_copy(update={"shares_outstanding": 100e6}), 10.0).warnings if "anti-dilutive" in x]
+
+
+def _sh(rows):
+    return fact("WeightedAverageNumberOfDilutedSharesOutstanding", rows, unit="shares")
+
+
+def test_split_inferred_from_restated_comparatives_and_applied_to_older_years():
+    # FY2023 first filed as 100 (2024-02), restated as 400 in the 2025 10-K after a 4:1 split; FY2022 only ever filed pre-split
+    shares = _sh([r("2022-01-01", "2022-12-31", 98, "2023-02-01"), r("2023-01-01", "2023-12-31", 100, "2024-02-01"),
+                  r("2023-01-01", "2023-12-31", 400, "2025-02-01"), r("2024-01-01", "2024-12-31", 410, "2025-02-01")])
+    rev = fact("Revenues", [r(f"{y}-01-01", f"{y}-12-31", 1000, f"{y + 1}-02-01") for y in (2022, 2023, 2024)])
+    f = normalize(build([rev, shares]), ticker="T", cik=1, today=date(2025, 6, 1))
+    by = {p.period.fiscal_year: p for p in f.annual}
+    assert by[2022].income.diluted_shares == 392 and by[2023].income.diluted_shares == 400 and by[2024].income.diluted_shares == 410
+    assert by[2022].period.shares_filed == date(2025, 2, 1)  # moved to the restated basis: price-split logic must not reapply it
+    assert any(x.code == "split_adjusted" and x.period == date(2022, 12, 31) for x in f.quality.flags)
+
+
+def test_split_ratio_detection():
+    from app.data.normalize import _nice_ratio
+    assert _nice_ratio(4.0002) == 4 and _nice_ratio(10.0) == 10 and _nice_ratio(1.5) == 1.5 and _nice_ratio(0.1) == 0.1
+    assert _nice_ratio(1.0015) is None and _nice_ratio(1.2) is None and _nice_ratio(3.3) is None and _nice_ratio(1000.0) is None

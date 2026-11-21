@@ -64,6 +64,10 @@ export interface Bridge {
   minorities: number
   preferred: number
   cash_and_investments: number
+  /** Equity-method stakes at book, added to equity (absent in older responses). */
+  equity_investments?: number
+  /** Net pension and retiree-medical liability x (1 - tax rate), deducted (absent in older responses). */
+  pension_deficit_after_tax?: number
   net_adjustments: number
 }
 export interface ReverseSolve {

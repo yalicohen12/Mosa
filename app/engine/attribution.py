@@ -44,7 +44,8 @@ class Attribution(Generic[B, M]):
 
 DCF_GROUPS: Sequence[Group] = (
     Group("fundamentals", "Revenue base (new filings)", base_fields=("revenue_ttm", "fiscal_year_end")),
-    Group("net_debt", "Debt, leases and cash", base_fields=("debt", "leases", "minorities", "preferred", "cash")),
+    Group("net_debt", "Debt, leases and cash", base_fields=("debt", "leases", "minorities", "preferred", "cash",
+                                                                       "equity_investments", "pension_deficit")),
     Group("shares", "Share count", base_fields=("diluted_shares",)),
     Group("macro", "Risk-free rate and equity risk premium", assumption_fields=("risk_free", "equity_risk_premium")),
 )

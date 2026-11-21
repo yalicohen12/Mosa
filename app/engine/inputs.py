@@ -22,6 +22,8 @@ class BaseInputs:  # $M / M shares
     warnings: tuple[str, ...] = ()
     # Dispersion of the company's own reported history (population sd over the annual periods, >= 3 observations);
     # None when the history is too short. Used to size Monte Carlo widths (ADR 023).
+    equity_investments: float = 0.0  # equity-method stakes at book: their income is outside EBIT, so add them to equity
+    pension_deficit: float = 0.0     # pre-tax net pension + retiree-medical liability (>= 0); the engine deducts it after tax
     growth_vol: float | None = None   # annual revenue growth
     margin_vol: float | None = None   # annual EBIT margin
 
@@ -59,10 +61,19 @@ def base_from_fundamentals(f: Fundamentals, price: float | None, splits=(), mark
         if v is None:
             warn.append(f"{field} missing; treated as 0")
     growth_vol, margin_vol = history_vol(f)
+    fy_bal = f.annual[-1].balance if f.annual else None
+
+    def latest(field: str) -> float:  # quarter balance first; pension items are usually reported only in the 10-K
+        v = getattr(b, field)
+        if v is None and fy_bal is not None:
+            v = getattr(fy_bal, field)
+        return v or 0.0
     return BaseInputs(
         growth_vol=growth_vol, margin_vol=margin_vol,
+        equity_investments=latest("equity_investments") / 1e6,
+        pension_deficit=max(0.0, latest("pension_net_liability")) / 1e6,
         revenue_ttm=ttm.income.revenue / 1e6, fiscal_year_end=(f.annual[-1].period.end.year if f.annual else ttm.period.end.year),
-        debt=(b.total_debt or 0.0) / 1e6, leases=leases / 1e6, minorities=(b.nci or 0.0) / 1e6, preferred=0.0,
+        debt=(b.total_debt or 0.0) / 1e6, leases=leases / 1e6, minorities=(b.nci or 0.0) / 1e6, preferred=latest("preferred") / 1e6,
         cash=(b.cash_and_investments or 0.0) / 1e6, diluted_shares=sh / 1e6, price=price, ticker=f.ticker, warnings=tuple(warn))
 
 

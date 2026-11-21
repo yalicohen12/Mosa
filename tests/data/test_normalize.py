@@ -177,3 +177,25 @@ def test_combined_da_tag_wins_and_depreciation_alone_is_partial():
     assert f.annual[-1].income.da == 40 and not any(x.code.startswith("da_") for x in f.quality.flags)
     g = normalize(mk([_fy("Depreciation", 30)]), ticker="T", cik=1, today=date(2025, 6, 1))
     assert g.annual[-1].income.da == 30 and any(x.code == "da_partial" for x in g.quality.flags)
+
+
+def test_bridge_balance_items():
+    bal = [INST("PreferredStockValue", [("2024-12-31", 300)]), INST("EquityMethodInvestments", [("2024-12-31", 400)]),
+           INST("DefinedBenefitPensionPlanLiabilitiesNoncurrent", [("2024-12-31", 900)]),
+           INST("OtherPostretirementDefinedBenefitPlanLiabilitiesNoncurrent", [("2024-12-31", 300)]),
+           INST("DefinedBenefitPlanAssetsForPlanBenefitsNoncurrent", [("2024-12-31", 200)])]
+    f = normalize(mk(bal), ticker="T", cik=1, today=date(2025, 6, 1))
+    b = f.annual[-1].balance
+    assert (b.preferred, b.equity_investments, b.pension_net_liability) == (300, 400, 1000)  # 900 + 300 - 200
+    from app.engine.inputs import base_from_fundamentals
+    base = base_from_fundamentals(f.model_copy(update={"shares_outstanding": 1e6}), 10.0)
+    assert base.preferred == 300 / 1e6 and base.equity_investments == 400 / 1e6 and base.pension_deficit == 1000 / 1e6
+
+
+def test_pension_liability_tag_precedence():
+    combined = [INST("PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent", [("2024-12-31", 700)]),
+                INST("DefinedBenefitPensionPlanLiabilitiesNoncurrent", [("2024-12-31", 500)])]  # component of the combined line
+    assert normalize(mk(combined), ticker="T", cik=1, today=date(2025, 6, 1)).annual[-1].balance.pension_net_liability == 700
+    funded_only = [INST("DefinedBenefitPlanFundedStatusOfPlan", [("2024-12-31", -250)])]
+    assert normalize(mk(funded_only), ticker="T", cik=1, today=date(2025, 6, 1)).annual[-1].balance.pension_net_liability == 250
+    assert normalize(mk(), ticker="T", cik=1, today=date(2025, 6, 1)).annual[-1].balance.pension_net_liability is None

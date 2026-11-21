@@ -37,7 +37,10 @@ export interface Pieces {
 }
 
 // The old summary/overview/dcf routes all land on Valuation, so existing links keep working.
-const VIEWS = [['val', 'Valuation', 'summary'], ['mc', 'Monte Carlo', 'mc'], ['rel', 'Relative', 'rel'], ['financials', 'Financials', 'financials'], ['quality', 'Quality', 'quality']] as const
+const GROUPS = [
+  ['Valuation', [['val', 'Valuation', 'summary'], ['mc', 'Monte Carlo', 'mc'], ['rel', 'Relative', 'rel']]],
+  ['Company', [['financials', 'Financials', 'financials'], ['quality', 'Quality', 'quality']]],
+] as const
 const viewOf = (tab: string) => (['mc', 'rel', 'financials', 'quality'].includes(tab) ? tab : 'val')
 
 const Tile = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -51,14 +54,14 @@ function Valuation(p: Pieces) {
   const nm = vm.verdict.kind === 'nm'
   return (
     <div className="flex min-w-0 flex-col gap-3.5">
-      <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 min-[900px]:grid-cols-[repeat(4,minmax(0,1fr))]">
+      <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3">
         <Tile label={vm.valueName}>{fmtUsd(vm.value)}</Tile>
         <Tile label="Price">{fmtUsd(vm.price)}</Tile>
         <Tile label="Margin of safety">{nm ? '–' : fmtSignedPct(vm.verdict.mos, 0)}</Tile>
-        <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-card px-3.5 py-2.5 min-[900px]:col-span-1">
-          <VerdictChip kind={vm.verdict.kind} className="px-3 py-1 text-base" />
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1">{p.heroControls}</div>
-        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <VerdictChip kind={vm.verdict.kind} className="px-3 py-1 text-base" />
+        {p.heroControls}
       </div>
       {vm.sentence && <p className="m-0 text-sm text-muted-foreground">{vm.sentence}</p>}
       {p.freshness}
@@ -94,9 +97,7 @@ export function Workspace(p: Pieces) {
           </aside>
         </div>
       ))
-    : view === 'mc'
-      ? <AssumptionsLayout vm={p.vm} panel={p.panel}><div className="flex min-w-0 flex-col gap-3.5">{p.heavyView}</div></AssumptionsLayout>
-      : <div className="flex min-w-0 flex-col gap-3.5">{p.heavyView}</div>
+    : <div className="flex min-w-0 flex-col gap-3.5">{p.heavyView}</div>
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 min-[1100px]:grid-cols-[176px_minmax(0,1fr)]">
       <nav aria-label="Valuation views" className="flex flex-col gap-3 min-[1100px]:sticky min-[1100px]:top-3">
@@ -110,17 +111,24 @@ export function Workspace(p: Pieces) {
           </dl>
           <VerdictChip kind={p.vm.verdict.kind} className="mt-2.5 px-2 py-0.5 text-xs" />
         </div>
-        <ul className="m-0 flex list-none gap-1 overflow-x-auto p-0 min-[1100px]:flex-col">
-          {VIEWS.map(([id, label, to]) => (
-            <li key={id}>
-              <Link to={{ pathname: `/c/${p.ticker}/${to}`, search }} aria-current={view === id ? 'page' : undefined}
-                className={cn('block whitespace-nowrap rounded-md border px-3 py-2 text-sm no-underline outline-ring focus-visible:outline-2',
-                  view === id ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'border-transparent text-foreground hover:bg-accent')}>
-                {label}
-              </Link>
-            </li>
+        <div className="flex gap-4 overflow-x-auto min-[1100px]:flex-col min-[1100px]:gap-3">
+          {GROUPS.map(([group, items]) => (
+            <div key={group} className="min-w-0">
+              <h2 className="mb-1 hidden px-3 text-[.68rem] font-semibold uppercase tracking-widest text-muted-foreground min-[1100px]:block">{group}</h2>
+              <ul className="m-0 flex list-none gap-1 p-0 min-[1100px]:flex-col">
+                {items.map(([id, label, to]) => (
+                  <li key={id}>
+                    <Link to={{ pathname: `/c/${p.ticker}/${to}`, search }} aria-current={view === id ? 'page' : undefined}
+                      className={cn('block whitespace-nowrap rounded-md border px-3 py-2 text-sm no-underline outline-ring focus-visible:outline-2',
+                        view === id ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'border-transparent text-foreground hover:bg-accent')}>
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
         <div className="flex flex-wrap items-center gap-1">{p.toolbar}</div>
       </nav>
       <div className="min-w-0">{main}</div>

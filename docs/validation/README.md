@@ -21,3 +21,5 @@ Reports: see the dated files in this folder.
 
 ## Point-in-time backtest
 The harness above checks today's values. [backtest-method.md](backtest-method.md) checks the past: it values the 2013 largest US filers at each year-end 2014–2020 with only the filings, prices and rates available then, and compares the values with the price and the next 1/3/5 years' returns versus SPY (`python -m app.jobs.backtest`). Results: `backtest-<date>.md`. Candidate default rules are compared on the same harness with `scripts/backtest_candidates.py`; see [backtest-defaults-candidates-2026-11-21.md](backtest-defaults-candidates-2026-11-21.md). Calibration of P(value > price) from these CSVs: [../research/calibration.md](../research/calibration.md) (`scripts/calibration_study.py`).
+
+Defaults review against the backtest: [defaults-review-2026-11-21.md](defaults-review-2026-11-21.md).

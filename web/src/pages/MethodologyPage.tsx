@@ -4,7 +4,7 @@ import { Footer } from '../components/Shell'
 import { fmtSignedPct } from '../format'
 import { useDocTitle } from '../hooks'
 import { DISCLAIMER } from '../legal/disclaimer'
-import { MOS_OVERVALUED, MOS_UNDERVALUED } from '../verdictConfig'
+import { DEFAULT_MOS_OVERVALUED, DEFAULT_MOS_UNDERVALUED } from '../verdictConfig'
 
 const Section = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => (
   <section aria-labelledby={id} className="mt-7">
@@ -78,7 +78,7 @@ export default function MethodologyPage() {
 
         <Section id="m-verdict" title="Margin of safety and the verdict">
           <p>One number is Mosa&apos;s value: the DCF (or residual-income) value of the inputs on screen. It is called &ldquo;Mosa value&rdquo; with the default inputs and &ldquo;Your value&rdquo; once you edit them, and the header, Summary, chart line and verdict all use it. Other figures are named for what they are: the bear, base and bull scenario values, the scenario-weighted value, the Relative tab&apos;s DCF + multiples mix, and the Monte Carlo median.</p>
-          <p>Margin of safety = 1 − price ÷ value. By default a company is shown as Undervalued at {fmtSignedPct(MOS_UNDERVALUED, 0)} or more, Overvalued at {fmtSignedPct(MOS_OVERVALUED, 0).replace('-', '−')} or less, and Fair in between. These are display thresholds for orientation, not buy or sell signals. When data quality is low, the verdict is marked low-confidence or withheld.</p>
+          <p>Margin of safety = 1 − price ÷ value. By default a company is shown as Undervalued at {fmtSignedPct(DEFAULT_MOS_UNDERVALUED, 0)} or more, Overvalued at {fmtSignedPct(DEFAULT_MOS_OVERVALUED, 0).replace('-', '−')} or less, and Fair in between; you can set your own thresholds in <Link to="/settings">Settings</Link>. These are display thresholds for orientation, not buy or sell signals. When data quality is low, the verdict is marked low-confidence or withheld.</p>
         </Section>
 
         <Section id="m-data" title="Data sources and freshness">

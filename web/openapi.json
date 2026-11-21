@@ -5736,6 +5736,61 @@
         "title": "ValuationResult",
         "type": "object"
       },
+      "VerdictThresholds": {
+        "additionalProperties": false,
+        "description": "MoS at or above `mos_undervalued` reads Undervalued; at or below `mos_overvalued`, Overvalued; Fair between.",
+        "properties": {
+          "mos_overvalued": {
+            "default": -0.2,
+            "maximum": 0.0,
+            "minimum": -0.9,
+            "title": "Mos Overvalued",
+            "type": "number"
+          },
+          "mos_undervalued": {
+            "default": 0.2,
+            "maximum": 0.9,
+            "minimum": 0.0,
+            "title": "Mos Undervalued",
+            "type": "number"
+          }
+        },
+        "title": "VerdictThresholds",
+        "type": "object"
+      },
+      "VerdictThresholdsOut": {
+        "properties": {
+          "default_mos_overvalued": {
+            "title": "Default Mos Overvalued",
+            "type": "number"
+          },
+          "default_mos_undervalued": {
+            "title": "Default Mos Undervalued",
+            "type": "number"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "mos_overvalued": {
+            "title": "Mos Overvalued",
+            "type": "number"
+          },
+          "mos_undervalued": {
+            "title": "Mos Undervalued",
+            "type": "number"
+          }
+        },
+        "required": [
+          "mos_undervalued",
+          "mos_overvalued",
+          "is_default",
+          "default_mos_undervalued",
+          "default_mos_overvalued"
+        ],
+        "title": "VerdictThresholdsOut",
+        "type": "object"
+      },
       "WatchRowOut": {
         "properties": {
           "added_at": {
@@ -7252,6 +7307,88 @@
         "summary": "Update Scenario",
         "tags": [
           "scenarios"
+        ]
+      }
+    },
+    "/api/settings/verdict": {
+      "delete": {
+        "description": "Back to the defaults (\u00b120%).",
+        "operationId": "reset_verdict_thresholds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerdictThresholdsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reset Verdict Thresholds",
+        "tags": [
+          "settings"
+        ]
+      },
+      "get": {
+        "description": "Margin-of-safety thresholds for the Undervalued / Fair / Overvalued bands.",
+        "operationId": "get_verdict_thresholds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerdictThresholdsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Verdict Thresholds",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "Store your own thresholds. Undervalued must be above Overvalued; each within \u00b190%.",
+        "operationId": "put_verdict_thresholds",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerdictThresholds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerdictThresholdsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Verdict Thresholds",
+        "tags": [
+          "settings"
         ]
       }
     },

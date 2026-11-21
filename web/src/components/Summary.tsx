@@ -12,7 +12,7 @@ import { isStale, mcKey } from '../mc'
 import { useMC } from '../store'
 import type { SummaryVM } from '../summary'
 import { VERDICT_LABEL, type VerdictKind } from '../verdict'
-import { MOS_OVERVALUED, MOS_UNDERVALUED } from '../verdictConfig'
+import { useThresholds } from '../verdictConfig'
 import { Sub } from './Bits'
 import { METHOD } from '../methodAnchors'
 import { HowLink } from './HowLink'
@@ -39,6 +39,7 @@ const Stat = ({ label, children }: { label: ReactNode; children: ReactNode }) =>
 /** The verdict first: identity, headline value with its verdict, the range, one sentence, the caveat. */
 export function VerdictHero({ vm, notes, controls }: { vm: SummaryVM; notes: Note[]; controls?: ReactNode }) {
   const v = vm.verdict
+  const th = useThresholds()
   const rel = { level: v.kind === 'nm' ? 'unusable' as const : v.low ? 'low' as const : 'ok' as const, reasons: v.reasons }
   return (
     <header id={ANCHOR} className="rounded-[10px] border border-border bg-card px-4 py-4 sm:px-5">
@@ -72,7 +73,7 @@ export function VerdictHero({ vm, notes, controls }: { vm: SummaryVM; notes: Not
           <div className="mt-3"><MosGauge vm={vm} /></div>
           {controls && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">{controls}</div>}
           <p className="mt-3 text-xs text-muted-foreground">
-            Default thresholds on margin of safety (1 − price ÷ value): Undervalued at {fmtSignedPct(MOS_UNDERVALUED, 0)} or more, Overvalued at {fmtSignedPct(MOS_OVERVALUED, 0).replace('-', '−')} or less, otherwise Fair. A model output for orientation, not investment advice.
+            {th.custom ? 'Your' : 'Default'} thresholds on margin of safety (1 − price ÷ value): Undervalued at {fmtSignedPct(th.under, 0)} or more, Overvalued at {fmtSignedPct(th.over, 0).replace('-', '−')} or less, otherwise Fair. A model output for orientation, not investment advice. <Link to="/settings" className="text-primary underline underline-offset-2">Change thresholds</Link>
           </p>
         </>
       )}

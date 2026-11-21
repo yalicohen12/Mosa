@@ -25,6 +25,7 @@ from app.api.models import Health
 from app.api.relative import router as relative_router
 from app.api.routes import router
 from app.api.scenarios import router as scenarios_router
+from app.api.settings import router as settings_router
 from app.api.snapshots import router as snapshots_router
 from app.api.system import router as system_router
 from app.api.valuation_file import router as valuation_file_router
@@ -93,6 +94,7 @@ app.include_router(export_router)
 app.include_router(valuation_file_router)
 app.include_router(system_router)
 app.include_router(events_router)
+app.include_router(settings_router)
 app.mount("/mcp", mcp_mount)
 
 

@@ -1,9 +1,9 @@
-import { bandOfMos, MOS_OVERVALUED, MOS_UNDERVALUED, type Band } from './verdictConfig'
+import { bandOfMos, mosOvervalued, mosUndervalued, type Band } from './verdictConfig'
 
 /** Margin-of-safety gauge geometry and threshold behaviour (#68). Pure, so it is tested without rendering. */
 
 /** Price range in which the verdict is Fair: MoS = 1 - price / value, so price = value × (1 - MoS). */
-export const fairZone = (value: number): [number, number] => [value * (1 - MOS_UNDERVALUED), value * (1 - MOS_OVERVALUED)]
+export const fairZone = (value: number): [number, number] => [value * (1 - mosUndervalued()), value * (1 - mosOvervalued())]
 
 export interface GaugeScale { lo: number; hi: number; x: (v: number) => number }
 /** One axis for bear, bull, value, price and the fair zone, with a little padding; x() returns 0..100 (percent). */
@@ -22,7 +22,7 @@ export const HYSTERESIS = 0.005
 export function stickyBand(mos: number, prev: Band | null): Band {
   const raw = bandOfMos(mos)
   if (prev == null || raw === prev) return raw
-  const near = Math.abs(mos - MOS_UNDERVALUED) < HYSTERESIS || Math.abs(mos - MOS_OVERVALUED) < HYSTERESIS
+  const near = Math.abs(mos - mosUndervalued()) < HYSTERESIS || Math.abs(mos - mosOvervalued()) < HYSTERESIS
   return near ? prev : raw
 }
 

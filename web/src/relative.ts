@@ -49,7 +49,7 @@ export function blendOf(r: { dcf: Range3 | null; relative_value: RelativeReady['
 export function withBlend(r: RelativeReady, w: number): RelativeReady {
   const blended = blendOf(r, w) ?? r.blended  // a ready response always has a DCF side, so this never falls back in practice
   const rest = r.football_field.bars.filter((b) => b.kind !== 'blend')
-  const bars = blended ? [...rest, { label: 'Blended value', kind: 'blend' as const, low: blended.low, mid: blended.mid, high: blended.high }] : rest
+  const bars = blended ? [...rest, { label: 'Mix with multiples', kind: 'blend' as const, low: blended.low, mid: blended.mid, high: blended.high }] : rest
   return { ...r, blended, football_field: { ...r.football_field, bars } }
 }
 

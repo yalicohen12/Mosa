@@ -1,4 +1,4 @@
-import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
+import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
 
 import * as S from './gen/schemas'
 
@@ -155,11 +155,11 @@ export async function getMCDefaults(ticker: string, assumptions: Assumptions | R
   return req(`/api/companies/${encodeURIComponent(ticker)}/montecarlo/defaults`, S.mcDefaultsResponse, post({ assumptions, ...(model === 'ri' && { model }) }, signal))
 }
 
-export async function runMC(ticker: string, body: { model?: Model; assumptions: Assumptions | RIAssumptions; config: MCConfig; n: number; seed: number }, signal?: AbortSignal): Promise<MCResult> {
+export async function runMC(ticker: string, body: { model?: Model; assumptions: Assumptions | RIAssumptions; config: MCConfig; n: number; seed: number; mixture?: { scenarios: ScenarioSet; weights: ScenarioWeights } }, signal?: AbortSignal): Promise<MCResult> {
   if (FIX) {
     await sleep(500)
     const r = check(S.MCResult, (await import(body.model === 'ri' ? '../fixtures/mc-result-ri.json' : '../fixtures/mc-result.json')).default, 'fixture mc-result.json')
-    return { ...r, n: body.n, seed: body.seed, config: body.config }
+    return { ...r, n: body.n, seed: body.seed, config: body.config, mixture: body.mixture ? { weights: body.mixture.weights, counts: { bear: Math.round(body.n * body.mixture.weights.bear), base: Math.round(body.n * body.mixture.weights.base), bull: body.n - Math.round(body.n * body.mixture.weights.bear) - Math.round(body.n * body.mixture.weights.base) } } : null }
   }
   return req(`/api/companies/${encodeURIComponent(ticker)}/montecarlo`, S.mcResponse, post(body, signal))
 }

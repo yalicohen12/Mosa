@@ -6,7 +6,8 @@ import { mcStory } from '../narrative'
 import { useEffect, useMemo, useState } from 'react'
 import type { Model, MCConfig, MCResult, MCVarName, MCVariable, ReverseSolve } from '../api/types'
 import { fmtPct, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
-import { addPair, hasPair, isEdited, isStale, mcKey, mcRun, mcResetAction, MC_VARS, patchVar, removePair, setRho, switchDist } from '../mc'
+import { addPair, hasPair, isEdited, isStale, mcKey, mcRun, mcResetAction, mixWeights, MC_VARS, patchVar, removePair, setRho, switchDist } from '../mc'
+import { useWeights } from '../scenarioWeights'
 import { useAssumptions, useMC, useRI } from '../store'
 import { histogramOption, tornadoOption } from '../charts/options'
 import { useChartTheme, useCompact, useEChart } from '../theme'
@@ -15,6 +16,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -124,6 +126,7 @@ function Headline({ r }: { r: MCResult }) {
         <div><Sub><Term id="percentile">P10 downside</Term></Sub><strong><AnimatedNumber value={p10} format={fmtUsd} /></strong><Sub className="text-[.78rem]">{vs(p10)}</Sub></div>
       </div>
       {mcStory(r) && <p className="mt-3">{mcStory(r)}</p>}
+      {r.mixture && <p className="mt-1.5 text-[.9rem] text-muted-foreground">Scenario mix: {(['bear', 'base', 'bull'] as const).map((k) => `${(r.mixture?.counts[k] ?? 0).toLocaleString('en-US')} ${k}`).join(', ')} draws (weights {(['bear', 'base', 'bull'] as const).map((k) => Math.round((r.mixture?.weights[k] ?? 0) * 100)).join(' / ')}).</p>}
       {r.price_percentile != null && <p className="mt-1.5">The market price sits at the <strong>{Math.round(r.price_percentile * 100)}th percentile</strong> of your distribution.</p>}
     </Card>
   )
@@ -220,7 +223,9 @@ export function MonteCarloTab({ ticker, model = 'fcff', name, priceDate, vm }: {
     void mcRun(ticker, model)
   }, [ticker, a, model])
 
-  const key = mcKey(a, mc.config, mc.n, mc.seed)
+  const [weights] = useWeights(ticker)
+  const mix = mixWeights(mc.mix, model, weights)
+  const key = mcKey(a, mc.config, mc.n, mc.seed, mix)
   const stale = mc.result != null && isStale(mc.ranKey, key)
   const edited = isEdited(mc.config, mc.defaults)
   const recentre = edited && mc.defaultsKey !== JSON.stringify(a)
@@ -239,6 +244,16 @@ export function MonteCarloTab({ ticker, model = 'fcff', name, priceDate, vm }: {
           <label className="flex items-center gap-1.5">Seed <IntInput className="w-24 text-right tabular-nums" label="Seed (0 or more)" min={0} max={2 ** 32 - 1} value={mc.seed} onCommit={(seed) => mc.patch({ seed })} /></label>
           <Sub className="self-center">draws 500–50,000 · seed ≥ 0</Sub>
         </div>
+        {model !== 'ri' && (
+          <div className="mb-3 flex flex-col gap-1 text-[.88rem]">
+            <label className="flex items-center gap-2" htmlFor="mc-mix">
+              <Switch id="mc-mix" checked={mc.mix} onCheckedChange={(v) => mc.patch({ mix: v })} />Mix scenarios
+            </label>
+            <Sub>{mc.mix
+              ? `Draws bear, base and bull by your scenario weights (${Math.round(weights.bear * 100)} / ${Math.round(weights.base * 100)} / ${Math.round(weights.bull * 100)}) around these distributions and pools them; set the weights from Scenario-weighted in the header.`
+              : 'Off: every draw is centred on your current assumptions.'}</Sub>
+          </div>
+        )}
         {mc.config && <>
           {mc.config.variables.map((v) => <VarRow key={v.name} v={v} onChange={(nv) => setCfg(patchVar(mc.config!, v.name, nv))} />)}
           <CorrEditor cfg={mc.config} onChange={setCfg} />

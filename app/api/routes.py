@@ -4,6 +4,7 @@ Rules live in CompanyContextService and ValuationService; domain and data errors
 from fastapi import APIRouter, Query
 
 from app.api.deps import Companies, Tickers, Valuations
+from app.api.models import CompanyView, TickerHit
 from app.engine import residual_income as ri_eng
 from app.engine.schemas import (Assumptions, MCConfig, MCRequest, MCResult, SensitivityGrid, SensitivityRequest, ValuationRequest,
                                 ValuationResult)
@@ -23,12 +24,12 @@ class MCRequest(MCRequest):
     assumptions: Assumptions | ri_eng.RIAssumptions
 
 
-@router.get("/tickers/search")
+@router.get("/tickers/search", response_model=list[TickerHit])
 def search(svc: Tickers, q: str = Query(min_length=1, max_length=40), limit: int = Query(10, ge=1, le=50)):
     return svc.search(q, limit)
 
 
-@router.get("/companies/{ticker}")
+@router.get("/companies/{ticker}", response_model=CompanyView, response_model_exclude_unset=True)
 def company(ticker: str, svc: Companies):
     return svc.get(ticker).payload
 

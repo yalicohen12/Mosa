@@ -55,7 +55,8 @@ def live_range(sv: dict, mid: float) -> Range:
 
 
 def _not_ready(ctx: Ctx) -> Payload:
-    return {k: ctx.payload[k] for k in ("status", "reason", "ticker", "name", "sector_model")}
+    """Unsupported payloads differ in which meta they carry (a foreign filer has no sector_model): copy what is there."""
+    return {k: ctx.payload[k] for k in ("status", "reason", "ticker", "name", "sector_model") if k in ctx.payload}
 
 
 class RelativeService:

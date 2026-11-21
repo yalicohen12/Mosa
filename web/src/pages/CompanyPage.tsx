@@ -30,7 +30,8 @@ import { useCompany, useDocTitle, useRISensitivity, useRIValuation, useSensitivi
 import { remember } from '../recent'
 import { fmtUsd } from '../format'
 import { useAssumptions, useRI, type ScenarioName } from '../store'
-import { buildVM, DEFAULT_TAB, fcffDrivers, fcffImplied, resolveTab, riDrivers, riImplied, type Tab } from '../summary'
+import { buildVM, DEFAULT_TAB, fcffDrivers, fcffImplied, resolveTab, riDrivers, riImplied, settledText, type Tab } from '../summary'
+import { useAnnounce } from '../announce'
 import { parseSearch, type Origin } from '../urlstate'
 
 // Heavy tabs load on demand (plan 07 4, #76); the default DCF tab stays in the route chunk.
@@ -106,6 +107,8 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
   const notes = useMemo(() => toNotes(company.data_quality, val.data?.warnings), [company.data_quality, val.data?.warnings])
 
   const vm = buildVM(company, store.scenario, { value: val.data?.value_per_share, reverse: fcffImplied(val.data?.reverse) }, fcffDrivers(live, val.data?.wacc, company.default_provenance))
+  // one polite read-out once the value has settled after a change; drag frames and stale results are silent (#80)
+  useAnnounce(val.data && !val.stale ? settledText(vm) : null)
   const summary = tab === 'summary'
 
   const pick = useCallback((x: number, y: number, xp: string, yp: string) => {
@@ -145,7 +148,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
                 <div className={BELOW_FOLD}><ReverseDcfCard r={val.data} /></div>
               </>}
               <SensitivityHeatmap grid={sens.data} stale={sens.stale} error={sens.error} onPick={pick} />
-              {sens.error && <Alert variant="warn" role="alert">Sensitivity unavailable for these inputs.</Alert>}
+              {sens.error && <Alert variant="warn">Sensitivity unavailable for these inputs.</Alert>}
             </ResultsCol>
           </AssumptionsLayout>
         )}
@@ -166,6 +169,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
   const errs = useMemo(() => (val.error instanceof ApiError && val.error.isInput ? val.error.fieldErrors() : NO_ERRORS), [val.error])
   const notes = useMemo(() => toNotes(company.data_quality), [company.data_quality])
   const vm = buildVM(company, store.scenario, { value: val.data?.value_per_share, reverse: riImplied(val.data?.reverse) }, riDrivers(live, company.default_provenance))
+  useAnnounce(val.data && !val.stale ? settledText(vm) : null)
   const summary = tab === 'summary'
   const pick = useCallback((x: number, y: number, xp: string, yp: string) => {
     if (xp !== 'cost_of_equity' || yp !== 'roe_end') return
@@ -199,7 +203,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
                 <RIReverseCard r={val.data} a={live} price={company.price} />
               </>}
               <SensitivityHeatmap grid={sens.data} stale={sens.stale} error={sens.error} onPick={pick} />
-              {sens.error && <Alert variant="warn" role="alert">Sensitivity unavailable for these inputs.</Alert>}
+              {sens.error && <Alert variant="warn">Sensitivity unavailable for these inputs.</Alert>}
             </ResultsCol>
           </AssumptionsLayout>
         )}

@@ -106,7 +106,7 @@ export function SliderField({ id, label, value, def, min, max, step, unit, prove
         </div>
       )}
       {capped && <div className="mt-0.5 text-[.78rem] text-warn">Default hit a guardrail: {provenance}</div>}
-      {error && <div className="mt-0.5 text-[.8rem] text-destructive" id={`${id}-err`} role="alert">{error}</div>}
+      {error && <div className="mt-0.5 text-[.8rem] text-destructive" id={`${id}-err`}>{error}</div>}
     </div>
   )
 }

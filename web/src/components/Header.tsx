@@ -50,7 +50,7 @@ export function CompanyHeaderView({ company, notes, valueLabel, value, upside, m
         </Popover>
       </div>
       <ScenarioStatus scenario={store.scenario} origin={store.origin} canUndo={!!store.prev} onUndo={store.undo} onResetScenario={store.reset} />
-      <div className={cn('col-span-full flex flex-wrap items-center gap-x-[22px] gap-y-2 border-t border-border pt-2.5', invalid && '[&>:not([data-keep])]:opacity-50')} aria-live="polite">
+      <div className={cn('col-span-full flex flex-wrap items-center gap-x-[22px] gap-y-2 border-t border-border pt-2.5', invalid && '[&>:not([data-keep])]:opacity-50')}>
         {invalid && <Badge variant="warn" data-keep="">Last valid inputs</Badge>}
         <FlashStat label={valueLabel} value={value}><strong className="text-[1.7rem] tabular-nums"><AnimatedNumber value={value} format={fmtUsd} spring={SPRING.track} /></strong></FlashStat>
         <Stat label="Upside"><strong className={cn('text-[1.15rem] tabular-nums', tone(upside))}><AnimatedNumber value={upside} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></strong></Stat>

@@ -104,7 +104,7 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
     <Card as="aside" aria-label="Assumptions" className="sticky top-[calc(var(--verdict-bar-h,0px)+8px)] max-h-[calc(100vh-16px-var(--verdict-bar-h,0px))] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
       <PanelTitle>Assumptions</PanelTitle>
       <ScenarioPicker scenario={scenario} onPick={applyScenario} onReset={reset} />
-      {errors._ && <div className="text-[.8rem] text-destructive" role="alert">{errors._}</div>}
+      {errors._ && <div className="text-[.8rem] text-destructive">{errors._}</div>}
 
       <Section title="Growth">{GROWTH.map(field)}
         <ToggleField id="growth-path" checked={!!a.growth_path} onChange={(on) => set('growth_path', on ? growthByYear(a) : null)}>Custom growth per year</ToggleField>

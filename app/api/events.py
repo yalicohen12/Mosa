@@ -29,4 +29,4 @@ def events_service(c: ContainerDep) -> EventsService:
 @router.get("/companies/{ticker}/events", response_model=list[EventOut])
 def company_events(ticker: Ticker, svc: Annotated[EventsService, Depends(events_service)]) -> list[EventOut]:
     """8-K red-flag (4.02, 4.01, 3.01, 2.06, 2.04, 1.03, 1.05) and amber items plus restated values, last three years."""
-    return [EventOut(**vars(e)) for e in svc.list(ticker)]
+    return [EventOut(**vars(e)) for e in svc.all(ticker)]

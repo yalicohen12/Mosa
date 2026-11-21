@@ -23,10 +23,10 @@ class EventsService:
     def __init__(self, market: MarketData) -> None:
         self.market = market
 
-    def list(self, ticker: str) -> list[EventRow]:
+    def all(self, ticker: str) -> list[EventRow]:
         return [EventRow(filed=e.filed.isoformat(), kind=e.kind, severity=e.severity, code=e.code, title=e.title, accn=e.accn,
                          url=e.url, change=e.change) for e in self.market.events(ticker.upper())]
 
     def recent_red(self, ticker: str, today: date | None = None) -> list[EventRow]:
         cut = ((today or date.today()) - RECENT).isoformat()
-        return [e for e in self.list(ticker) if e.severity == "red" and e.filed >= cut]
+        return [e for e in self.all(ticker) if e.severity == "red" and e.filed >= cut]

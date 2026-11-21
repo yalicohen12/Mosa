@@ -1,0 +1,702 @@
+{
+  "$defs": {
+    "Assumptions": {
+      "properties": {
+        "beta": {
+          "maximum": 3.0,
+          "minimum": 0.2,
+          "title": "Beta",
+          "type": "number"
+        },
+        "capex_pct_rev_end": {
+          "maximum": 0.4,
+          "minimum": 0.0,
+          "title": "Capex Pct Rev End",
+          "type": "number"
+        },
+        "capex_pct_rev_start": {
+          "maximum": 0.4,
+          "minimum": 0.0,
+          "title": "Capex Pct Rev Start",
+          "type": "number"
+        },
+        "cost_of_debt_pretax": {
+          "maximum": 0.2,
+          "minimum": 0.0,
+          "title": "Cost Of Debt Pretax",
+          "type": "number"
+        },
+        "da_pct_rev_end": {
+          "maximum": 0.3,
+          "minimum": 0.0,
+          "title": "Da Pct Rev End",
+          "type": "number"
+        },
+        "da_pct_rev_start": {
+          "maximum": 0.3,
+          "minimum": 0.0,
+          "title": "Da Pct Rev Start",
+          "type": "number"
+        },
+        "debt_weight": {
+          "maximum": 0.8,
+          "minimum": 0.0,
+          "title": "Debt Weight",
+          "type": "number"
+        },
+        "ebit_margin_start": {
+          "maximum": 0.8,
+          "minimum": -1.0,
+          "title": "Ebit Margin Start",
+          "type": "number"
+        },
+        "ebit_margin_target": {
+          "maximum": 0.8,
+          "minimum": -1.0,
+          "title": "Ebit Margin Target",
+          "type": "number"
+        },
+        "equity_risk_premium": {
+          "maximum": 0.1,
+          "minimum": 0.02,
+          "title": "Equity Risk Premium",
+          "type": "number"
+        },
+        "exit_ebitda_multiple": {
+          "maximum": 40.0,
+          "minimum": 2.0,
+          "title": "Exit Ebitda Multiple",
+          "type": "number"
+        },
+        "growth_hold_years": {
+          "default": 0,
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Growth Hold Years",
+          "type": "integer"
+        },
+        "growth_path": {
+          "anyOf": [
+            {
+              "items": {
+                "maximum": 1.0,
+                "minimum": -0.5,
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Growth Path"
+        },
+        "horizon_years": {
+          "default": 10,
+          "maximum": 10,
+          "minimum": 5,
+          "title": "Horizon Years",
+          "type": "integer"
+        },
+        "margin_converge_years": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Margin Converge Years",
+          "type": "integer"
+        },
+        "mid_year": {
+          "default": true,
+          "title": "Mid Year",
+          "type": "boolean"
+        },
+        "nwc_pct_delta_rev": {
+          "maximum": 0.6,
+          "minimum": -0.3,
+          "title": "Nwc Pct Delta Rev",
+          "type": "number"
+        },
+        "revenue_growth_end": {
+          "anyOf": [
+            {
+              "maximum": 0.6,
+              "minimum": -0.3,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revenue Growth End"
+        },
+        "revenue_growth_y1": {
+          "maximum": 0.6,
+          "minimum": -0.3,
+          "title": "Revenue Growth Y1",
+          "type": "number"
+        },
+        "risk_free": {
+          "maximum": 0.1,
+          "minimum": 0.0,
+          "title": "Risk Free",
+          "type": "number"
+        },
+        "sbc_pct_rev": {
+          "maximum": 0.3,
+          "minimum": 0.0,
+          "title": "Sbc Pct Rev",
+          "type": "number"
+        },
+        "sbc_treatment": {
+          "default": "expense",
+          "enum": [
+            "expense",
+            "addback"
+          ],
+          "title": "Sbc Treatment",
+          "type": "string"
+        },
+        "specific_premium": {
+          "default": 0.0,
+          "maximum": 0.1,
+          "minimum": 0.0,
+          "title": "Specific Premium",
+          "type": "number"
+        },
+        "tax_rate": {
+          "maximum": 0.4,
+          "minimum": 0.0,
+          "title": "Tax Rate",
+          "type": "number"
+        },
+        "terminal_growth": {
+          "maximum": 0.06,
+          "minimum": -0.02,
+          "title": "Terminal Growth",
+          "type": "number"
+        },
+        "terminal_method": {
+          "default": "gordon",
+          "enum": [
+            "gordon",
+            "exit_multiple"
+          ],
+          "title": "Terminal Method",
+          "type": "string"
+        },
+        "terminal_roic": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "maximum": 1.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Terminal Roic"
+        },
+        "terminal_wacc_delta": {
+          "default": 0.0,
+          "maximum": 0.0,
+          "minimum": -0.05,
+          "title": "Terminal Wacc Delta",
+          "type": "number"
+        },
+        "wacc_override": {
+          "anyOf": [
+            {
+              "maximum": 0.25,
+              "minimum": 0.03,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wacc Override"
+        }
+      },
+      "required": [
+        "revenue_growth_y1",
+        "ebit_margin_start",
+        "ebit_margin_target",
+        "tax_rate",
+        "da_pct_rev_start",
+        "da_pct_rev_end",
+        "capex_pct_rev_start",
+        "capex_pct_rev_end",
+        "nwc_pct_delta_rev",
+        "sbc_pct_rev",
+        "risk_free",
+        "beta",
+        "equity_risk_premium",
+        "cost_of_debt_pretax",
+        "debt_weight",
+        "terminal_growth",
+        "exit_ebitda_multiple"
+      ],
+      "title": "Assumptions",
+      "type": "object"
+    },
+    "FileData": {
+      "additionalProperties": false,
+      "description": "The data the value was computed on: normalizer version, latest fiscal period and price date (see data_version).",
+      "properties": {
+        "price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price"
+        },
+        "price_as_of": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price As Of"
+        },
+        "version": {
+          "maxLength": 200,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "FileData",
+      "type": "object"
+    },
+    "FileMonteCarlo": {
+      "additionalProperties": false,
+      "description": "Enough to re-run the same simulation: the distributions (None = defaults centred on the assumptions) and the seed.",
+      "properties": {
+        "config": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MCConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "n": {
+          "default": 10000,
+          "maximum": 50000,
+          "minimum": 500,
+          "title": "N",
+          "type": "integer"
+        },
+        "seed": {
+          "default": 42,
+          "maximum": 4294967295,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "title": "FileMonteCarlo",
+      "type": "object"
+    },
+    "FileProducer": {
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "const": "mosa",
+          "default": "mosa",
+          "title": "App",
+          "type": "string"
+        },
+        "assumptions_version": {
+          "minimum": 1,
+          "title": "Assumptions Version",
+          "type": "integer"
+        },
+        "engine_version": {
+          "maxLength": 80,
+          "title": "Engine Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine_version",
+        "assumptions_version"
+      ],
+      "title": "FileProducer",
+      "type": "object"
+    },
+    "FileResult": {
+      "additionalProperties": false,
+      "properties": {
+        "margin_of_safety": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Margin Of Safety"
+        },
+        "value_per_share": {
+          "title": "Value Per Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value_per_share"
+      ],
+      "title": "FileResult",
+      "type": "object"
+    },
+    "MCConfig": {
+      "properties": {
+        "correlations": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/MCCorrelation"
+          },
+          "title": "Correlations",
+          "type": "array"
+        },
+        "variables": {
+          "items": {
+            "$ref": "#/$defs/MCVariable"
+          },
+          "title": "Variables",
+          "type": "array"
+        }
+      },
+      "required": [
+        "variables"
+      ],
+      "title": "MCConfig",
+      "type": "object"
+    },
+    "MCCorrelation": {
+      "properties": {
+        "a": {
+          "enum": [
+            "revenue_growth_y1",
+            "ebit_margin_target",
+            "wacc",
+            "terminal_growth",
+            "exit_ebitda_multiple",
+            "capex_pct_rev",
+            "cost_of_equity",
+            "roe_start",
+            "roe_end",
+            "payout"
+          ],
+          "title": "A",
+          "type": "string"
+        },
+        "b": {
+          "enum": [
+            "revenue_growth_y1",
+            "ebit_margin_target",
+            "wacc",
+            "terminal_growth",
+            "exit_ebitda_multiple",
+            "capex_pct_rev",
+            "cost_of_equity",
+            "roe_start",
+            "roe_end",
+            "payout"
+          ],
+          "title": "B",
+          "type": "string"
+        },
+        "rho": {
+          "maximum": 0.95,
+          "minimum": -0.95,
+          "title": "Rho",
+          "type": "number"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "rho"
+      ],
+      "title": "MCCorrelation",
+      "type": "object"
+    },
+    "MCVariable": {
+      "properties": {
+        "center": {
+          "title": "Center",
+          "type": "number"
+        },
+        "dist": {
+          "default": "normal",
+          "enum": [
+            "normal",
+            "triangular"
+          ],
+          "title": "Dist",
+          "type": "string"
+        },
+        "high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "High"
+        },
+        "low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Low"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "name": {
+          "enum": [
+            "revenue_growth_y1",
+            "ebit_margin_target",
+            "wacc",
+            "terminal_growth",
+            "exit_ebitda_multiple",
+            "capex_pct_rev",
+            "cost_of_equity",
+            "roe_start",
+            "roe_end",
+            "payout"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "sd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sd"
+        }
+      },
+      "required": [
+        "name",
+        "center"
+      ],
+      "title": "MCVariable",
+      "type": "object"
+    },
+    "RIAssumptions": {
+      "properties": {
+        "cost_of_equity": {
+          "maximum": 0.25,
+          "minimum": 0.03,
+          "title": "Cost Of Equity",
+          "type": "number"
+        },
+        "horizon_years": {
+          "default": 10,
+          "maximum": 10,
+          "minimum": 5,
+          "title": "Horizon Years",
+          "type": "integer"
+        },
+        "payout": {
+          "maximum": 0.95,
+          "minimum": 0.0,
+          "title": "Payout",
+          "type": "number"
+        },
+        "persistence": {
+          "default": 1.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Persistence",
+          "type": "number"
+        },
+        "risk_free": {
+          "maximum": 0.1,
+          "minimum": 0.0,
+          "title": "Risk Free",
+          "type": "number"
+        },
+        "roe_end": {
+          "maximum": 0.5,
+          "minimum": -0.2,
+          "title": "Roe End",
+          "type": "number"
+        },
+        "roe_start": {
+          "maximum": 0.6,
+          "minimum": -0.5,
+          "title": "Roe Start",
+          "type": "number"
+        },
+        "terminal_growth": {
+          "maximum": 0.06,
+          "minimum": -0.02,
+          "title": "Terminal Growth",
+          "type": "number"
+        },
+        "use_tangible": {
+          "title": "Use Tangible",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "roe_start",
+        "roe_end",
+        "payout",
+        "cost_of_equity",
+        "terminal_growth",
+        "use_tangible",
+        "risk_free"
+      ],
+      "title": "RIAssumptions",
+      "type": "object"
+    }
+  },
+  "$id": "mosa.valuation/1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A portable valuation. JSON Schema: docs/schemas/mosa.valuation-1.schema.json.",
+  "properties": {
+    "assumptions": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Assumptions"
+        },
+        {
+          "$ref": "#/$defs/RIAssumptions"
+        }
+      ],
+      "title": "Assumptions"
+    },
+    "created_at": {
+      "maxLength": 40,
+      "title": "Created At",
+      "type": "string"
+    },
+    "data": {
+      "$ref": "#/$defs/FileData"
+    },
+    "format": {
+      "const": "mosa.valuation/1",
+      "title": "Format",
+      "type": "string"
+    },
+    "model": {
+      "enum": [
+        "dcf",
+        "ri"
+      ],
+      "title": "Model",
+      "type": "string"
+    },
+    "montecarlo": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FileMonteCarlo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "note": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    },
+    "producer": {
+      "$ref": "#/$defs/FileProducer"
+    },
+    "result": {
+      "$ref": "#/$defs/FileResult"
+    },
+    "ticker": {
+      "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+      "title": "Ticker",
+      "type": "string"
+    }
+  },
+  "required": [
+    "format",
+    "ticker",
+    "created_at",
+    "model",
+    "assumptions",
+    "data",
+    "result",
+    "producer"
+  ],
+  "title": "MosaValuationFile",
+  "type": "object"
+}

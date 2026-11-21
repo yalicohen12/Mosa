@@ -8,7 +8,10 @@ from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.responses import PlainTextResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app import config
 from app.api import errors
@@ -24,12 +27,43 @@ from app.api.watchlist import router as watchlist_router
 from app.api.snapshots import router as snapshots_router
 from app.api.system import router as system_router
 from app.core import db
+from app.mcp_server.server import build_server, default_tools
+
+# MCP over Streamable HTTP at /mcp (ADR 025): same tools as `python -m app.mcp_server`, same localhost-only policy.
+# TrustedHostMiddleware below already rejects foreign Host headers; the SDK's own DNS-rebinding check is set to match.
+# The SDK's session manager runs once per instance, so each app startup (lifespan) builds a fresh one.
+def _mcp_security() -> TransportSecuritySettings:
+    hosts = config.ALLOWED_HOSTS
+    return TransportSecuritySettings(enable_dns_rebinding_protection=True,
+                                     allowed_hosts=[h for host in hosts for h in (host, f"{host}:*")],
+                                     allowed_origins=[o for host in hosts for o in (f"http://{host}", f"http://{host}:*")])
+
+
+class _McpMount:
+    """ASGI hop to the MCP app of the current lifespan; 503 outside one."""
+    def __init__(self) -> None:
+        self.app: ASGIApp | None = None
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if self.app is None:
+            await PlainTextResponse("MCP server not running", status_code=503)(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
+mcp_mount = _McpMount()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     db.init()  # create or upgrade DATA_DIR/mosa.db; an edited, already-applied migration stops startup here
-    yield
+    server = build_server(default_tools())
+    mcp_mount.app = server.streamable_http_app(streamable_http_path="/", transport_security=_mcp_security())
+    try:
+        async with server.session_manager.run():
+            yield
+    finally:
+        mcp_mount.app = None
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -50,6 +84,7 @@ app.include_router(watchlist_router)
 app.include_router(financials_router)
 app.include_router(valuation_file_router)
 app.include_router(system_router)
+app.mount("/mcp", mcp_mount)
 
 
 @app.get("/api/health", response_model=Health)
@@ -64,7 +99,7 @@ _STATIC_EXT = re.compile(r"\.(m?js|css|map|png|jpe?g|gif|svg|ico|webp|avif|woff2
 def is_client_route(path: str) -> bool:
     """True for paths the SPA router owns. /api and /assets misses, and missing static files, are not."""
     path = path.lstrip("/")
-    if path in ("api", "assets") or path.startswith(("api/", "assets/")):
+    if path in ("api", "assets", "mcp") or path.startswith(("api/", "assets/", "mcp/")):
         return False
     return not _STATIC_EXT.search(path)
 

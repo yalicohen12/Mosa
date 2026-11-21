@@ -43,6 +43,20 @@ class IndustryRow(BaseModel):
     pe: float | None = None
 
 
+class RatePoint(BaseModel):
+    value: float          # decimal: 0.0425 = 4.25%
+    as_of: date
+    source: str           # series and provider, e.g. "FRED DGS30" or "US Treasury par yield 30 Yr"
+
+
+class Rates(BaseModel):
+    """Market rates beyond the 10y risk-free (#109). Every field is optional: a missing series never blocks a valuation."""
+    curve: dict[str, RatePoint] = {}            # tenor ("1y", "5y", "10y", "20y", "30y") -> Treasury constant-maturity yield
+    breakeven_10y: RatePoint | None = None      # 10y breakeven inflation (FRED T10YIE)
+    baa_spread: RatePoint | None = None         # Moody's Baa corporate yield minus 10y Treasury (FRED BAA10Y), cross-check only
+    flags: list[Flag] = []
+
+
 class Macro(BaseModel):
     rf_10y: float
     rf_date: date

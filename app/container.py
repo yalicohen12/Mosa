@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from app.repositories.market_data import LiveMarketData, MarketData
 from app.repositories.peers import PeerOverrideRepository
 from app.services.company_context import CompanyContextService
+from app.services.market_rates import MarketRatesService
 from app.services.peers import PeerService
 from app.services.relative import RelativeService
 from app.services.tickers import TickerService
@@ -21,6 +22,7 @@ class Container:
     tickers: TickerService
     peers: PeerService
     relative: RelativeService
+    rates: MarketRatesService
 
 
 def build_container(market: MarketData | None = None, overrides: PeerOverrideRepository | None = None) -> Container:
@@ -28,7 +30,7 @@ def build_container(market: MarketData | None = None, overrides: PeerOverrideRep
     companies = CompanyContextService(m)
     peers = PeerService(m, overrides or PeerOverrideRepository())
     return Container(market=m, companies=companies, valuation=ValuationService(companies), tickers=TickerService(m),
-                     peers=peers, relative=RelativeService(m, companies, peers))
+                     peers=peers, relative=RelativeService(m, companies, peers), rates=MarketRatesService(m))
 
 
 _default: Container | None = None

@@ -2360,6 +2360,54 @@
         "title": "MCVariable",
         "type": "object"
       },
+      "MarketRates": {
+        "additionalProperties": false,
+        "description": "Treasury curve by tenor, 10y breakeven inflation and the Baa spread (#109); a missing series is null.",
+        "properties": {
+          "baa_spread": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatePointOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "breakeven_10y": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatePointOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "curve": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RatePointOut"
+            },
+            "title": "Curve",
+            "type": "object"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "curve",
+          "breakeven_10y",
+          "baa_spread",
+          "notes"
+        ],
+        "title": "MarketRates",
+        "type": "object"
+      },
       "MosaValuationFile": {
         "additionalProperties": false,
         "description": "A portable valuation. JSON Schema: docs/schemas/mosa.valuation-1.schema.json.",
@@ -3399,6 +3447,30 @@
           "last_year"
         ],
         "title": "RateOut",
+        "type": "object"
+      },
+      "RatePointOut": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "as_of",
+          "source"
+        ],
+        "title": "RatePointOut",
         "type": "object"
       },
       "RelativeNotReady": {
@@ -6199,6 +6271,25 @@
         "tags": [
           "snapshots"
         ]
+      }
+    },
+    "/api/system/rates": {
+      "get": {
+        "description": "Treasury curve, 10y breakeven inflation and the Baa credit spread, with series and dates (#109).",
+        "operationId": "rates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketRates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Rates"
       }
     },
     "/api/system/status": {

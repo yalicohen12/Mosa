@@ -14,7 +14,7 @@ from app.core.errors import CompanyUnsupported, InvalidData, InvalidInput, RateL
 from app.core.ratelimit import TokenBucket
 from app.data.errors import DataError, InsufficientHistory, NoFinancials
 from app.data.industry_map import industry_row
-from app.data.models import Fundamentals
+from app.data.models import Fundamentals, Rates
 from app.data.normalize import unsupported_reason
 from app.engine import residual_income as ri_eng
 from app.engine.dcf import value
@@ -87,6 +87,29 @@ def ri_assumptions(a: Assumptions | ri_eng.RIAssumptions) -> ri_eng.RIAssumption
     if not isinstance(a, ri_eng.RIAssumptions):
         raise InvalidInput("residual-income company: send RI assumptions")
     return a
+
+
+BREAKEVEN_MARGIN = 0.01  # terminal growth above breakeven inflation + 1 pt implies real growth forever above ~1%
+
+
+def rate_context(r: Rates, a: Assumptions, prov: dict[str, str]) -> list[dict]:
+    """Market-rate cross-checks (#109): breakeven inflation vs terminal growth, and the Baa spread next to Kd.
+    Adds provenance text and data-quality notes only; never changes an assumption (Kd itself is #318)."""
+    notes: list[dict] = []
+    be = r.breakeven_10y
+    if be is not None and a.terminal_growth > be.value + BREAKEVEN_MARGIN:
+        notes.append({"field": "terminal_growth", "severity": "info",
+                      "msg": f"terminal growth {a.terminal_growth:.2%} is more than 1 pt above 10y breakeven inflation "
+                             f"{be.value:.2%} ({be.source}, {be.as_of}): it assumes real growth above about 1% forever"})
+    if be is not None and "terminal_growth" in prov:
+        prov["terminal_growth"] += f" · 10y breakeven inflation {be.value:.2%} ({be.source}, {be.as_of})"
+    sp = r.baa_spread
+    if sp is not None and "cost_of_debt_pretax" in prov:
+        prov["cost_of_debt_pretax"] += (f" · cross-check: risk-free + Baa spread = {a.risk_free + sp.value:.2%} "
+                                        f"({sp.source} {sp.value:.2%}, {sp.as_of})")
+    for x in r.flags:
+        notes.append({"field": x.code, "severity": x.severity, "msg": x.message or x.code})
+    return notes
 
 
 class CompanyContextService:
@@ -208,6 +231,7 @@ class CompanyContextService:
             rbase, payload = ri_context.build(f, px, macro, meta, dq, weekly)
             return Ctx(rbase, payload)
         a, prov, ddq, anchors = derive_assumptions(f, macro, base)
+        ddq += rate_context(self.market.rates(), a, prov)
         sc = scenarios(a, anchors)
         sv = {k: value(base, getattr(sc, k), reverse=False).value_per_share for k in BLEND}
         sv["blended"] = sum(sv[k] * w for k, w in BLEND.items())

@@ -4,6 +4,7 @@ from __future__ import annotations
 import statistics
 from dataclasses import dataclass
 
+from app.engine.credit import LARGE_FIRM_TABLE, SPREADS_AS_OF, synthetic_rating
 from app.engine.fundamentals import Fundamentals, PeriodData, build_ttm
 from app.engine.inputs import BaseInputs
 from app.engine.schemas import LIMITS, MIN_SPREAD, Assumptions, ScenarioSet
@@ -85,12 +86,38 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     debts = [p.balance.total_debt for p in fy[-3:] if p.balance.total_debt is not None]
     avg_debt = _mean(debts + ([ttm.balance.total_debt] if ttm and ttm.balance.total_debt is not None else []))
     interest = ttm.income.interest_expense if ttm else None
-    kd_raw = _ratio(interest, avg_debt)
-    if kd_raw is None or not avg_debt:
-        kd, prov["cost_of_debt_pretax"] = rf + 0.015, "no interest/debt data: risk-free + 1.5%"
+    kd_raw = _ratio(interest, avg_debt)  # historical coupon: shown as a cross-check only
+    # market cost of debt (#318): rf + default spread of the synthetic rating implied by interest coverage
+    int_src = "TTM"
+    if not interest:  # some filers stop tagging interest (AAPL after FY2023): use the latest fiscal year that has it
+        recent = fy[-2:]  # an older figure is stale: debt and rates move (GM's last tagged interest is FY2020)
+        past = [p for p in recent if p.income.interest_expense]
+        if past:
+            interest, int_src = past[-1].income.interest_expense, f"FY{past[-1].period.fiscal_year}"
+    # through-cycle coverage, as rating agencies look at it: average EBIT of the last three fiscal years. A single trough
+    # year (2020) would otherwise rate a solid issuer CCC and push its WACC to 13%
+    ebits = [p.income.ebit for p in fy[-3:] if p.income.ebit is not None]
+    ebit_now = _mean(ebits) if ebits else (ttm.income.ebit if ttm else None)
+    if not avg_debt:
+        kd, prov["cost_of_debt_pretax"] = rf + 0.015, "no debt reported: risk-free + 1.5% (debt weight is ~0, so it barely matters)"
+    elif interest and interest > 0 and ebit_now is not None and ebit_now <= 0:
+        # coverage is meaningless for a loss-maker (it would read as D, a 19% spread, for BA or INTC, which still borrow
+        # at investment-grade or high-yield rates): assume a mid high-yield B spread instead and say so
+        rating, spread = "B", dict((r, s) for _, r, s in LARGE_FIRM_TABLE)["B"]
+        kd = rf + spread
+        prov["cost_of_debt_pretax"] = (f"3-year average EBIT is not positive, so interest coverage is not meaningful: risk-free {rf:.2%} + "
+                                       f"{spread:.2%} ({rating} spread, assumed; override if the company's actual borrowing rate is known)")
+    elif interest and interest > 0 and ebit_now is not None:
+        cov = ebit_now / interest
+        rating, spread = synthetic_rating(cov)
+        kd = rf + spread
+        prov["cost_of_debt_pretax"] = (f"risk-free {rf:.2%} + {spread:.2%} default spread for a synthetic {rating} rating "
+                                       f"(interest coverage {cov:.1f}x = 3-year average EBIT / {int_src} interest; Damodaran table {SPREADS_AS_OF})"
+                                       + (f"; historical interest / debt {kd_raw:.1%}" if kd_raw is not None else ""))
     else:
-        kd = _clamp(kd_raw, rf + 0.005, rf + 0.06)
-        prov["cost_of_debt_pretax"] = f"TTM interest / average debt = {kd_raw:.1%}" + (" (clamped)" if kd != kd_raw else "")
+        rating, spread = "BBB", dict((r, s) for _, r, s in LARGE_FIRM_TABLE)["BBB"]
+        kd = rf + spread
+        prov["cost_of_debt_pretax"] = f"no interest expense reported: risk-free {rf:.2%} + {spread:.2%} ({rating} spread, assumed)"
 
     # lease treatment (ADR 009): leases are debt in the bridge, so add the lease interest back to EBIT
     lease_adj = base.leases * kd  # $M; ponytail: approximates the interest part of operating lease cost

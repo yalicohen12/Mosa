@@ -100,6 +100,10 @@ export type QualityComponent = G.Component
 /** ROIC tree, reinvestment and implied sustainable growth (#118). */
 export type RoicTree = G.RoicTree
 export type RoicYear = G.RoicYear
+/** Decision journal (#116). */
+export type JournalEntry = G.JournalEntryOut
+export type JournalEntryIn = G.JournalEntryIn
+export type Calibration = G.CalibrationReport
 
 // ---- Portable valuation files (mosa.valuation/1, #23)
 export type ValuationFile = G.MosaValuationFile

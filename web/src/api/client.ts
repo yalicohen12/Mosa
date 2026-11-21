@@ -1,4 +1,4 @@
-import type { RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
+import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
 
 import * as S from './gen/schemas'
 
@@ -418,4 +418,49 @@ export async function putVerdictThresholds(t: Th): Promise<S.VerdictThresholdsOu
 export async function resetVerdictThresholds(): Promise<S.VerdictThresholdsOut> {
   if (FIX) { fixtureTh = null; return thOut(null) }
   return req('/api/settings/verdict', S.resetVerdictThresholdsResponse, { method: 'DELETE' })
+}
+
+// ---- decision journal (#116) ----
+const fixtureJournal: JournalEntry[] = []
+
+export async function listJournal(ticker?: string, signal?: AbortSignal): Promise<JournalEntry[]> {
+  if (FIX) return fixtureJournal.filter((e) => !ticker || e.ticker === ticker)
+  return req(`/api/journal${ticker ? `?ticker=${encodeURIComponent(ticker)}` : ''}`, S.listJournalResponse, { signal })
+}
+
+/** Throws ApiError 422 for a past review date, a probability outside 0..1 or an incomplete P10-P90 band. */
+export async function createJournalEntry(e: JournalEntryIn): Promise<JournalEntry> {
+  if (FIX) {
+    const r: JournalEntry = { id: sid(), ticker: e.ticker.toUpperCase(), thesis: e.thesis, probability: e.probability, review_date: e.review_date,
+      price_at_entry: 180, value_at_entry: e.value ?? null, mc_p10: e.mc_p10 ?? null, mc_p90: e.mc_p90 ?? null, outcome: null, resolved_at: null,
+      price_at_review: null, band_hit: null, created_at: new Date().toISOString() }
+    fixtureJournal.unshift(r)
+    return r
+  }
+  return req('/api/journal', S.createJournalEntryResponse, post(e))
+}
+
+export async function resolveJournalEntry(id: string, outcome: boolean | null): Promise<JournalEntry> {
+  if (FIX) {
+    const r = fixtureJournal.find((x) => x.id === id)
+    if (!r) throw new ApiError(404, 'no such entry')
+    Object.assign(r, { outcome, resolved_at: outcome == null ? null : new Date().toISOString() })
+    return r
+  }
+  return req(`/api/journal/${encodeURIComponent(id)}/outcome`, S.resolveJournalEntryResponse, jsonInit('PUT', { outcome }))
+}
+
+export async function deleteJournalEntry(id: string): Promise<void> {
+  if (FIX) { const i = fixtureJournal.findIndex((x) => x.id === id); if (i >= 0) fixtureJournal.splice(i, 1); return }
+  const r = await fetch(`/api/journal/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!r.ok && r.status !== 404) throw new ApiError(r.status, r.statusText)
+}
+
+export async function getCalibration(signal?: AbortSignal): Promise<Calibration> {
+  if (FIX) {
+    const pairs = fixtureJournal.filter((e) => e.outcome != null)
+    return { resolved: pairs.length, needed: 5, ready: false, brier: null, brier_baseline: 0.25, bins: [], band_reviews: 0, band_hit_rate: null,
+      band_expected: 0.8, widen_bands: false, message: `Resolve ${Math.max(0, 5 - pairs.length)} more theses to see your calibration.` }
+  }
+  return req('/api/journal/calibration', S.journalCalibrationResponse, { signal })
 }

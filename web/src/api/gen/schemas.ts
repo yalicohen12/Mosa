@@ -23,6 +23,10 @@ export const Blended = z.object({ "low": z.number(), "mid": z.number(), "high": 
 export type Blended = z.infer<typeof Blended>
 export const Bridge = z.object({ "debt": z.number(), "leases": z.number(), "minorities": z.number(), "preferred": z.number(), "cash_and_investments": z.number(), "equity_investments": z.number(), "pension_deficit_after_tax": z.number(), "net_adjustments": z.number() })
 export type Bridge = z.infer<typeof Bridge>
+export const CalibrationBin = z.object({ "lo": z.number(), "hi": z.number(), "n": z.int(), "stated": z.nullable(z.number()), "realised": z.nullable(z.number()) })
+export type CalibrationBin = z.infer<typeof CalibrationBin>
+export const CalibrationReport = z.object({ "resolved": z.int(), "needed": z.int(), "ready": z.boolean(), "brier": z.nullable(z.number()), "brier_baseline": z.number(), "bins": z.array(CalibrationBin), "band_reviews": z.int(), "band_hit_rate": z.nullable(z.number()), "band_expected": z.number(), "widen_bands": z.boolean(), "message": z.string() })
+export type CalibrationReport = z.infer<typeof CalibrationReport>
 export const SourceOut = z.object({ "tag": z.string(), "accn": z.string(), "form": z.string(), "filed": z.nullable(z.string()), "derived": z.boolean(), "note": z.nullable(z.string()), "url": z.nullable(z.string()) })
 export type SourceOut = z.infer<typeof SourceOut>
 export const ColumnOut = z.object({ "label": z.string(), "kind": z.string(), "end": z.string(), "fiscal_year": z.int(), "fiscal_quarter": z.nullable(z.int()), "filed": z.string(), "derived": z.boolean(), "values": z.record(z.string(), z.nullable(z.number())), "sources": z.record(z.string(), SourceOut) })
@@ -105,6 +109,10 @@ export const MosaValuationFile = z.object({ "format": z.literal("mosa.valuation/
 export type MosaValuationFile = z.infer<typeof MosaValuationFile>
 export const Imported = z.object({ "file": MosaValuationFile, "value_now": z.number(), "price_now": z.nullable(z.number()), "price_as_of_now": z.nullable(z.string()), "data_version_now": z.string(), "margin_of_safety_now": z.nullable(z.number()), "data_changed": z.boolean(), "engine_changed": z.boolean() })
 export type Imported = z.infer<typeof Imported>
+export const JournalEntryIn = z.object({ "ticker": z.string(), "thesis": z.string(), "probability": z.number(), "review_date": z.string(), "value": z.optional(z.nullable(z.number())), "mc_p10": z.optional(z.nullable(z.number())), "mc_p90": z.optional(z.nullable(z.number())) })
+export type JournalEntryIn = z.infer<typeof JournalEntryIn>
+export const JournalEntryOut = z.object({ "id": z.string(), "ticker": z.string(), "thesis": z.string(), "probability": z.number(), "review_date": z.string(), "price_at_entry": z.nullable(z.number()), "value_at_entry": z.nullable(z.number()), "mc_p10": z.nullable(z.number()), "mc_p90": z.nullable(z.number()), "outcome": z.nullable(z.boolean()), "resolved_at": z.nullable(z.string()), "price_at_review": z.nullable(z.number()), "band_hit": z.nullable(z.boolean()), "created_at": z.string() })
+export type JournalEntryOut = z.infer<typeof JournalEntryOut>
 export const MCHistogram = z.object({ "edges": z.array(z.number()), "counts": z.array(z.int()) })
 export type MCHistogram = z.infer<typeof MCHistogram>
 export const ScenarioWeights = z.object({ "bear": z.number(), "base": z.number(), "bull": z.number() })
@@ -131,6 +139,8 @@ export const MultipleHistory = z.object({ "series": z.array(SeriesPoint), "stats
 export type MultipleHistory = z.infer<typeof MultipleHistory>
 export const MultipleStats = z.object({ "n": z.int(), "median": z.number(), "p25": z.number(), "p75": z.number(), "min": z.number(), "max": z.number() })
 export type MultipleStats = z.infer<typeof MultipleStats>
+export const OutcomeIn = z.object({ "outcome": z.nullable(z.boolean()) })
+export type OutcomeIn = z.infer<typeof OutcomeIn>
 export const PatchRequest = z.object({ "assumptions": Assumptions, "patch": AssumptionPatch })
 export type PatchRequest = z.infer<typeof PatchRequest>
 export const TerminalInfo = z.object({ "method": z.string(), "tv_gordon": z.nullable(z.number()), "tv_exit": z.number(), "tv_used": z.number(), "implied_exit_multiple": z.nullable(z.number()), "implied_growth": z.nullable(z.number()), "pv_tv": z.number(), "tv_share_of_ev": z.nullable(z.number()), "implied_ronic": z.optional(z.nullable(z.number())) })
@@ -295,6 +305,18 @@ export type ExportValuationFileResponse = z.infer<typeof exportValuationFileResp
 /** GET /api/health */
 export const healthResponse = Health
 export type HealthResponse = z.infer<typeof healthResponse>
+/** GET /api/journal */
+export const listJournalResponse = z.array(JournalEntryOut)
+export type ListJournalResponse = z.infer<typeof listJournalResponse>
+/** POST /api/journal */
+export const createJournalEntryResponse = JournalEntryOut
+export type CreateJournalEntryResponse = z.infer<typeof createJournalEntryResponse>
+/** GET /api/journal/calibration */
+export const journalCalibrationResponse = CalibrationReport
+export type JournalCalibrationResponse = z.infer<typeof journalCalibrationResponse>
+/** PUT /api/journal/{entry_id}/outcome */
+export const resolveJournalEntryResponse = JournalEntryOut
+export type ResolveJournalEntryResponse = z.infer<typeof resolveJournalEntryResponse>
 /** GET /api/ready */
 export const readyResponse = Readiness
 export type ReadyResponse = z.infer<typeof readyResponse>

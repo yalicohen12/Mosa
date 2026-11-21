@@ -10,7 +10,7 @@ import { PaletteHost } from './components/PaletteHost'
 import { RouteFocus } from './components/RouteFocus'
 import { ErrorBoundary, NotFound } from './components/Shell'
 import { ThresholdsLoader } from './components/ThresholdsLoader'
-import { CompanyPage, GlossaryPage, MethodologyPage, SearchPage, SettingsPage } from './pages/lazy'
+import { CompanyPage, GlossaryPage, JournalPage, MethodologyPage, SearchPage, SettingsPage } from './pages/lazy'
 import { reportInpInDev } from './vitals'
 
 
@@ -30,6 +30,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/methodology" element={<MethodologyPage />} />
               <Route path="/glossary" element={<GlossaryPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/journal" element={<JournalPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

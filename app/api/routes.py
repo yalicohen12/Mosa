@@ -35,7 +35,9 @@ class MCRequest(MCRequest):
 
 
 @router.get("/tickers/search", response_model=list[TickerHit])
-def search(svc: Tickers, q: str = Query(min_length=1, max_length=40), limit: int = Query(10, ge=1, le=50)):
+def search(response: Response, svc: Tickers, q: str = Query(min_length=1, max_length=40), limit: int = Query(10, ge=1, le=50)):
+    # SEC's ticker list changes at most daily: let the browser reuse a result while the user types and retypes (#74)
+    response.headers["Cache-Control"] = "private, max-age=300"
     return svc.search(q, limit)
 
 

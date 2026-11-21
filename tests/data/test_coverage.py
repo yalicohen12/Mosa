@@ -108,3 +108,10 @@ def test_history_split_adjusted():
         f = service.get_fundamentals(t)
         s = [p.income.diluted_shares for p in f.annual if p.income.diluted_shares]
         assert max(s) / min(s) < 1.6, (t, s)
+
+
+def test_ford_debt_gap_is_flagged_not_silent():
+    # #290: Ford reports debt only in its own XBRL extension tags, which company facts omit; until raw XBRL is read (#284)
+    # the valuation must be marked unreliable instead of using 0 debt silently
+    f = service.get_fundamentals("F")
+    assert any(x.code == "debt_missing" and x.severity == "critical" for x in f.quality.flags)

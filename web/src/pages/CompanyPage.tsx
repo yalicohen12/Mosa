@@ -32,6 +32,7 @@ import { remember } from '../recent'
 import { FreshnessStrip } from '../components/Freshness'
 import { fmtUsd } from '../format'
 import { useAssumptions, useRI, type ScenarioName } from '../store'
+import { useCompanyKeys } from '../useCompanyKeys'
 import { buildVM, DEFAULT_TAB, fcffDrivers, fcffImplied, resolveTab, riDrivers, riImplied, settledText, type Tab } from '../summary'
 import { useAnnounce } from '../announce'
 import { parseSearch, type Origin } from '../urlstate'
@@ -98,6 +99,7 @@ function ReadyCompany({ company, tab, tabs }: { company: CompanyReady; tab: Tab;
   const { search } = useLocation()
   const store = useAssumptions()
   const { init, ticker, defaults, assumptions, origin, set } = store
+  useCompanyKeys(company.ticker, store.applyScenario)
   // the URL is read once per company load; later edits flow store -> URL, not back
   useEffect(() => { init(company.ticker, company.default_assumptions, parseSearch(search)) }, [company]) // eslint-disable-line react-hooks/exhaustive-deps
   const live = ticker === company.ticker && defaults === company.default_assumptions ? assumptions : null
@@ -164,6 +166,7 @@ function RICompany({ company, tab, tabs }: { company: CompanyRI; tab: Tab; tabs:
   const { search } = useLocation()
   const store = useRI()
   const { init, ticker, defaults, assumptions, origin, set } = store
+  useCompanyKeys(company.ticker, store.applyScenario)
   useEffect(() => { init(company.ticker, company.default_assumptions, parseSearch(search)) }, [company]) // eslint-disable-line react-hooks/exhaustive-deps
   const live = ticker === company.ticker && defaults === company.default_assumptions ? assumptions : null
   useUrlSync(origin, live, defaults?.[origin])

@@ -6,6 +6,7 @@ import './index.css'
 import { Announcer } from './components/Announcer'
 import { FirstVisitNotice } from './components/Disclaimer'
 import { Loading } from './components/Loading'
+import { PaletteHost } from './components/PaletteHost'
 import { RouteFocus } from './components/RouteFocus'
 import { ErrorBoundary, NotFound } from './components/Shell'
 import { CompanyPage, GlossaryPage, MethodologyPage, SearchPage } from './pages/lazy'
@@ -33,6 +34,7 @@ createRoot(document.getElementById('root')!).render(
           <FirstVisitNotice />
           <RouteFocus />
           <Announcer />
+          <PaletteHost />
         </ErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>

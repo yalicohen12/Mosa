@@ -17,6 +17,7 @@ export function Footer() {
         {' · '}Industry data: <a className="text-primary" href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datacurrent.html" rel="noreferrer">Aswath Damodaran</a>, NYU Stern.
         {' '}Figures are not audited or guaranteed.
       </p>
+      <p className="my-1.5">Keyboard: <kbd className="rounded border border-border px-1 font-mono">⌘K</kbd> or <kbd className="rounded border border-border px-1 font-mono">Ctrl+K</kbd> jumps to any company; <kbd className="rounded border border-border px-1 font-mono">?</kbd> lists the shortcuts.</p>
     </footer>
   )
 }

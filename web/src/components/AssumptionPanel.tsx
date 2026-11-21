@@ -83,6 +83,30 @@ const FieldRow = memo(function FieldRow({ k, label, step, unit, value, def, min,
   )
 })
 
+/** Terminal ROIC slider range: below ~2% the reinvestment needed for any growth exceeds NOPAT; the schema caps it at 100%. */
+const TERMINAL_ROIC: [number, number] = [0.02, 1.0]
+
+/** What the terminal year implies about the return on new capital (#84): a reality check on "free" terminal growth. */
+export function ImpliedRonic({ result, a }: { result?: ValuationResult; a: Assumptions }) {
+  if (!result || a.terminal_growth <= 0) return null
+  const r = result.terminal.implied_ronic
+  const wt = result.wacc + a.terminal_wacc_delta
+  if (r == null) {
+    return (
+      <p className="py-1 text-[.8rem] text-warn" role="note">
+        <Term id="ronic">Return on new capital</Term> implied: <strong>unbounded</strong>. The terminal value grows without net reinvestment, so growth is free; turn on terminal ROIC to charge for it.
+      </p>
+    )
+  }
+  const high = r > 3 * wt
+  return (
+    <p className={`py-1 text-[.8rem] ${high ? 'text-warn' : 'text-muted-foreground'}`} role="note">
+      <Term id="ronic">Return on new capital</Term> implied: <strong className="tabular-nums">{fmtPct(r)}</strong>, {(r / wt).toFixed(1)}× the {fmtPct(wt)} terminal discount rate
+      {high ? '. Growth is nearly free at that return; a lower terminal ROIC is more conservative.' : '.'}
+    </p>
+  )
+}
+
 export function AssumptionPanel({ company, result, errors }: { company: CompanyReady; result?: ValuationResult; errors: Record<string, string> }) {
   const { assumptions: a, scenario, defaults, origin, set, applyScenario, resetField, reset } = useAssumptions()
   const rates = useBaseRates(company.ticker).data
@@ -157,6 +181,20 @@ export function AssumptionPanel({ company, result, errors }: { company: CompanyR
           <Segmented label="Terminal value method" value={a.terminal_method} options={[['gordon', 'Gordon growth'], ['exit_multiple', 'Exit multiple']]} onChange={(v) => set('terminal_method', v)} />
         </div>
         {a.terminal_method === 'gordon' ? field(P('terminal_growth', 'Terminal growth', 0.0005)) : field({ key: 'exit_ebitda_multiple', label: 'Exit EV/EBITDA', step: 0.5, unit: 'x' })}
+        {a.terminal_method === 'gordon' && (
+          <>
+            <ToggleField id="terminal-roic" kind="switch" checked={a.terminal_roic != null}
+              onChange={(on) => set('terminal_roic', on ? +clamp(def.terminal_roic ?? result?.wacc ?? 0.1, TERMINAL_ROIC).toFixed(3) : null)}>
+              Charge for growth (terminal ROIC)
+            </ToggleField>
+            {a.terminal_roic != null && (
+              <SliderField id="terminal_roic" label="Return on new capital" term="ronic" unit="pct" step={0.005} min={TERMINAL_ROIC[0]} max={TERMINAL_ROIC[1]}
+                value={a.terminal_roic} def={def.terminal_roic ?? undefined} provenance={prov.terminal_roic} error={errors.terminal_roic}
+                onChange={(v) => set('terminal_roic', v)} onReset={() => resetField('terminal_roic')} />
+            )}
+            <ImpliedRonic result={result} a={a} />
+          </>
+        )}
         <ToggleField id="mid-year" kind="switch" checked={a.mid_year} onChange={(v) => set('mid_year', v)}>Mid-year discounting</ToggleField>
       </Section>
     </Card>

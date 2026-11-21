@@ -122,3 +122,22 @@ def test_full_bridge_lines():
     assert b.net_adjustments == pytest.approx(full.equity_value - full.enterprise_value)
     # the vectorised path (MC, reverse, heatmap) agrees with value()
     assert value_per_share_batch(rich, params_from(a))[0] == pytest.approx(full.value_per_share)
+
+
+def test_implied_ronic_reported_and_equals_terminal_roic_when_set():
+    from app.engine.dcf import value
+    a = A(terminal_roic=0.15)
+    r = value(BASE, a, reverse=False)
+    assert r.terminal.implied_ronic == pytest.approx(0.15, rel=1e-9)
+
+
+def test_implied_ronic_legacy_terminal_and_free_growth_warning():
+    from app.engine.dcf import value
+    r = value(BASE, A(), reverse=False)  # legacy: capex 6% vs D&A 5% of revenue, NWC 10% of the revenue change
+    t = r.forecast_terminal
+    expected = 0.03 * t.nopat / (t.capex - t.da + t.delta_nwc)
+    assert r.terminal.implied_ronic == pytest.approx(expected)
+    free = value(BASE, A(capex_pct_rev_start=0.05, capex_pct_rev_end=0.05, nwc_pct_delta_rev=0.0), reverse=False)
+    assert free.terminal.implied_ronic is None and any("growth is free" in w for w in free.warnings)
+    exit_m = value(BASE, A(terminal_method="exit_multiple"), reverse=False)
+    assert exit_m.terminal.implied_ronic is None

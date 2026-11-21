@@ -115,6 +115,12 @@ export const GLOSSARY = {
     short: 'The growth rate assumed forever after the forecast. Mosa keeps it at or below the risk-free rate.',
     why: 'Small changes move the terminal value a lot, especially when WACC is close to g.',
   },
+  ronic: {
+    term: 'Return on new capital (terminal ROIC)',
+    short: 'The return the company earns on the money it reinvests to keep growing after the forecast.',
+    why: 'Growth only adds value when this return beats the discount rate; at a return equal to WACC, faster terminal growth adds nothing.',
+    formula: 'Reinvestment = growth ÷ return on new capital × NOPAT; implied return = growth × NOPAT ÷ net reinvestment',
+  },
   exit_multiple: {
     term: 'Exit multiple',
     short: 'An EV/EBITDA multiple applied to the last forecast year, instead of a perpetual growth formula.',

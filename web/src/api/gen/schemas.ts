@@ -55,6 +55,8 @@ export const CompanyReady = z.object({ "ticker": z.string(), "name": z.string(),
 export type CompanyReady = z.infer<typeof CompanyReady>
 export const CompanyUnsupported = z.object({ "status": z.literal("unsupported"), "reason": z.string(), "ticker": z.string(), "name": z.optional(z.nullable(z.string())), "sector": z.optional(z.nullable(z.string())), "industry": z.optional(z.nullable(z.string())), "sector_model": z.optional(z.nullable(z.string())), "as_of": z.optional(z.nullable(z.string())), "price": z.optional(z.nullable(z.number())), "sic": z.optional(z.nullable(z.int())), "latest_filing": z.optional(z.nullable(z.string())) })
 export type CompanyUnsupported = z.infer<typeof CompanyUnsupported>
+export const EventOut = z.object({ "filed": z.string(), "kind": z.string(), "severity": z.string(), "code": z.string(), "title": z.string(), "accn": z.string(), "url": z.string(), "change": z.nullable(z.number()) })
+export type EventOut = z.infer<typeof EventOut>
 export const FieldBar = z.object({ "low": z.number(), "mid": z.number(), "high": z.number(), "label": z.string(), "kind": z.enum(["dcf", "peer", "history", "range52w", "blend"]) })
 export type FieldBar = z.infer<typeof FieldBar>
 export const FieldChange = z.object({ "field": z.string(), "before": z.nullable(z.union([z.number(), z.array(z.number())])), "after": z.nullable(z.union([z.number(), z.array(z.number())])) })
@@ -143,6 +145,8 @@ export const RIRow = z.object({ "year": z.int(), "roe": z.number(), "bv_open": z
 export type RIRow = z.infer<typeof RIRow>
 export const RIResult = z.object({ "value_per_share": z.number(), "bv0": z.number(), "tv_pv": z.number(), "tv_share": z.nullable(z.number()), "rows": z.array(RIRow), "price": z.optional(z.nullable(z.number())), "upside": z.optional(z.nullable(z.number())), "margin_of_safety": z.optional(z.nullable(z.number())), "reverse": z.optional(z.nullable(z.record(z.string(), ReverseSolve))), "warnings": z.array(z.string()) })
 export type RIResult = z.infer<typeof RIResult>
+export const RedFlagOut = z.object({ "filed": z.string(), "title": z.string(), "url": z.string() })
+export type RedFlagOut = z.infer<typeof RedFlagOut>
 export const RelativeNotReady = z.object({ "status": z.literal("unsupported"), "reason": z.string(), "ticker": z.string(), "name": z.optional(z.nullable(z.string())), "sector_model": z.optional(z.nullable(z.string())) })
 export type RelativeNotReady = z.infer<typeof RelativeNotReady>
 export const RelativeReady = z.object({ "status": z.literal("ready"), "ticker": z.string(), "price": z.number(), "as_of": z.string(), "metrics": z.record(z.string(), z.nullable(z.number())), "multiples": z.record(z.string(), z.nullable(z.number())), "peers": PeerSet, "history": MultipleHistory, "implied": Implied, "relative_value": z.nullable(RangeWithBasis), "warnings": z.array(z.string()), "dcf": Range, "dcf_source": z.enum(["live", "defaults"]), "football_field": FootballField, "blended": Blended })
@@ -187,7 +191,7 @@ export const ValuationFileExport = z.object({ "assumptions": z.union([Assumption
 export type ValuationFileExport = z.infer<typeof ValuationFileExport>
 export const ValuationRequest = z.object({ "assumptions": z.union([Assumptions, RIAssumptions]) })
 export type ValuationRequest = z.infer<typeof ValuationRequest>
-export const WatchRowOut = z.object({ "ticker": z.string(), "name": z.nullable(z.string()), "price": z.nullable(z.number()), "value": z.nullable(z.number()), "margin_of_safety": z.nullable(z.number()), "latest_filing": z.nullable(z.string()), "seen_filing": z.nullable(z.string()), "new_filing": z.boolean(), "added_at": z.string(), "last_snapshot_at": z.nullable(z.string()), "last_snapshot_value": z.nullable(z.number()), "error": z.nullable(z.string()) })
+export const WatchRowOut = z.object({ "ticker": z.string(), "name": z.nullable(z.string()), "price": z.nullable(z.number()), "value": z.nullable(z.number()), "margin_of_safety": z.nullable(z.number()), "latest_filing": z.nullable(z.string()), "seen_filing": z.nullable(z.string()), "new_filing": z.boolean(), "added_at": z.string(), "last_snapshot_at": z.nullable(z.string()), "last_snapshot_value": z.nullable(z.number()), "error": z.nullable(z.string()), "red_flags": z.array(RedFlagOut) })
 export type WatchRowOut = z.infer<typeof WatchRowOut>
 export const WatchlistOut = z.object({ "rows": z.array(WatchRowOut), "theses": z.int(), "kept_current": z.int() })
 export type WatchlistOut = z.infer<typeof WatchlistOut>
@@ -202,6 +206,9 @@ export type CompanyResponse = z.infer<typeof companyResponse>
 /** GET /api/companies/{ticker}/baserates */
 export const companyBaseratesResponse = CompanyBaseRatesOut
 export type CompanyBaseratesResponse = z.infer<typeof companyBaseratesResponse>
+/** GET /api/companies/{ticker}/events */
+export const companyEventsResponse = z.array(EventOut)
+export type CompanyEventsResponse = z.infer<typeof companyEventsResponse>
 /** GET /api/companies/{ticker}/financials */
 export const financialsResponse = FinancialsOut
 export type FinancialsResponse = z.infer<typeof financialsResponse>

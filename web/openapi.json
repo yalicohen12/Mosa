@@ -1146,6 +1146,61 @@
         "title": "DataVersion",
         "type": "object"
       },
+      "EventOut": {
+        "properties": {
+          "accn": {
+            "title": "Accn",
+            "type": "string"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "filed": {
+            "title": "Filed",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filed",
+          "kind",
+          "severity",
+          "code",
+          "title",
+          "accn",
+          "url",
+          "change"
+        ],
+        "title": "EventOut",
+        "type": "object"
+      },
       "FieldBar": {
         "additionalProperties": false,
         "properties": {
@@ -3481,6 +3536,29 @@
         "title": "RatePointOut",
         "type": "object"
       },
+      "RedFlagOut": {
+        "properties": {
+          "filed": {
+            "title": "Filed",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filed",
+          "title",
+          "url"
+        ],
+        "title": "RedFlagOut",
+        "type": "object"
+      },
       "RelativeNotReady": {
         "additionalProperties": false,
         "properties": {
@@ -5290,6 +5368,14 @@
             ],
             "title": "Price"
           },
+          "red_flags": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RedFlagOut"
+            },
+            "title": "Red Flags",
+            "type": "array"
+          },
           "seen_filing": {
             "anyOf": [
               {
@@ -5549,6 +5635,54 @@
         "summary": "Company Baserates",
         "tags": [
           "baserates"
+        ]
+      }
+    },
+    "/api/companies/{ticker}/events": {
+      "get": {
+        "description": "8-K red-flag (4.02, 4.01, 3.01, 2.06, 2.04, 1.03, 1.05) and amber items plus restated values, last three years.",
+        "operationId": "company_events",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EventOut"
+                  },
+                  "title": "Response Company Events",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Company Events",
+        "tags": [
+          "events"
         ]
       }
     },

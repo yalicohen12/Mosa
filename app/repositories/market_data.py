@@ -7,6 +7,7 @@ from app.data import beta as beta_mod
 from app.data import edgar, peers, prices, service
 from app.data import macro as macro_mod
 from app.data import rates as rates_mod
+from app.data.events import Event, get_events
 from app.data.models import Fundamentals, Macro, PriceHistory, Rates
 
 
@@ -15,6 +16,7 @@ class MarketData(Protocol):
     def prices(self, ticker: str) -> PriceHistory: ...
     def macro(self) -> Macro: ...
     def rates(self) -> Rates: ...
+    def events(self, ticker: str) -> list[Event]: ...
     def beta(self, ticker: str) -> float | None: ...
     def company_name(self, ticker: str) -> str: ...
     def tickers(self) -> list[dict[str, str]]: ...
@@ -42,6 +44,10 @@ class LiveMarketData:
     def rates(self) -> Rates:
         """Treasury curve, breakeven inflation, Baa spread; never raises (missing series are None)."""
         return rates_mod.get_rates()
+
+    def events(self, ticker: str) -> list[Event]:
+        """8-K red/amber items and restated values over the last three years (#102); raises DataError like fundamentals()."""
+        return get_events(ticker)
 
     def beta(self, ticker: str) -> float | None:
         """Blume-adjusted beta; raises InsufficientHistory / DataError when it cannot be computed."""

@@ -8,7 +8,7 @@ import type { WatchRow } from './api/types'
 const rows: WatchRow[] = []
 const row = (ticker: string, extra: Partial<WatchRow> = {}): WatchRow => ({
   ticker, name: `${ticker} Inc`, price: 80, value: 100, margin_of_safety: 0.2, latest_filing: '2026-11-01', seen_filing: '2026-08-01',
-  new_filing: false, added_at: '2026-11-21T00:00:00Z', last_snapshot_at: null, last_snapshot_value: null, error: null, ...extra,
+  new_filing: false, added_at: '2026-11-21T00:00:00Z', last_snapshot_at: null, last_snapshot_value: null, error: null, red_flags: [], ...extra,
 })
 const seenCalls: string[] = []
 vi.mock('./api/client', async (orig) => ({
@@ -52,6 +52,16 @@ describe('watchlist', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mark MSFT filing as seen' }))
     await waitFor(() => expect(screen.queryByText('New filing')).toBeNull())
     expect(seenCalls).toEqual(['MSFT'])
+  })
+
+  it('shows a red-flag badge linking to the 8-K, named for screen readers', async () => {
+    rows.length = 0
+    rows.push(row('ORCL', { red_flags: [{ filed: '2026-10-01', title: '8-K item 4.02: Non-reliance on previously issued financial statements', url: 'https://www.sec.gov/x' }] }))
+    wrap(<WatchlistPanel />)
+    const flag = await screen.findByRole('link', { name: /1 red-flag 8-K filing in the last year: 8-K item 4\.02/ })
+    expect(flag.getAttribute('href')).toBe('https://www.sec.gov/x')
+    expect(flag.textContent).toContain('Red flag')
+    rows.length = 0
   })
 
   it('renders nothing for an empty list', async () => {

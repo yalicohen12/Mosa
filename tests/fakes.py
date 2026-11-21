@@ -6,6 +6,7 @@ from fastapi import FastAPI
 
 from app.container import Container, build_container, get_container
 from app.data.errors import DataError
+from app.data.events import Event
 from app.data.models import Fundamentals, Macro, PriceHistory, Rates
 
 
@@ -37,6 +38,9 @@ class FakeMarketData:
 
     def macro(self) -> Macro:
         return self._m()
+
+    def events(self, ticker: str) -> list[Event]:
+        return getattr(self, "events_value", {}).get(ticker.upper(), [])
 
     def rates(self) -> Rates:
         return getattr(self, "rates_value", Rates())  # no market rates unless a test sets rates_value

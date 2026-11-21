@@ -8,6 +8,7 @@ import numpy as np
 from pydantic import BaseModel, Field, model_validator
 
 from app.engine.schemas import AxisSpec, ReverseSolve, SensitivityAxis, SensitivityGrid
+from app.engine.sensitivity import na_reasons
 
 RI_MIN_SPREAD = 0.01  # Ke - g floor (1 pt)
 RI_LIMITS = {
@@ -213,9 +214,11 @@ def ri_sensitivity(base: RIBase, a: RIAssumptions, x: AxisSpec | None = None, y:
     p = replace(params_from(a), **{_ATTR[x.param]: gx.ravel(), _ATTR[y.param]: gy.ravel()})
     vals = ri_core(bv0_of(base, a), p)["value_per_share"].reshape(gx.shape)
     g_arr = np.broadcast_to(np.asarray(p.g, float), gx.size).reshape(gx.shape)
+    ke_arr = np.broadcast_to(np.asarray(p.ke, float), gx.size).reshape(gx.shape)
     vals = np.where(g_arr > a.risk_free, np.nan, vals)
     pr = base.price
     values = [[None if np.isnan(v) else float(v) for v in r] for r in vals]
     upside = [[(v / pr - 1) if (v is not None and pr) else None for v in r] for r in values]
     return SensitivityGrid(x=SensitivityAxis(param=x.param, values=[float(v) for v in xs]), y=SensitivityAxis(param=y.param, values=[float(v) for v in ys]),
-                           values=values, upside=upside, price=pr, base_cell=(y.n // 2, x.n // 2))
+                           values=values, upside=upside, price=pr, base_cell=(y.n // 2, x.n // 2),
+                           na_reason=na_reasons(vals, g_arr, a.risk_free, ke_arr - g_arr < RI_MIN_SPREAD - 1e-12))

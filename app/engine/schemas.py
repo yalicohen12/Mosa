@@ -185,6 +185,9 @@ class SensitivityGrid(BaseModel):
     upside: list[list[float | None]]
     price: float | None
     base_cell: tuple[int, int]  # [y_idx, x_idx]
+    # why a cell has no value (same [y][x] shape; None where values has a number): growth_above_risk_free |
+    # spread_too_small (discount rate within the floor of terminal growth) | invalid (any other non-finite result)
+    na_reason: list[list[str | None]] | None = None
 
 
 class ValuationRequest(BaseModel):

@@ -8,7 +8,7 @@ import pytest
 
 from app.engine import montecarlo
 from app.engine.dcf import value
-from tests.engine.test_dcf_golden import A, BASE
+from tests.engine.test_dcf_golden import BASE, A
 
 pytestmark = pytest.mark.perf
 SLACK = float(os.environ.get("MOSA_PERF_SLACK", "3"))

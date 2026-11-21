@@ -1,6 +1,5 @@
-from fastapi.testclient import TestClient
-
 import pytest
+from fastapi.testclient import TestClient
 
 from app.data import errors as de
 from app.main import app

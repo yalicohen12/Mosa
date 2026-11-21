@@ -1,5 +1,5 @@
 """Base-rate distributions over the stored universe (offline, synthetic facts)."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -7,7 +7,7 @@ from app.universe import baserates, service
 from app.universe.models import Entity, Fact, FrameJob
 from app.universe.repository import UniverseRepository
 
-T0 = datetime(2026, 11, 21, tzinfo=timezone.utc)
+T0 = datetime(2026, 11, 21, tzinfo=UTC)
 
 
 def _fact(eid: str, tag: str, year: int, value: float) -> Fact:

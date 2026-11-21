@@ -4,7 +4,7 @@ Names are trimmed and must be unique per user and ticker (case-sensitive, as sto
 which the controller maps to 409. Renaming to the scenario's own name is a no-op, not a clash."""
 import uuid
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Protocol
 
 from app.engine.schemas import ASSUMPTIONS_VERSION
@@ -29,7 +29,7 @@ class ScenarioStore(Protocol):
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
 def _clean(name: str) -> str:

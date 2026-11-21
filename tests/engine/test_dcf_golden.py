@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from app.engine.dcf import ParamArrays, dcf_core, params_from, value, value_per_share_batch
+from app.engine.dcf import params_from, value, value_per_share_batch
 from app.engine.inputs import BaseInputs
 from app.engine.schemas import Assumptions
 
@@ -89,7 +89,7 @@ def test_array_equals_scalar():
 
 
 def test_invalid_spread_is_nan_in_array_mode():
-    p = replace_wacc = params_from(A())
+    p = params_from(A())
     from dataclasses import replace
     out = value_per_share_batch(BASE, replace(p, wacc=np.array([0.10, 0.031]), g=0.03))
     assert not np.isnan(out[0]) and np.isnan(out[1])

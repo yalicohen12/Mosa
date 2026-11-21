@@ -5,7 +5,7 @@ seed) plus what it said when it was written (value, price, data and engine versi
 trusted: export recomputes them on the server, and import re-runs the assumptions on today's data and reports both."""
 import math
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -81,7 +81,7 @@ class Valuator(Protocol):
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def model_of(a: SnapshotAssumptions) -> Literal["dcf", "ri"]:

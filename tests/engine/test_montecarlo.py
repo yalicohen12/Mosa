@@ -7,7 +7,7 @@ import pytest
 from app.engine.dcf import value
 from app.engine.montecarlo import default_config, run, sample
 from app.engine.schemas import MCConfig, MCCorrelation, MCVariable
-from tests.engine.test_dcf_golden import A, BASE
+from tests.engine.test_dcf_golden import BASE, A
 
 
 def test_reproducible_and_fast():

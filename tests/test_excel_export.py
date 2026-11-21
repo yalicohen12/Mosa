@@ -9,7 +9,7 @@ from openpyxl import load_workbook
 from app.engine.dcf import value
 from app.export.xlsx import ExportMeta, build_workbook
 from app.main import app
-from tests.engine.test_dcf_golden import A, BASE
+from tests.engine.test_dcf_golden import BASE, A
 from tests.test_api import fake_data  # noqa: F401  (autouse fixture: fake fundamentals, prices and macro)
 
 client = TestClient(app)

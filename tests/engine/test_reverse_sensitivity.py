@@ -5,9 +5,9 @@ import pytest
 
 from app.engine.dcf import value
 from app.engine.reverse import VARS, solve_reverse
-from app.engine.sensitivity import sensitivity
 from app.engine.schemas import AxisSpec
-from tests.engine.test_dcf_golden import A, BASE
+from app.engine.sensitivity import sensitivity
+from tests.engine.test_dcf_golden import BASE, A
 
 
 def test_reverse_roundtrip_all_variables():
@@ -119,7 +119,8 @@ def test_reverse_matches_scalar_bisection_and_round_trips():
 
     from app.engine.dcf import apply_overrides, dcf_core, params_from
     from app.engine.reverse import VARS, solve_reverse
-    from tests.engine.test_dcf_golden import A as GA, BASE as GBASE
+    from tests.engine.test_dcf_golden import BASE as GBASE
+    from tests.engine.test_dcf_golden import A as GA
 
     def bisect(base, a, var, lo, hi):
         p = params_from(a)

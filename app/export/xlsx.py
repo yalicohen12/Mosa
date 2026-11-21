@@ -153,7 +153,7 @@ def _forecast(ws: Worksheet, a: Assumptions) -> str:
         rev = f"{col}{R['Revenue']}"
 
         def put(row: str, formula: str | float | int | None, fmt: str = NUM, *, cell_input: bool = False) -> None:
-            c = ws.cell(R[row], i + 2, formula)
+            c = ws.cell(R[row], i + 2, formula)  # noqa: B023  (called within this iteration)
             c.number_format = fmt
             if cell_input:
                 c.font, c.fill = INPUT_FONT, INPUT_FILL

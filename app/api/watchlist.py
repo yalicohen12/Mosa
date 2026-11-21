@@ -3,7 +3,7 @@
 Single default list (`/api/watchlist`) while Mosa is one user per install (ADR 012); the tables already support several."""
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel
 
 from app.api.deps import Companies

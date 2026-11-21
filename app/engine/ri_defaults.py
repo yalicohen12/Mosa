@@ -3,12 +3,10 @@ from __future__ import annotations
 
 import statistics
 
-from pydantic import BaseModel
-
+from app.engine.defaults import MacroInputs, _clamp
 from app.engine.errors import Unsupported
 from app.engine.fundamentals import Financials, FinPeriod
-from app.engine.defaults import MacroInputs, _clamp
-from app.engine.residual_income import RI_LIMITS, RIAssumptions, RIBase, RI_MIN_SPREAD
+from app.engine.residual_income import RI_LIMITS, RI_MIN_SPREAD, RIAssumptions, RIBase
 from app.engine.schemas import LIMITS
 
 TANGIBLE_THRESHOLD = 0.20  # goodwill + intangibles / equity above this: value on tangible book

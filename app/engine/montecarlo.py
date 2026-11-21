@@ -7,7 +7,7 @@ from scipy import stats
 from app.engine.dcf import ParamArrays, apply_overrides, dcf_core, params_from, value_per_share_batch
 from app.engine.inputs import BaseInputs
 from app.engine.reverse import solve_all
-from app.engine.schemas import (MIN_SPREAD, Assumptions, MCConfig, MCCorrelation, MCHistogram, MCResult, MCTornadoRow, MCVariable)
+from app.engine.schemas import Assumptions, MCConfig, MCCorrelation, MCHistogram, MCResult, MCTornadoRow, MCVariable
 
 MC_SPREAD = 0.01  # reject draws with WACC - g below 1 pt (stricter than the 0.5 pt validation floor)
 PCTS = {"p5": 5, "p10": 10, "p25": 25, "p50": 50, "p75": 75, "p90": 90, "p95": 95}

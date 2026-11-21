@@ -7,28 +7,29 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
-from starlette.exceptions import HTTPException as StarletteHTTPException
 from mcp.server.transport_security import TransportSecuritySettings
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app import config
 from app.api import errors
+from app.api.baserates import router as baserates_router
+from app.api.export import router as export_router
+from app.api.financials import router as financials_router
 from app.api.limits import BodySizeLimit
 from app.api.models import Health
 from app.api.relative import router as relative_router
 from app.api.routes import router
-from app.api.baserates import router as baserates_router
-from app.api.financials import router as financials_router
-from app.api.export import router as export_router
-from app.api.valuation_file import router as valuation_file_router
 from app.api.scenarios import router as scenarios_router
-from app.api.watchlist import router as watchlist_router
 from app.api.snapshots import router as snapshots_router
 from app.api.system import router as system_router
+from app.api.valuation_file import router as valuation_file_router
+from app.api.watchlist import router as watchlist_router
 from app.core import db
 from app.mcp_server.server import build_server, default_tools
+
 
 # MCP over Streamable HTTP at /mcp (ADR 025): same tools as `python -m app.mcp_server`, same localhost-only policy.
 # TrustedHostMiddleware below already rejects foreign Host headers; the SDK's own DNS-rebinding check is set to match.

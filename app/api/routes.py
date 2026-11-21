@@ -8,8 +8,7 @@ from app.api.limits import compute_limit
 from app.api.models import CompanyView, TickerHit
 from app.api.params import Ticker
 from app.engine import residual_income as ri_eng
-from app.engine.schemas import (Assumptions, MCConfig, MCRequest, MCResult, SensitivityGrid, SensitivityRequest, ValuationRequest,
-                                ValuationResult)
+from app.engine.schemas import Assumptions, MCConfig, MCRequest, MCResult, SensitivityGrid, SensitivityRequest, ValuationRequest, ValuationResult
 
 router = APIRouter(prefix="/api")
 

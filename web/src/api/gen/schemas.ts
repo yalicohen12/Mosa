@@ -149,6 +149,8 @@ export const ValuationResult = z.object({ "ticker": z.string(), "as_of": z.strin
 export type ValuationResult = z.infer<typeof ValuationResult>
 export const PatchResult = z.object({ "label": z.string(), "source": z.enum(["user", "stress", "scenario", "agent", "import"]), "assumptions": Assumptions, "warnings": z.array(z.string()), "changes": z.array(FieldChange), "value_before": z.nullable(z.number()), "value_after": z.nullable(z.number()), "delta": z.nullable(z.number()), "delta_pct": z.nullable(z.number()), "result": ValuationResult })
 export type PatchResult = z.infer<typeof PatchResult>
+export const PeerRankOut = z.object({ "score": z.number(), "percentile": z.number(), "n": z.int(), "median": z.number(), "group": z.string(), "widened": z.boolean() })
+export type PeerRankOut = z.infer<typeof PeerRankOut>
 export const PeerRow = z.object({ "ticker": z.string(), "name": z.nullable(z.string()), "price": z.number(), "market_cap": z.number(), "multiples": z.record(z.string(), z.nullable(z.number())), "flags": z.array(z.string()) })
 export type PeerRow = z.infer<typeof PeerRow>
 export const SkippedPeer = z.object({ "ticker": z.string(), "reason": z.string() })
@@ -161,6 +163,8 @@ export const PeersPutResult = z.object({ "source": z.enum(["default", "custom"])
 export type PeersPutResult = z.infer<typeof PeersPutResult>
 export const PeersView = z.object({ "source": z.enum(["default", "custom"]), "tickers": z.array(z.string()), "skipped": z.array(SkippedPeer), "override": z.nullable(z.array(z.string())) })
 export type PeersView = z.infer<typeof PeersView>
+export const QualityPeersOut = z.object({ "available": z.boolean(), "reason": z.nullable(z.string()), "as_of": z.nullable(z.string()), "altman_z2": z.nullable(PeerRankOut), "piotroski": z.nullable(PeerRankOut), "note": z.string() })
+export type QualityPeersOut = z.infer<typeof QualityPeersOut>
 export const Score = z.object({ "name": z.string(), "variant": z.string(), "score": z.nullable(z.number()), "out_of": z.optional(z.nullable(z.int())), "zone": z.nullable(z.enum(["safe", "grey", "distress", "unlikely_manipulator", "likely_manipulator", "strong", "neutral", "weak"])), "zone_rule": z.string(), "components": z.array(Component), "missing": z.array(z.string()), "note": z.string(), "source": z.string() })
 export type Score = z.infer<typeof Score>
 export const QualityReport = z.object({ "ticker": z.string(), "fiscal_year": z.nullable(z.int()), "prior_fiscal_year": z.nullable(z.int()), "sic": z.nullable(z.int()), "altman": Score, "beneish": Score, "piotroski": Score, "checks": z.array(Component), "flags": z.array(z.string()) })
@@ -266,6 +270,9 @@ export type PutPeersResponse = z.infer<typeof putPeersResponse>
 /** GET /api/companies/{ticker}/quality */
 export const qualityResponse = QualityReport
 export type QualityResponse = z.infer<typeof qualityResponse>
+/** GET /api/companies/{ticker}/quality/peers */
+export const qualityPeersResponse = QualityPeersOut
+export type QualityPeersResponse = z.infer<typeof qualityPeersResponse>
 /** POST /api/companies/{ticker}/refresh */
 export const refreshResponse = z.union([CompanyReady, CompanyRI, CompanyUnsupported])
 export type RefreshResponse = z.infer<typeof refreshResponse>

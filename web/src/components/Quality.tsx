@@ -1,10 +1,10 @@
-import { useQuality } from '../hooks'
-import type { QualityComponent, QualityReport, QualityScore } from '../api/types'
+import { useQuality, useQualityPeers } from '../hooks'
+import type { PeerRank, QualityComponent, QualityPeers, QualityReport, QualityScore } from '../api/types'
 import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { fmtPct } from '../format'
-import { num, scoreText } from '../quality'
+import { num, peerSentence, scoreText } from '../quality'
 import { ComputeErrorAlert } from './ErrorAlert'
 import { Loading } from './Loading'
 import { Sub } from './Bits'
@@ -22,12 +22,13 @@ const ZONE: Record<Zone, { text: string; variant: BadgeVariant }> = {
 /** Earnings and balance-sheet quality (#105): a margin of safety on a distressed or manipulated balance sheet is illusory. */
 export function QualityTab({ ticker }: { ticker: string }) {
   const q = useQuality(ticker)
+  const peers = useQualityPeers(ticker)
   if (q.isPending) return <Loading skeleton="tab">Loading quality scores…</Loading>
   if (q.error) return <ComputeErrorAlert error={q.error} hasLast={false} onRetry={() => { void q.refetch() }} />
-  return <Report r={q.data} />
+  return <Report r={q.data} peers={peers.data} />
 }
 
-function Report({ r }: { r: QualityReport }) {
+function Report({ r, peers }: { r: QualityReport; peers?: QualityPeers }) {
   return (
     <div className="flex flex-col gap-3.5">
       <p className="text-sm text-muted-foreground">
@@ -35,9 +36,10 @@ function Report({ r }: { r: QualityReport }) {
         published model with known error rates.
       </p>
       {r.flags.length > 0 && <ul className="list-disc pl-5 text-sm text-warn">{r.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
-      <ScoreCard s={r.altman} valueFmt={(v) => num(v, 3)} />
+      <ScoreCard s={r.altman} valueFmt={(v) => num(v, 3)} peer={peers?.altman_z2 ?? null} peerLabel="Altman Z'' (book values)" peerDp={2} />
       <ScoreCard s={r.beneish} valueFmt={(v) => num(v, 3)} />
-      <ScoreCard s={r.piotroski} valueFmt={(v) => (v == null ? '–' : v === 1 ? 'Yes' : 'No')} signals />
+      <ScoreCard s={r.piotroski} valueFmt={(v) => (v == null ? '–' : v === 1 ? 'Yes' : 'No')} signals peer={peers?.piotroski ?? null} peerLabel="Piotroski F" peerDp={0} />
+      {peers?.available && <p className="text-xs text-muted-foreground">{peers.note} Peers: SEC XBRL frames, latest fiscal year of each US operating filer{peers.as_of ? `, refreshed ${peers.as_of.slice(0, 10)}` : ''}.</p>}
       <Card>
         <CardTitle>Accrual checks</CardTitle>
         <ComponentTable rows={r.checks} valueFmt={(v) => (v == null ? '–' : fmtPct(v))} plain />
@@ -46,7 +48,7 @@ function Report({ r }: { r: QualityReport }) {
   )
 }
 
-function ScoreCard({ s, valueFmt, signals = false }: { s: QualityScore; valueFmt: (v: number | null | undefined) => string; signals?: boolean }) {
+function ScoreCard({ s, valueFmt, signals = false, peer = null, peerLabel = '', peerDp = 2 }: { s: QualityScore; valueFmt: (v: number | null | undefined) => string; signals?: boolean; peer?: PeerRank | null; peerLabel?: string; peerDp?: number }) {
   const z = s.zone ? ZONE[s.zone] : null
   return (
     <Card aria-labelledby={`q-${s.name}`}>
@@ -57,6 +59,7 @@ function ScoreCard({ s, valueFmt, signals = false }: { s: QualityScore; valueFmt
         <span className="text-xs text-muted-foreground">{s.zone_rule}</span>
       </div>
       <p className="mb-2 text-sm">{s.note}</p>
+      {peer && <p className="mb-2 text-sm">{peerSentence(peerLabel, peer, peerDp)}</p>}
       {s.missing.length > 0 && <p className="mb-2 text-sm text-warn">Not reported: {s.missing.join(', ')}</p>}
       <ComponentTable rows={s.components} valueFmt={valueFmt} signals={signals} />
       <p className="mt-2 text-xs text-muted-foreground">Source: {s.source}</p>

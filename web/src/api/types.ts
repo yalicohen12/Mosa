@@ -102,6 +102,9 @@ export type Financials = G.FinancialsOut
 export type QualityReport = G.QualityReport
 export type QualityScore = G.Score
 export type QualityComponent = G.Component
+/** Altman Z'' and Piotroski F percentiles among industry peers (#105). */
+export type QualityPeers = G.QualityPeersOut
+export type PeerRank = G.PeerRankOut
 /** ROIC tree, reinvestment and implied sustainable growth (#118). */
 export type RoicTree = G.RoicTree
 export type RoicYear = G.RoicYear

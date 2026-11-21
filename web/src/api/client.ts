@@ -1,4 +1,4 @@
-import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport } from './types'
+import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
 
 import * as S from './gen/schemas'
 
@@ -391,6 +391,11 @@ export async function getFinancials(ticker: string, signal?: AbortSignal): Promi
 export async function getQuality(ticker: string, signal?: AbortSignal): Promise<QualityReport> {
   if (FIX) return check(S.QualityReport, { ...(await import('../fixtures/quality.json')).default, ticker }, 'fixture quality.json')
   return req(`/api/companies/${encodeURIComponent(ticker)}/quality`, S.qualityResponse, { signal })
+}
+
+export async function getQualityPeers(ticker: string, signal?: AbortSignal): Promise<QualityPeers> {
+  if (FIX) return { available: false, reason: 'universe_not_built', as_of: null, altman_z2: null, piotroski: null, note: '' }
+  return req(`/api/companies/${encodeURIComponent(ticker)}/quality/peers`, S.qualityPeersResponse, { signal })
 }
 
 export async function getRoic(ticker: string, signal?: AbortSignal): Promise<RoicTree> {

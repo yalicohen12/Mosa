@@ -3,11 +3,11 @@
 Fundamentals, price, macro and beta come from the MarketData repository; the engine derives default assumptions,
 scenarios and their values. Raises domain errors (app.core.errors) or data errors (app.data.errors); never HTTP."""
 import math
-import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from app.core.cache import TTLCache
 from app.core.errors import CompanyUnsupported, InvalidData, InvalidInput
 from app.data.errors import DataError, InsufficientHistory, NoFinancials, Unsupported
 from app.data.industry_map import industry_row
@@ -21,7 +21,8 @@ from app.engine.schemas import LIMITS, MIN_SPREAD, Assumptions
 from app.repositories.market_data import MarketData
 from app.services import ri_context
 
-CTX_TTL = 3600  # seconds
+CTX_TTL = 3600  # seconds: soft TTL (prices move); served stale while one background rebuild runs
+CTX_HARD_TTL = 24 * 3600  # older than this a request waits for a rebuild
 BLEND = {"bear": 0.25, "base": 0.50, "bull": 0.25}
 Payload = dict  # the JSON body of GET /companies/{t}; typed as a response model in #41
 
@@ -75,28 +76,27 @@ class CompanyContextService:
         self.market = market
         self.ttl = ttl
         self._clock = clock
-        self._cache: dict[str, Ctx] = {}  # single user, single worker (ADR 021); bounded SWR cache is #42
-        self._lock = threading.Lock()
+        # bounded, single-flight, stale-while-revalidate (#42); single worker per ADR 021
+        self._cache: TTLCache[str, Ctx] = TTLCache("company_context", maxsize=128, soft_ttl=ttl,
+                                                   hard_ttl=max(ttl, CTX_HARD_TTL), clock=clock)
 
     def clear(self, ticker: str | None = None) -> None:
-        with self._lock:
-            if ticker is None:
-                self._cache.clear()
-            else:
-                self._cache.pop(ticker.upper(), None)
+        if ticker is None:
+            self._cache.clear()
+        else:
+            self._cache.invalidate(ticker.upper())
 
     def get(self, ticker: str) -> Ctx:
         """Context for any known company, including an 'unsupported' payload. Unknown ticker / upstream outage: DataError."""
         t = ticker.upper()
-        c = self._cache.get(t)
-        if c is None or self._clock() - c.made > self.ttl:
-            try:
-                c = self._build(t)
-            except ValueError as e:  # e.g. no revenue / share count
-                raise InvalidData(str(e)) from e
-            c.made = self._clock()
-            with self._lock:
-                self._cache[t] = c
+        return self._cache.get(t, lambda: self._load(t))
+
+    def _load(self, t: str) -> Ctx:
+        try:
+            c = self._build(t)
+        except ValueError as e:  # e.g. no revenue / share count
+            raise InvalidData(str(e)) from e
+        c.made = self._clock()
         return c
 
     def ready(self, ticker: str) -> Ctx:

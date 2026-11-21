@@ -1,12 +1,12 @@
 """Relative valuation endpoints. Thin: gathers data, calls app.engine.relative."""
 import math
-import time
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.api.deps import Companies
 from app.api.errors import ApiError
+from app.core.cache import TTLCache
 from app.data import multiples, peers, prices, service
 from app.engine import relative
 from app.engine import residual_income as ri_eng
@@ -14,11 +14,11 @@ from app.engine.dcf import value
 from app.engine.schemas import Assumptions
 from app.engine.ri_defaults import ri_base_from_financials
 from app.engine.inputs import base_from_fundamentals, ttm_metrics
-from app.services.company_context import ri_assumptions
+from app.services.company_context import CTX_HARD_TTL, CTX_TTL, ri_assumptions
 
 router = APIRouter(prefix="/api")
-TTL = 3600
-_cache: dict[str, tuple[float, dict]] = {}  # per-ticker everything except the dcf_weight blend
+# per-ticker everything except the dcf_weight blend; PUT peers invalidates the ticker
+_cache: TTLCache[str, dict] = TTLCache("relative_context", maxsize=64, soft_ttl=CTX_TTL, hard_ttl=CTX_HARD_TTL)
 
 
 class PeersBody(BaseModel):
@@ -79,13 +79,10 @@ class RelativeRequest(BaseModel):
 
 
 def _cached(t: str, ri: bool) -> dict:
-    hit = _cache.get(t)
-    if hit is None or time.time() - hit[0] > TTL:
-        try:
-            hit = _cache[t] = (time.time(), (_build_ri if ri else _build)(t))
-        except ValueError as e:  # data errors propagate to the global handler (404/503)
-            raise ApiError(422, "invalid_data", str(e)) from e
-    return hit[1]
+    try:
+        return _cache.get(t, lambda: (_build_ri if ri else _build)(t))
+    except ValueError as e:  # data errors propagate to the global handler (404/503)
+        raise ApiError(422, "invalid_data", str(e)) from e
 
 
 def live_range(sv: dict, mid: float) -> dict:
@@ -160,5 +157,5 @@ def put_peers(ticker: str, body: PeersBody, companies: Companies):
         saved = peers.set_override(t, body.tickers)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
-    _cache.pop(t, None)
+    _cache.invalidate(t)
     return {"source": "custom" if saved else "default", "override": saved}

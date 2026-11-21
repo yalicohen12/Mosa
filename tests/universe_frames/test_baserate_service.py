@@ -95,3 +95,30 @@ def test_sic_only_changes_rebuild_at_most_once_per_interval():
     assert s.query("ebit_margin")[0].summary.n == 10  # within the interval: keep serving the current panel
     now[0] = 61.0
     assert s.query("ebit_margin")[0].summary.n == 80
+
+
+def _megacaps(n_sw_mega: int, n_sw_large: int, n_retail_mega: int, n_services_mega: int = 0) -> None:
+    """Software (7372, 40% margin) at $200B and $50B revenue, retailers (5311, 3%) and hotels (7011, 20%) at $200B."""
+    repo, rows, sic = UniverseRepository(), [], {}
+    for prefix, n, rev, margin, code in (("SM", n_sw_mega, 200e9, 0.40, 7372), ("SL", n_sw_large, 50e9, 0.40, 7372),
+                                          ("RM", n_retail_mega, 200e9, 0.03, 5311), ("HM", n_services_mega, 200e9, 0.20, 7011)):
+        for i in range(n):
+            rows += [_fact(f"{prefix}{i}", "Revenues", 2019, rev), _fact(f"{prefix}{i}", "OperatingIncomeLoss", 2019, rev * margin)]
+            sic[f"{prefix}{i}"] = code
+    _seed(repo, rows, sic)
+
+
+def test_megacap_keeps_its_industry_by_merging_the_neighbouring_size_bucket(svc):
+    # #267: 2 mega-cap software filers are too few, but $10B+ software has 32; before, it fell to all mega caps (retailers)
+    _megacaps(n_sw_mega=2, n_sw_large=30, n_retail_mega=40)
+    m = svc.for_company(300e9, 7372).rates["ebit_margin"]
+    assert m.group.widened and m.group.buckets == ("100B+", "10B-100B") and m.group.sic2 == 73 and m.summary.n == 32
+    assert m.group.label == "US filers with over $10B revenue in SIC 73xx"
+    assert m.summary.percentiles["p50"] == pytest.approx(0.40)
+
+
+def test_megacap_falls_back_to_its_sic_division_before_all_industries(svc):
+    _megacaps(n_sw_mega=2, n_sw_large=0, n_retail_mega=40, n_services_mega=30)
+    m = svc.for_company(300e9, 7372).rates["ebit_margin"]
+    assert m.group.division == ("services", 70, 89) and m.group.bucket == "100B+" and m.summary.n == 32
+    assert m.group.label == "US filers with over $100B revenue in services (SIC 70-89)"

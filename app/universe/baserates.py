@@ -147,15 +147,36 @@ class Summary:
     last_year: int | None
 
 
-def summarize(t: MetricTable, sic2_of: np.ndarray, *, bucket: str | None, sic2: int | None, min_n: int) -> Summary:
-    """`sic2_of[entity]` is the 2-digit SIC or -1 when unknown."""
+# SIC divisions as ranges of 2-digit major groups (OSHA/SEC SIC manual), used as the step between an industry and everyone
+SIC_DIVISIONS: list[tuple[str, int, int]] = [
+    ("agriculture", 1, 9), ("mining", 10, 14), ("construction", 15, 17), ("manufacturing", 20, 39),
+    ("transportation, communications and utilities", 40, 49), ("wholesale trade", 50, 51), ("retail trade", 52, 59),
+    ("finance, insurance and real estate", 60, 67), ("services", 70, 89), ("public administration", 91, 99),
+]
+
+
+def sic_division(sic2: int) -> tuple[str, int, int] | None:
+    return next((d for d in SIC_DIVISIONS if d[1] <= sic2 <= d[2]), None)
+
+
+def summarize(t: MetricTable, sic2_of: np.ndarray, *, bucket: str | None, sic2: int | None, min_n: int,
+              buckets: tuple[str, ...] | None = None, sic2_range: tuple[int, int] | None = None) -> Summary:
+    """`sic2_of[entity]` is the 2-digit SIC or -1 when unknown. `buckets` (several size buckets) and `sic2_range` (a span
+    of 2-digit groups, e.g. one SIC division) widen `bucket` and `sic2`; pass one form or the other."""
     mask = np.ones(len(t.value), dtype=bool)
-    if bucket is not None:
-        bounds = next(((lo, hi) for label, lo, hi in SIZE_BUCKETS if label == bucket), None)
-        if bounds is None:
-            raise ValueError(f"unknown size bucket {bucket!r}")
-        mask &= (t.start_revenue >= bounds[0]) & (t.start_revenue < bounds[1])
-    if sic2 is not None:
+    sizes = buckets if buckets is not None else ((bucket,) if bucket is not None else ())
+    if sizes:
+        size_mask = np.zeros(len(t.value), dtype=bool)
+        for b in sizes:
+            bounds = next(((lo, hi) for label, lo, hi in SIZE_BUCKETS if label == b), None)
+            if bounds is None:
+                raise ValueError(f"unknown size bucket {b!r}")
+            size_mask |= (t.start_revenue >= bounds[0]) & (t.start_revenue < bounds[1])
+        mask &= size_mask
+    if sic2_range is not None:
+        codes = sic2_of[t.entity]
+        mask &= (codes >= sic2_range[0]) & (codes <= sic2_range[1])
+    elif sic2 is not None:
         mask &= sic2_of[t.entity] == sic2
     vals, years = t.value[mask], t.year[mask]
     n = int(vals.size)

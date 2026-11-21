@@ -1,4 +1,4 @@
-import type { Assumptions, Company, CompanyBaseRates, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
+import type { Assumptions, Company, CompanyBaseRates, Financials, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow } from './types'
 
 const FIX = import.meta.env.VITE_USE_FIXTURES === '1'
 
@@ -271,4 +271,9 @@ export async function deleteScenario(id: string): Promise<void> {
 export async function getBaseRates(ticker: string, signal?: AbortSignal): Promise<CompanyBaseRates> {
   if (FIX) return (await import('../fixtures/baserates.json')).default as unknown as CompanyBaseRates
   return req(`/api/companies/${encodeURIComponent(ticker)}/baserates`, { signal })
+}
+
+export async function getFinancials(ticker: string, signal?: AbortSignal): Promise<Financials> {
+  if (FIX) return { ...((await import('../fixtures/financials.json')).default as unknown as Financials), ticker }
+  return req(`/api/companies/${encodeURIComponent(ticker)}/financials`, { signal })
 }

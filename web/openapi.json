@@ -3632,6 +3632,203 @@
         "title": "PeersView",
         "type": "object"
       },
+      "ProvNode": {
+        "properties": {
+          "children": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "enum": [
+              "usd_m",
+              "usd_per_share",
+              "shares_m"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "value",
+          "unit",
+          "formula",
+          "children",
+          "source"
+        ],
+        "title": "ProvNode",
+        "type": "object"
+      },
+      "ProvSource": {
+        "description": "The filing fact behind a reported number. `fallback`: a later tag in the field's fallback list, not the preferred concept.",
+        "properties": {
+          "accn": {
+            "title": "Accn",
+            "type": "string"
+          },
+          "derived": {
+            "title": "Derived",
+            "type": "boolean"
+          },
+          "fallback": {
+            "title": "Fallback",
+            "type": "boolean"
+          },
+          "filed": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filed"
+          },
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "fp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fp"
+          },
+          "fy": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fy"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "tag",
+          "accn",
+          "form",
+          "filed",
+          "url",
+          "fy",
+          "fp",
+          "fallback",
+          "derived",
+          "note"
+        ],
+        "title": "ProvSource",
+        "type": "object"
+      },
+      "Provenance": {
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/ProvNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "root": {
+            "title": "Root",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "root",
+          "basis",
+          "nodes"
+        ],
+        "title": "Provenance",
+        "type": "object"
+      },
       "QualityPeersOut": {
         "properties": {
           "altman_z2": {
@@ -7408,6 +7605,50 @@
           }
         },
         "summary": "Put Peers"
+      }
+    },
+    "/api/companies/{ticker}/provenance": {
+      "get": {
+        "description": "Why this number: value per share down to the us-gaap tags and EDGAR filings it is built from. Errors like the other company endpoints.",
+        "operationId": "provenance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Provenance"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Provenance",
+        "tags": [
+          "provenance"
+        ]
       }
     },
     "/api/companies/{ticker}/quality": {

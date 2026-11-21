@@ -36,6 +36,7 @@ export interface Pieces {
   earnings: ReactNode     // earnings power + ROIC
   snapshots: ReactNode    // saved scenarios, snapshots, journal, valuation file
   resultsCol: (children: ReactNode) => ReactNode // dims while a new response is on its way
+  why?: ReactNode         // "Why this number" drawer trigger (FCFF companies)
   heavyView: ReactNode    // Monte Carlo / Relative / Financials / Quality content for the current tab
 }
 
@@ -91,7 +92,7 @@ function Valuation(p: Pieces) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <VerdictChip kind={vm.verdict.kind} className="px-3 py-1 text-base" />
         {p.heroControls}
-        <span className="ml-auto"><AssumptionsDrawer vm={vm} panel={p.panel} /></span>
+        <span className="ml-auto flex flex-wrap items-center gap-2">{p.why}<AssumptionsDrawer vm={vm} panel={p.panel} /></span>
       </div>
       {vm.sentence && <p className="m-0 text-base">{vm.sentence}</p>}
       {p.banner}

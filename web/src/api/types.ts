@@ -101,6 +101,10 @@ export type Financials = G.FinancialsOut
 /** What the default assumptions would have said at each past quarter-end (GET /api/companies/{t}/value-history, ADR 029). */
 export type ValueHistory = G.ValueHistoryOut
 export type ValuePoint = G.ValuePointOut
+/** Value per share traced to us-gaap tags and EDGAR filings (GET /api/companies/{t}/provenance, #107, ADR 030). */
+export type Provenance = G.Provenance
+export type ProvNode = G.ProvNode
+export type ProvSource = G.ProvSource
 /** Altman Z / Z'', Beneish M and Piotroski F with every component (#105). */
 export type QualityReport = G.QualityReport
 export type QualityScore = G.Score

@@ -56,3 +56,6 @@ Every response carries `X-Request-ID` (a caller-supplied ID is echoed when it is
 
 ### GET /api/companies/{ticker}/value-history
 Point-in-time value at each of the last ~20 quarter-ends (ADR 029): `{ticker, points:[{date, price, bear, base, bull, blended}], reason, method}`. `reason` is set (and `points` empty) when the company cannot be valued point-in-time, e.g. financials on the residual-income model. 404/503 like the other company endpoints.
+
+### GET /api/companies/{ticker}/provenance
+Why-this-number tree (ADR 030): `{ticker, root, basis, nodes:[{id, label, value, unit, formula, children:[id], source}]}`; `source` on reported leaves is `{tag, accn, form, filed, url, fy, fp, fallback, derived, note}` with `url` the EDGAR filing index. Default base scenario only. 404/503 like the other company endpoints; 422 for financials.

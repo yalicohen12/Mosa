@@ -163,6 +163,12 @@ export const PeersPutResult = z.object({ "source": z.enum(["default", "custom"])
 export type PeersPutResult = z.infer<typeof PeersPutResult>
 export const PeersView = z.object({ "source": z.enum(["default", "custom"]), "tickers": z.array(z.string()), "skipped": z.array(SkippedPeer), "override": z.nullable(z.array(z.string())) })
 export type PeersView = z.infer<typeof PeersView>
+export const ProvSource = z.object({ "tag": z.string(), "accn": z.string(), "form": z.string(), "filed": z.nullable(z.string()), "url": z.nullable(z.string()), "fy": z.nullable(z.int()), "fp": z.nullable(z.string()), "fallback": z.boolean(), "derived": z.boolean(), "note": z.nullable(z.string()) })
+export type ProvSource = z.infer<typeof ProvSource>
+export const ProvNode = z.object({ "id": z.string(), "label": z.string(), "value": z.nullable(z.number()), "unit": z.enum(["usd_m", "usd_per_share", "shares_m"]), "formula": z.nullable(z.string()), "children": z.array(z.string()), "source": z.nullable(ProvSource) })
+export type ProvNode = z.infer<typeof ProvNode>
+export const Provenance = z.object({ "ticker": z.string(), "root": z.string(), "basis": z.string(), "nodes": z.array(ProvNode) })
+export type Provenance = z.infer<typeof Provenance>
 export const QualityPeersOut = z.object({ "available": z.boolean(), "reason": z.nullable(z.string()), "as_of": z.nullable(z.string()), "altman_z2": z.nullable(PeerRankOut), "piotroski": z.nullable(PeerRankOut), "note": z.string() })
 export type QualityPeersOut = z.infer<typeof QualityPeersOut>
 export const Score = z.object({ "name": z.string(), "variant": z.string(), "score": z.nullable(z.number()), "out_of": z.optional(z.nullable(z.int())), "zone": z.nullable(z.enum(["safe", "grey", "distress", "unlikely_manipulator", "likely_manipulator", "strong", "neutral", "weak"])), "zone_rule": z.string(), "components": z.array(Component), "missing": z.array(z.string()), "note": z.string(), "source": z.string() })
@@ -271,6 +277,9 @@ export type GetPeersResponse = z.infer<typeof getPeersResponse>
 /** PUT /api/companies/{ticker}/peers */
 export const putPeersResponse = PeersPutResult
 export type PutPeersResponse = z.infer<typeof putPeersResponse>
+/** GET /api/companies/{ticker}/provenance */
+export const provenanceResponse = Provenance
+export type ProvenanceResponse = z.infer<typeof provenanceResponse>
 /** GET /api/companies/{ticker}/quality */
 export const qualityResponse = QualityReport
 export type QualityResponse = z.infer<typeof qualityResponse>

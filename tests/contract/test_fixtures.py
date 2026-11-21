@@ -7,11 +7,12 @@ from pydantic import BaseModel
 
 from app.engine.residual_income import RIResult
 from app.engine.schemas import MCConfig, MCResult, SensitivityGrid, ValuationResult
+from app.services.provenance import Provenance
 
 FIX = Path(__file__).resolve().parents[2] / "web" / "src" / "fixtures"
 MODELS: dict[str, type[BaseModel]] = {
     "valuation.json": ValuationResult, "valuation-ri.json": RIResult, "sensitivity.json": SensitivityGrid,
-    "sensitivity-ri.json": SensitivityGrid, "mc-config.json": MCConfig, "mc-result.json": MCResult,
+    "sensitivity-ri.json": SensitivityGrid, "provenance.json": Provenance, "mc-config.json": MCConfig, "mc-result.json": MCResult,
 }
 
 

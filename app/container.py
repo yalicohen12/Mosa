@@ -10,6 +10,7 @@ from app.repositories.peers import PeerOverrideRepository
 from app.services.company_context import CompanyContextService
 from app.services.market_rates import MarketRatesService
 from app.services.peers import PeerService
+from app.services.provenance import ProvenanceService
 from app.services.relative import RelativeService
 from app.services.tickers import TickerService
 from app.services.valuation import ValuationService
@@ -26,6 +27,7 @@ class Container:
     relative: RelativeService
     rates: MarketRatesService
     history: ValueHistoryService
+    provenance: ProvenanceService
 
 
 def build_container(market: MarketData | None = None, overrides: PeerOverrideRepository | None = None, history: HistoryData | None = None) -> Container:
@@ -34,7 +36,7 @@ def build_container(market: MarketData | None = None, overrides: PeerOverrideRep
     peers = PeerService(m, overrides or PeerOverrideRepository())
     return Container(market=m, companies=companies, valuation=ValuationService(companies), tickers=TickerService(m),
                      peers=peers, relative=RelativeService(m, companies, peers), rates=MarketRatesService(m),
-                     history=ValueHistoryService(history or LiveHistoryData(m)))
+                     history=ValueHistoryService(history or LiveHistoryData(m)), provenance=ProvenanceService(companies))
 
 
 _default: Container | None = None

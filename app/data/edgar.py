@@ -80,3 +80,14 @@ def list_tickers() -> list[dict]:
     """[{ticker, name}] from the cached SEC ticker map (for search)."""
     data = _cached_json("tickers", "https://www.sec.gov/files/company_tickers.json", timedelta(days=7), False)
     return [{"ticker": r["ticker"], "name": r["title"]} for r in data.values()]
+
+
+def tickers_by_cik() -> dict[int, str]:
+    """CIK -> first-listed current ticker (SEC lists the primary class first). Companies no longer listed are absent."""
+    data = _cached_json("tickers", "https://www.sec.gov/files/company_tickers.json", timedelta(days=7), False)
+    out: dict[int, str] = {}
+    for r in data.values():
+        out.setdefault(int(r["cik_str"]), r["ticker"])
+    for t, cik in CIK_OVERRIDES.items():  # SEC's map can carry a stale CIK (XOM); the override names the filer we actually read
+        out[cik] = t
+    return out

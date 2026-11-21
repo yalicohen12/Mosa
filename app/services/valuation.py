@@ -20,11 +20,11 @@ class ValuationService:
     def __init__(self, companies: CompanyContextService):
         self.companies = companies
 
-    def value(self, ticker: str, a: AnyAssumptions, reverse: bool = True) -> ValuationResult | ri_eng.RIResult:
+    def value(self, ticker: str, a: AnyAssumptions, reverse: bool = True, gradient: bool = False) -> ValuationResult | ri_eng.RIResult:
         c = self.companies.ready(ticker)
-        if c.is_ri:
+        if c.is_ri:  # the gradient is DCF-only (#70); residual-income results never carry one
             return ri_eng.ri_value(c.base, ri_assumptions(a), reverse=reverse)
-        return value(c.base, a, reverse=reverse)
+        return value(c.base, a, reverse=reverse, gradient=gradient)
 
     def sensitivity(self, ticker: str, a: AnyAssumptions, x: AxisSpec | None, y: AxisSpec | None) -> SensitivityGrid:
         c = self.companies.ready(ticker)

@@ -173,7 +173,7 @@ def value_per_share_batch(base: BaseInputs, p: ParamArrays) -> np.ndarray:
     return dcf_core(base, p)["value_per_share"]
 
 
-def value(base: BaseInputs, a: Assumptions, *, reverse: bool = True, as_of: date | None = None) -> ValuationResult:
+def value(base: BaseInputs, a: Assumptions, *, reverse: bool = True, as_of: date | None = None, gradient: bool = False) -> ValuationResult:
     from app.engine.reverse import solve_all  # local import: reverse imports dcf
 
     r = dcf_core(base, params_from(a), detail=True)
@@ -245,4 +245,7 @@ def value(base: BaseInputs, a: Assumptions, *, reverse: bool = True, as_of: date
         warnings=warnings)
     if reverse and price:
         res.reverse = solve_all(base, a)
+    if gradient:
+        from app.engine.gradient import gradient as grad  # local import: gradient imports dcf
+        res.gradient, res.curvature = grad(base, a)
     return res

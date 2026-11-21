@@ -139,3 +139,23 @@ def test_reliability_rules():
 
 def test_payload_has_reliability():
     assert client.get("/api/companies/T").json()["reliability"]["level"] in ("ok", "low")
+
+
+def test_valuation_gradient_flag_and_response_time():
+    import time
+    a = client.get("/api/companies/T").json()["default_assumptions"]["base"]
+    url = "/api/companies/T/valuation?reverse=false"
+    plain = client.post(url, json={"assumptions": a}).json()
+    assert plain["gradient"] is None and plain["curvature"] is None
+    r = client.post(url + "&gradient=true", json={"assumptions": a}).json()
+    assert r["value_per_share"] == pytest.approx(plain["value_per_share"])
+    assert r["gradient"]["ebit_margin_target"] > 0 and "terminal_growth" in r["curvature"]
+
+    def best(q, n=15):
+        ts = []
+        for _ in range(n):
+            t = time.perf_counter()
+            client.post(q, json={"assumptions": a})
+            ts.append(time.perf_counter() - t)
+        return min(ts)
+    assert best(url + "&gradient=true") < 2 * best(url)  # #70: under 2x the reverse=false response

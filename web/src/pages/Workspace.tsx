@@ -47,8 +47,15 @@ const GROUPS = [
 ] as const
 const viewOf = (tab: string) => (['mc', 'rel', 'financials', 'quality'].includes(tab) ? tab : 'val')
 
-const Tile = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex flex-col gap-0.5 rounded-[10px] border border-border bg-card px-3.5 py-2.5">
+// tone: teal = Mosa's value (primary), blue/orange = under/overvalued; "fair" and "nm" stay neutral
+const TONE = {
+  value: 'border-primary/50 bg-card text-primary',
+  under: 'border-undervalued bg-undervalued-bg text-undervalued',
+  over: 'border-overvalued bg-overvalued-bg text-overvalued',
+  none: 'border-border bg-card text-foreground',
+} as const
+const Tile = ({ label, tone = 'none', children }: { label: string; tone?: keyof typeof TONE; children: ReactNode }) => (
+  <div className={cn('flex flex-col gap-0.5 rounded-[10px] border px-3.5 py-2.5', TONE[tone])}>
     <Sub>{label}</Sub><strong className="text-2xl tabular-nums leading-tight">{children}</strong>
   </div>
 )
@@ -85,9 +92,9 @@ function Valuation(p: Pieces) {
     <div className="flex min-w-0 flex-col gap-4">
       {/* layer 1: the answer */}
       <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3">
-        <Tile label={vm.valueName}>{fmtUsd(vm.value)}</Tile>
+        <Tile label={vm.valueName} tone={nm ? 'none' : 'value'}>{fmtUsd(vm.value)}</Tile>
         <Tile label="Price">{fmtUsd(vm.price)}</Tile>
-        <Tile label="Margin of safety">{nm ? '–' : fmtSignedPct(vm.verdict.mos, 0)}</Tile>
+        <Tile label="Margin of safety" tone={vm.verdict.kind === 'under' || vm.verdict.kind === 'over' ? vm.verdict.kind : 'none'}>{nm ? '–' : fmtSignedPct(vm.verdict.mos, 0)}</Tile>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <VerdictChip kind={vm.verdict.kind} className="px-3 py-1 text-base" />
@@ -137,7 +144,7 @@ export function Workspace(p: Pieces) {
           <dl className="m-0 mt-2.5 grid grid-cols-[auto_1fr] items-baseline gap-x-2 gap-y-1 border-t border-border pt-2.5 text-sm">
             <dt className="text-xs text-muted-foreground">Price</dt><dd className="m-0 text-right tabular-nums">{fmtUsd(p.vm.price)}</dd>
             <dt className="text-xs text-muted-foreground">{p.vm.valueName}</dt><dd className="m-0 text-right font-semibold tabular-nums">{fmtUsd(p.vm.value)}</dd>
-            {!nm && <><dt className="text-xs text-muted-foreground">MoS</dt><dd className="m-0 text-right tabular-nums">{fmtSignedPct(p.vm.verdict.mos, 0)}</dd></>}
+            {!nm && <><dt className="text-xs text-muted-foreground">MoS</dt><dd className={cn('m-0 text-right font-semibold tabular-nums', p.vm.verdict.kind === 'under' && 'text-undervalued', p.vm.verdict.kind === 'over' && 'text-overvalued')}>{fmtSignedPct(p.vm.verdict.mos, 0)}</dd></>}
           </dl>
           <VerdictChip kind={p.vm.verdict.kind} className="mt-2.5 px-2 py-0.5 text-xs" />
         </div>

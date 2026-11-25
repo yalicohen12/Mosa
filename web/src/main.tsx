@@ -12,9 +12,11 @@ import { ErrorBoundary, NotFound } from './components/Shell'
 import { ThresholdsLoader } from './components/ThresholdsLoader'
 import { CompanyPage, GlossaryPage, JournalPage, MethodologyPage, SearchPage, SettingsPage } from './pages/lazy'
 import { reportInpInDev } from './vitals'
+import { initColorTheme } from './colorTheme'
 
 
 reportInpInDev()
+initColorTheme() // index.html already set data-theme before paint; this keeps it following the OS and other tabs
 
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } })
 

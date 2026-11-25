@@ -2,7 +2,7 @@ import { InlineDisclaimer } from './Disclaimer'
 import { METHOD } from '../methodAnchors'
 import { HowLink } from './HowLink'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, putPeers } from '../api/client'
 import type { AnyReady, HistStats, MultipleKey, RelativeReady } from '../api/types'
 import { AnimatedNumber, SPRING } from '../motion'
@@ -11,7 +11,7 @@ import { isWeightFallback, useDcfWeight } from '../dcfWeight'
 import { useRelative } from '../hooks'
 import { useAssumptions, useRI } from '../store'
 import { axisName, CHART_MULT, CORE, fieldAxisMin, fieldRows, FIN_MULT, MULT, multBars, multHeight, multsFor, pctileText, peerDraftSeed, valueName, weightName, withBlend } from '../relative'
-import { multipleOption, targetColor } from '../charts/options'
+import { multipleOption, targetTone } from '../charts/options'
 import { axisText, categoryAxis, fmtAxisUsd, tooltip, valueAxis } from '../charts/kit'
 import { useChartTheme, useCompact, useEChart } from '../theme'
 import { ChartFrame } from './ChartFrame'
@@ -99,7 +99,8 @@ function BlendCard({ r, w, setW, ri, stale }: { r: RelativeReady; w: number; set
 }
 
 function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
-  const t = useChartTheme()
+  const box = useRef<HTMLDivElement>(null) // the chart mounts here; its theme is read here (#359)
+  const t = useChartTheme(box)
   const compact = useCompact()
   const rows = useMemo(() => fieldRows(r.football_field.bars, multsFor(ri), ri), [r.football_field.bars, ri])
   const bl = r.blended?.mid
@@ -109,7 +110,8 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
     const lines: object[] = [{ xAxis: r.price, label: { formatter: `Price ${fmtUsd(r.price, 0)}`, position: 'start', offset: [0, -14], color: t.text, fontSize: 11 }, lineStyle: { color: t.text, type: 'solid', width: 1.5 } }]
     if (bl != null) lines.push({ xAxis: bl, label: { formatter: `Mix ${fmtUsd(bl, 0)}`, position: 'start', color: t.text, fontSize: 11 }, lineStyle: { color: t.text, type: 'dashed', width: 1.5 } })
     return {
-      grid: { left: compact ? 112 : 190, right: 28, top: 44, bottom: 30 },
+      // containLabel: the row labels (truncated at their width) always fit inside the chart instead of clipping (#359)
+      grid: { left: 8, right: 28, top: 44, bottom: 30, containLabel: true },
       tooltip: tooltip(t, {
         trigger: 'item',
         formatter: (p: { dataIndex: number }) => {
@@ -131,7 +133,7 @@ function FootballField({ r, ri }: { r: RelativeReady; ri: boolean }) {
       ],
     }
   }, [t, rows, ri, compact, r.price, bl, color.dcf, color.peer, color.history, color.range52w, color.blend]) // eslint-disable-line react-hooks/exhaustive-deps
-  const ref = useEChart(option)
+  const ref = useEChart(option, undefined, box)
   return (
     <ChartFrame
       chartRef={ref} option={option} title="Football field" sub={<>per-share value; tick = median / base<HowLink to={METHOD.relative} what="the football field" /></>} height={rows.length * 34 + 64}
@@ -192,7 +194,8 @@ function MultiplesTable({ r, company, ri }: { r: RelativeReady; company: AnyRead
 }
 
 function HistChart({ k, r }: { k: MultipleKey; r: RelativeReady }) {
-  const t = useChartTheme()
+  const box = useRef<HTMLDivElement>(null) // the chart mounts here; its theme is read here (#359)
+  const t = useChartTheme(box)
   const st: HistStats | null = r.history.stats[k]
   const option = useMemo(() => {
     if (!st) return {}
@@ -212,7 +215,7 @@ function HistChart({ k, r }: { k: MultipleKey; r: RelativeReady }) {
       ].filter(Boolean),
     }
   }, [t, st, r.history.series, r.as_of, k])
-  const ref = useEChart(option)
+  const ref = useEChart(option, undefined, box)
   return (
     <ChartFrame
       chartRef={ref} option={option} className="min-w-0 px-3 py-2.5" height={st ? 200 : 90} status={st ? 'ready' : 'empty'}
@@ -301,13 +304,18 @@ function PeersPanel({ r, ticker, ri }: { r: RelativeReady; ticker: string; ri: b
 }
 
 
+// DOM text uses the token classes, not the JS chart colour, so it follows the theme of the element it sits in (#359).
+const TONE_TEXT = { under: 'text-undervalued', over: 'text-overvalued', neutral: 'text-muted-foreground' } as const
+const targetTextClass = (v: number, median: number | undefined) => TONE_TEXT[targetTone(v, median)]
+
 function MultChart({ r, k, large, onFocus }: { r: RelativeReady; k: MultipleKey; large: boolean; onFocus?: () => void }) {
-  const t = useChartTheme()
+  const box = useRef<HTMLDivElement>(null) // the chart mounts here; its theme is read here (#359)
+  const t = useChartTheme(box)
   const compact = useCompact()
   const bars = useMemo(() => multBars(r.ticker, r.multiples[k], r.peers.rows, k), [r, k])
   const st = r.peers.stats[k]
   const option = useMemo(() => multipleOption({ t, label: LBL[k], bars, stats: st, large, compact }), [t, k, bars, st, large, compact])
-  const ref = useEChart(option)
+  const ref = useEChart(option, undefined, box)
   const me = r.multiples[k]
   const vs = me != null && st ? me / st.median - 1 : null
   return (
@@ -315,7 +323,7 @@ function MultChart({ r, k, large, onFocus }: { r: RelativeReady; k: MultipleKey;
       chartRef={ref} option={option} name={`${LBL[k]}: ${r.ticker} vs peers`} className={large ? undefined : 'min-w-0 px-3 py-2.5'}
       height={multHeight(bars.length, large)} status={bars.length ? 'ready' : 'empty'} message={<>{NM} no usable {LBL[k]} values.</>}
       title={large ? `${LBL[k]}: ${r.ticker} vs peers` : onFocus ? <button type="button" className="cursor-pointer underline-offset-2 hover:underline" onClick={onFocus} aria-label={`Show ${LBL[k]} in the large chart`}>{LBL[k]}</button> : LBL[k]}
-      sub={me == null ? 'target n/m' : <>{r.ticker} {fmtX(me)}{vs != null && <> · <span style={{ color: targetColor(me, st?.median, t) }}>{fmtSignedPct(vs, 0)} vs median</span></>}</>}
+      sub={me == null ? 'target n/m' : <>{r.ticker} {fmtX(me)}{vs != null && <> · <span className={targetTextClass(me, st?.median)}>{fmtSignedPct(vs, 0)} vs median</span></>}</>}
       aria={`${LBL[k]} for ${r.ticker}${me != null ? ` ${fmtX(me)}` : ' not meaningful'} against ${bars.filter((b) => !b.target).length} peers${st ? `, peer median ${fmtX(st.median)}, 25th to 75th ${fmtX(st.p25)} to ${fmtX(st.p75)}` : ''}`}
       summary={large && st ? <>{r.ticker} {me == null ? 'n/m' : fmtX(me)} against a peer median of {fmtX(st.median)} ({bars.filter((b) => !b.target).length} peers).</> : undefined}
       table={{ caption: `${LBL[k]}: ${r.ticker} vs peers`, head: ['Company', LBL[k]], rows: bars.map((b) => [b.target ? `${b.ticker} (this company)` : b.ticker, fmtX(b.v)]) }}

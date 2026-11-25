@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import type { StatementColumn } from '../api/types'
 import { statementOption, type StatementSeries } from '../charts/statementOption'
 import { useChartTheme, useCompact, useEChart } from '../theme'
@@ -30,7 +30,8 @@ const SPECS: Spec[] = [
 ]
 
 function StatementChart({ spec, cols }: { spec: Spec; cols: StatementColumn[] }) {
-  const t = useChartTheme()
+  const box = useRef<HTMLDivElement>(null) // the chart mounts here; its theme is read here (#359)
+  const t = useChartTheme(box)
   const compact = useCompact()
   const height = chartHeight(compact, 260, 230)
   const tones = [t.accent, t['chart-line'], t.muted]
@@ -45,7 +46,7 @@ function StatementChart({ spec, cols }: { spec: Spec; cols: StatementColumn[] })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cols, spec, t])
   const option = useMemo(() => statementOption({ t, ...built, unit: spec.unit, compact, linesArePercent: !spec.plain }), [t, built, spec.unit, spec.plain, compact])
-  const ref = useEChart(option)
+  const ref = useEChart(option, undefined, box)
   const all = [...built.bars, ...built.lines]
   const has = all.some((s) => s.data.some((v) => v != null))
   const table = useMemo(() => ({

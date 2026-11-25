@@ -3,7 +3,7 @@ import { METHOD } from '../methodAnchors'
 import { HowLink } from './HowLink'
 import { Term } from './Term'
 import { mcStory } from '../narrative'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Model, MCConfig, MCResult, MCVarName, MCVariable, ReverseSolve } from '../api/types'
 import { fmtPct, fmtSignedPct, fmtUsd, fmtX, upsideClass } from '../format'
 import { addPair, hasPair, isEdited, isStale, mcKey, mcRun, mcResetAction, mixWeights, MC_VARS, patchVar, removePair, setRho, switchDist } from '../mc'
@@ -156,10 +156,11 @@ function PercentileTable({ r }: { r: MCResult }) {
 }
 
 function Histogram({ r }: { r: MCResult }) {
-  const t = useChartTheme()
+  const box = useRef<HTMLDivElement>(null) // the chart mounts here; its theme is read here (#359)
+  const t = useChartTheme(box)
   const compact = useCompact()
   const option = useMemo(() => histogramOption({ t, r, compact }), [t, r, compact])
-  const ref = useEChart(option)
+  const ref = useEChart(option, undefined, box)
   const beyond = r.price != null && r.price > r.histogram.edges[r.histogram.edges.length - 1]
   return (
     <ChartFrame
@@ -176,14 +177,15 @@ function Histogram({ r }: { r: MCResult }) {
 }
 
 function Tornado({ r }: { r: MCResult }) {
-  const t = useChartTheme()
+  const box = useRef<HTMLDivElement>(null) // the chart mounts here; its theme is read here (#359)
+  const t = useChartTheme(box)
   const compact = useCompact()
   const rows = useMemo(() => r.tornado.map((x) => {
     const u = MC_VARS[x.variable as MCVarName]?.unit ?? 'pct'
     return { ...x, label: humanise(x.variable), low_input: fmtU(x.low_input, u), high_input: fmtU(x.high_input, u) }
   }), [r.tornado])
   const option = useMemo(() => tornadoOption({ t, rows, current: r.current_value, compact }), [t, rows, r.current_value, compact])
-  const ref = useEChart(option)
+  const ref = useEChart(option, undefined, box)
   return (
     <ChartFrame
       chartRef={ref} option={option} height={chartHeight(compact)} status={rows.length ? 'ready' : 'empty'} message="No input swings to show."

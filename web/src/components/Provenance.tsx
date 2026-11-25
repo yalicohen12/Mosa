@@ -109,7 +109,7 @@ export function WhyDrawer({ ticker }: { ticker: string }) {
     <>
       <Button variant="outline" onClick={() => setOpen(true)}><ListTree aria-hidden="true" />Why this number</Button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent className="co-theme !inset-y-0 !left-auto !right-0 !top-0 !bottom-auto h-dvh max-h-none w-[min(560px,100vw)] rounded-none border-l border-t-0">
+        <SheetContent className="!inset-y-0 !left-auto !right-0 !top-0 !bottom-auto h-dvh max-h-none w-[min(560px,100vw)] rounded-none border-l border-t-0">
           <div className="border-b border-border px-4 py-3 pr-14"><SheetTitle className="m-0 text-base font-semibold">Why this number</SheetTitle>
             <SheetDescription className="m-0 text-xs text-muted-foreground">{ticker} value per share, traced to SEC filings</SheetDescription></div>
           <div className="flex flex-col gap-2 overflow-y-auto p-3">{open && <Body ticker={ticker} />}</div>

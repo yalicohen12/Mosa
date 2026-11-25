@@ -14,7 +14,7 @@ function Probe({ onTheme }: { onTheme: (t: ChartTheme) => void }) {
   return <div ref={box} />
 }
 
-const scoped = (children: React.ReactNode) => <div className="co-theme" style={{ '--foreground': '#d7dee6' } as React.CSSProperties}>{children}</div>
+const scoped = (children: React.ReactNode) => <div data-theme="dark" style={{ '--foreground': '#d7dee6' } as React.CSSProperties}>{children}</div>
 
 afterEach(() => { cleanup(); document.documentElement.style.removeProperty('--foreground'); vi.restoreAllMocks() })
 
@@ -33,7 +33,7 @@ describe('useChartTheme', () => {
   it('reads each scope once and again only after a theme change', () => {
     const spy = vi.spyOn(window, 'getComputedStyle')
     render(scoped(<><Probe onTheme={() => {}} /><Probe onTheme={() => {}} /><Probe onTheme={() => {}} /></>))
-    const scopedReads = () => spy.mock.calls.filter(([el]) => (el as Element).classList?.contains('co-theme')).length
+    const scopedReads = () => spy.mock.calls.filter(([el]) => (el as Element).getAttribute?.('data-theme') === 'dark' && (el as Element) !== document.documentElement).length
     expect(scopedReads()).toBe(1)
     act(() => { document.documentElement.setAttribute('data-theme', 'dark') })
     // MutationObserver callbacks are microtasks

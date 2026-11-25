@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Tabs as RTabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
+import { useScrollEdges } from '@/lib/useScrollEdges'
 
 export interface TabDef { id: string; label: string }
 
@@ -30,31 +31,4 @@ export function Tabs({ base, tabs, active, extra, children }: { base: string; ta
       <TabsContent value={active}>{children}</TabsContent>
     </RTabs>
   )
-}
-
-const MASK = { both: '[mask-image:linear-gradient(to_right,transparent,black_24px,black_calc(100%-24px),transparent)]', left: '[mask-image:linear-gradient(to_right,transparent,black_24px)]', right: '[mask-image:linear-gradient(to_left,transparent,black_24px)]' } as const
-
-/** Keeps the active tab scrolled into view and reports which edges hide more tabs (for the fade). */
-function useScrollEdges(active: string) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [edges, setEdges] = useState({ l: false, r: false })
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const update = () => setEdges({ l: el.scrollLeft > 1, r: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 })
-    // horizontal only: scrollIntoView could also scroll the page on load
-    const tab = el.querySelector<HTMLElement>('[data-state="active"]')
-    if (tab) {
-      const t = tab.getBoundingClientRect(), b = el.getBoundingClientRect()
-      const pad = 28 // clear the 24 px edge fade, so the active tab is never under it
-      if (t.left < b.left + pad) el.scrollLeft -= b.left + pad - t.left
-      else if (t.right > b.right - pad) el.scrollLeft += t.right - (b.right - pad)
-    }
-    const ro = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
-    ro?.observe(el)
-    el.addEventListener('scroll', update, { passive: true })
-    const id = requestAnimationFrame(update)
-    return () => { ro?.disconnect(); el.removeEventListener('scroll', update); cancelAnimationFrame(id) }
-  }, [active])
-  return { ref, fade: edges.l && edges.r ? MASK.both : edges.l ? MASK.left : edges.r ? MASK.right : undefined }
 }

@@ -13,6 +13,7 @@ import type { Model } from '../api/types'
 import type { SummaryVM } from '../summary'
 import { Sub } from '../components/Bits'
 import { DriversStrip, McTeaser, VerdictChip, VerdictCompact } from '../components/Summary'
+import { useScrollEdges } from '@/lib/useScrollEdges'
 
 export interface Pieces {
   ticker: string
@@ -135,6 +136,9 @@ export function Workspace(p: Pieces) {
   const view = viewOf(p.tab)
   const nm = p.vm.verdict.kind === 'nm'
   const main = view === 'val' ? <Valuation {...p} /> : <div className="flex min-w-0 flex-col gap-3.5">{p.heavyView}</div>
+  // phone: the groups sit in one sideways-scrolling row; each group keeps its natural width (shrink-0) so a group can never
+  // be squeezed under its neighbour, and a fade marks the edge that hides more links (#358)
+  const { ref: railRef, fade } = useScrollEdges(view, '[aria-current="page"]')
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 min-[1100px]:grid-cols-[176px_minmax(0,1fr)]">
       <nav aria-label="Valuation views" className="flex flex-col gap-3 min-[1100px]:sticky min-[1100px]:top-3">
@@ -148,15 +152,15 @@ export function Workspace(p: Pieces) {
           </dl>
           <VerdictChip kind={p.vm.verdict.kind} className="mt-2.5 px-2 py-0.5 text-xs" />
         </div>
-        <div className="flex gap-4 overflow-x-auto min-[1100px]:flex-col min-[1100px]:gap-3">
+        <div ref={railRef} data-testid="view-rail" className={cn('flex gap-4 overflow-x-auto scroll-px-4 p-0.5 [scrollbar-width:none] min-[1100px]:flex-col min-[1100px]:gap-3', fade)}>
           {GROUPS.map(([group, items]) => (
-            <div key={group} className="min-w-0">
+            <div key={group} className="shrink-0">
               <h2 className="mb-1 hidden px-3 text-[.68rem] font-semibold uppercase tracking-widest text-muted-foreground min-[1100px]:block">{group}</h2>
-              <ul className="m-0 flex list-none gap-1 p-0 min-[1100px]:flex-col">
+              <ul className="m-0 flex list-none gap-2 p-0 min-[1100px]:flex-col min-[1100px]:gap-1">
                 {items.map(([id, label, to]) => (
                   <li key={id}>
                     <Link to={{ pathname: `/c/${p.ticker}/${to}`, search }} aria-current={view === id ? 'page' : undefined}
-                      className={cn('block whitespace-nowrap rounded-md border px-3 py-2 text-sm no-underline outline-ring focus-visible:outline-2',
+                      className={cn('block whitespace-nowrap rounded-md border px-3 py-2 text-sm pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center no-underline outline-ring focus-visible:outline-2',
                         view === id ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'border-transparent text-foreground hover:bg-accent')}>
                       {label}
                     </Link>

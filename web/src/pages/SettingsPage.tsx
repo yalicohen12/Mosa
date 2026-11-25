@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { ApiError, putVerdictThresholds, resetVerdictThresholds } from '../api/client'
 import type { VerdictThresholdsOut } from '../api/gen/schemas'
 import { Button } from '@/components/ui/button'
@@ -61,7 +60,6 @@ export default function SettingsPage() {
   const field = 'w-24 rounded-md border border-input bg-background px-2 py-1.5 text-right tabular-nums'
   return (
     <div className="mx-auto max-w-[760px] px-4 py-6">
-      <Link to="/" className="text-primary underline underline-offset-2">← Search</Link>
       <h1 className="mt-4 text-2xl font-semibold">Settings</h1>
       <Appearance />
       <section aria-labelledby="s-verdict" className="mt-6 rounded-[10px] border border-border bg-card px-4 py-4">

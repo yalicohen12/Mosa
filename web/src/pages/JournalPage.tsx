@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 import { getCalibration, listJournal } from '../api/client'
 import type { Calibration } from '../api/types'
 import { Card, CardTitle } from '@/components/ui/card'
@@ -32,7 +31,6 @@ export default function JournalPage() {
   const c = cal.data
   return (
     <div className="mx-auto max-w-[900px] px-4 py-6">
-      <Link to="/" className="text-primary underline underline-offset-2">← Search</Link>
       <h1 className="mt-4 text-2xl font-semibold">Decision journal</h1>
       <p className="mt-1 text-sm text-muted-foreground">Theses you logged on company pages, with the probability you gave them. Mark each one when you know; after five, Mosa shows how calibrated your probabilities and Monte Carlo bands were.</p>
       <Card className="mt-4 p-4">

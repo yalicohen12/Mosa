@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { Footer } from '../components/Shell'
 import { GLOSSARY, glossaryAnchor, TERM_IDS } from '../glossary'
 import { useDocTitle } from '../hooks'
@@ -11,7 +10,6 @@ export default function GlossaryPage() {
   return (
     <>
       <main className="mx-auto max-w-[78ch] p-4 pt-8">
-        <nav className="mb-2 flex gap-4"><Link className="text-primary" to="/">← Search</Link><Link className="text-primary" to="/methodology">Methodology</Link></nav>
         <h1 className="text-2xl font-semibold">Glossary</h1>
         <p className="mt-2 text-muted-foreground">What each term on a valuation page means, and why it changes the value.</p>
         <dl className="mt-6 space-y-5">

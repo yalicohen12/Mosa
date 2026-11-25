@@ -4,6 +4,24 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Valuation with error bars: a Monte Carlo DCF for US stocks from SEC filings, open source and on your machine." />
+    <!-- the browser paints its own canvas and form controls in the right scheme from the first frame (no white flash) -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f7f4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111417" media="(prefers-color-scheme: dark)" />
+    <!-- Theme before first paint (ADR 032, #49). Mirrors src/colorTheme.ts: key mosa:theme = light | dark, absent = System. -->
+    <script>
+      (function () {
+        var p = null
+        try { p = localStorage.getItem('mosa:theme') } catch (e) {}
+        var dark = p === 'dark' || (p !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        if (p === 'light' || p === 'dark') {
+          var c = dark ? '#111417' : '#f7f7f4'
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = c })
+        }
+      })()
+    </script>
     <title>Mosa</title>
   </head>
   <body>

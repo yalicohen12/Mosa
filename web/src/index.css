@@ -19,21 +19,22 @@
   --warn: #8a5a00; --warn-bg: #fbf0d9;
   --heat-under: #a9c3e8; --heat-over: #f2be9c; --chart-line: #3b4a5a;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.45;
-  color-scheme: light dark;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #111417; --foreground: #e8eaec;
-    --card: #181c20; --card-foreground: #e8eaec; --popover: #181c20; --popover-foreground: #e8eaec;
-    --primary: #4fc3ad; --primary-foreground: #111417;
-    --secondary: #20252a; --secondary-foreground: #b4bbc2;
-    --muted: #20252a; --muted-foreground: #959da5; --accent: #20252a; --accent-foreground: #e8eaec;
-    --destructive: #ff7a6e; --destructive-bg: #3a1c1a;
-    --border: #2c3238; --input: #6b737b; --ring: #4fc3ad;
-    --undervalued: #6ea8ff; --undervalued-bg: #15263d; --overvalued: #ff9b5e; --overvalued-bg: #3a2216;
-    --warn: #f0b44c; --warn-bg: #33280f;
-    --heat-under: #2c4466; --heat-over: #6b3f25; --chart-line: #9fb3c8;
-  }
+/* Dark tokens follow the resolved theme on <html data-theme>, set before paint by index.html from the user's
+   System / Light / Dark choice (ADR 032, #49), so a manual choice and the OS setting share one block. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #111417; --foreground: #e8eaec;
+  --card: #181c20; --card-foreground: #e8eaec; --popover: #181c20; --popover-foreground: #e8eaec;
+  --primary: #4fc3ad; --primary-foreground: #111417;
+  --secondary: #20252a; --secondary-foreground: #b4bbc2;
+  --muted: #20252a; --muted-foreground: #959da5; --accent: #20252a; --accent-foreground: #e8eaec;
+  --destructive: #ff7a6e; --destructive-bg: #3a1c1a;
+  --border: #2c3238; --input: #6b737b; --ring: #4fc3ad;
+  --undervalued: #6ea8ff; --undervalued-bg: #15263d; --overvalued: #ff9b5e; --overvalued-bg: #3a2216;
+  --warn: #f0b44c; --warn-bg: #33280f;
+  --heat-under: #2c4466; --heat-over: #6b3f25; --chart-line: #9fb3c8;
 }
 /* Reduced motion: no movement. Animations and transforms stop; colour/opacity transitions stay as short cross-fades
    (<= 150 ms), which WCAG 2.3.3 and Apple's guidance treat as safe and which keep state changes readable. */
@@ -51,8 +52,8 @@
 @media (prefers-contrast: more) {
   :root { --border: #8a8f96; --input: #4a5057; --muted-foreground: #3f454b; --secondary-foreground: #2f353b; }
 }
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root { --border: #7c858e; --input: #aab2ba; --muted-foreground: #c3c9cf; --secondary-foreground: #d0d5da; }
+@media (prefers-contrast: more) {
+  :root[data-theme='dark'] { --border: #7c858e; --input: #aab2ba; --muted-foreground: #c3c9cf; --secondary-foreground: #d0d5da; }
 }
 /* Forced colours (Windows High Contrast): colour-only cues get an outline so they survive the system palette. */
 @media (forced-colors: active) {

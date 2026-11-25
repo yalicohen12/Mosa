@@ -3,7 +3,7 @@ import { exportValuationFile } from '../api/client'
 import type { Assumptions, MCConfig, MCResult, Model, RIAssumptions } from '../api/types'
 import { download, fileName } from '../download'
 import { notify } from '../lib/notify'
-import { useMedia } from '../media'
+import { useResolvedTheme } from '../colorTheme'
 import { buildCardSvg, CARD_H, CARD_W, svgToPng, type CardTheme } from '../shareCard'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
@@ -23,7 +23,7 @@ const day = () => new Date().toISOString().slice(0, 10)
 
 /** A 1200x675 card of this simulation for newsletters and posts, built in the browser (#24). */
 export function ShareCard({ ticker, name, priceDate, model, result, assumptions, config }: Props) {
-  const dark = useMedia('(prefers-color-scheme: dark)')
+  const dark = useResolvedTheme() === 'dark' // the card starts in the app's theme (#49)
   const [theme, setTheme] = useState<CardTheme | null>(null)
   const th: CardTheme = theme ?? (dark ? 'dark' : 'light')
   const date = priceDate && /^\d{4}-\d{2}-\d{2}$/.test(priceDate) ? new Date(`${priceDate}T00:00:00`).toLocaleDateString('en-US', { dateStyle: 'medium' }) : priceDate

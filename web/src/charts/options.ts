@@ -290,8 +290,11 @@ export interface MultipleInput {
 }
 
 /** Target bar colour: blue when its multiple is 15 %+ below the peer median (cheap), orange 15 %+ above, else primary. */
+/** A multiple at least 15% below / above the peer median reads as cheap / dear. */
+export const targetTone = (v: number, median: number | undefined): 'under' | 'over' | 'neutral' =>
+  median == null ? 'neutral' : v <= median * 0.85 ? 'under' : v >= median / 0.85 ? 'over' : 'neutral'
 export const targetColor = (v: number, median: number | undefined, t: ChartTheme) =>
-  median == null ? t.accent : v <= median * 0.85 ? t.under : v >= median / 0.85 ? t.over : t.accent
+  ({ under: t.under, over: t.over, neutral: t.accent })[targetTone(v, median)]
 
 export function multipleOption(i: MultipleInput) {
   const { t, label, bars, stats, large, compact } = i

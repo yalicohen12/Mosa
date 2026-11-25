@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo, useRef, useState } from 'react'
 import type { SensitivityGrid } from '../api/types'
 import { axisFmt, heatCss, heatmapOption, HEAT_RANGE, lerpGrid, naReason, naText, paramLabel } from '../charts/options'
 import { fmtSignedPct, fmtUsd } from '../format'
@@ -56,7 +56,8 @@ const naReasons = (g: SensitivityGrid) => [...new Set(g.values.flatMap((row, yi)
 const pct = (u: number) => `${u > 0 ? '+' : u < 0 ? '−' : ''}${Math.round(Math.abs(u) * 100)}%`
 
 export const SensitivityHeatmap = memo(function SensitivityHeatmap({ grid, stale, error, onPick }: { grid: SensitivityGrid | undefined; stale: boolean; error?: unknown; onPick: (x: number, y: number, xp: string, yp: string) => void }) {
-  const t = useChartTheme()
+  const box = useRef<HTMLDivElement>(null) // the chart mounts here; its theme is read here (#359)
+  const t = useChartTheme(box)
   const compact = useCompact()
   const height = chartHeight(compact, 360, 320)
   const [table, setTable] = useState(false)
@@ -66,7 +67,7 @@ export const SensitivityHeatmap = memo(function SensitivityHeatmap({ grid, stale
   const pick = (xi: number, yi: number) => grid && grid.values[yi][xi] != null && onPick(grid.x.values[xi], grid.y.values[yi], grid.x.param, grid.y.param)
   const ref = useEChart(option, (p) => {
     if (Array.isArray(p.value)) { const [xi, yi] = p.value as Cell; pick(xi, yi) }
-  })
+  }, box)
   const pending = useDelayedFlag(stale, PENDING_DELAY_MS)
   const flat = grid?.values.flat().filter((v): v is number => v != null) ?? []
   return (

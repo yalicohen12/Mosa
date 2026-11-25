@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import type { CompanyRI, RIAssumptions, RIValuation } from '../api/types'
 import { riBounds } from '../bounds'
 import { fmtPct, fmtSignedPct, fmtUsd, mosClass } from '../format'
@@ -121,7 +121,8 @@ export function RIReverseCard({ r, a, price }: { r: RIValuation; a: RIAssumption
 }
 
 export function RIHistoryChart({ company }: { company: CompanyRI }) {
-  const t = useChartTheme()
+  const box = useRef<HTMLDivElement>(null) // the chart mounts here; its theme is read here (#359)
+  const t = useChartTheme(box)
   const compact = useCompact()
   const s = useMemo(() => historySeries(company.history), [company.history])
   const option = useMemo(() => {
@@ -142,7 +143,7 @@ export function RIHistoryChart({ company }: { company: CompanyRI }) {
       ],
     }
   }, [t, s])
-  const ref = useEChart(option)
+  const ref = useEChart(option, undefined, box)
   return (
     <ChartFrame
       chartRef={ref} option={option} height={chartHeight(compact)} status={s.labels.length ? 'ready' : 'empty'} message="No book-value history."

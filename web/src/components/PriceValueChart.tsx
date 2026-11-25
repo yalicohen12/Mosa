@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import type { AnyReady } from '../api/types'
 import { priceValueOption } from '../charts/options'
 import { fmtUsd } from '../format'
@@ -12,7 +12,8 @@ const position = (p: number, bear: number, bull: number) =>
 /** Memoised: re-renders when the live value changes, not on every slider frame (#77). */
 /** `label` is the headline value's canonical name (mosaValue.valueName): "Mosa value" or "Your value". */
 export const PriceValueChart = memo(function PriceValueChart({ company, live, label = 'Mosa value' }: { company: AnyReady; live?: number; label?: string }) {
-  const t = useChartTheme()
+  const box = useRef<HTMLDivElement>(null) // the chart mounts here; its theme is read here (#359)
+  const t = useChartTheme(box)
   const compact = useCompact()
   const height = chartHeight(compact)
   const sv = company.scenario_values
@@ -22,7 +23,7 @@ export const PriceValueChart = memo(function PriceValueChart({ company, live, la
     () => priceValueOption({ t, prices: company.price_history, sv, live, label, price: company.price, compact, height, history }),
     [t, sv, company.price_history, company.price, live, label, compact, height, history],
   )
-  const ref = useEChart(option)
+  const ref = useEChart(option, undefined, box)
   // monthly closes (every 4th weekly point, newest first) keep the table readable; the chart has the weekly detail
   const table = useMemo(() => (vh?.points.length
     ? { caption: `${company.ticker} price against the value Mosa's default assumptions gave at each quarter-end`, head: ['Quarter-end', 'Price', 'Bear', 'Base', 'Bull'],

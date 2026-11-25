@@ -11,9 +11,9 @@ const VARS = {
 } as const
 export type ChartTheme = Record<keyof typeof VARS, string>
 
-// Elements that re-declare the colour tokens (a scoped theme such as the company panel). A chart reads the tokens of the
+// Elements that re-declare the colour tokens (`data-theme` on <html> today, any scoped preview later). A chart reads the tokens of the
 // nearest one, not the page root, so its ink matches the surface it sits on (#359).
-const SCOPE = '.co-panel, .co-theme, [data-theme]'
+const SCOPE = '[data-theme]'
 
 // One cached theme per scope element and theme version: every chart in a scope shares one getComputedStyle read, and the
 // cache is dropped whenever the colour scheme or a root theme attribute changes.

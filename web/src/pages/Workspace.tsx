@@ -75,7 +75,7 @@ function AssumptionsDrawer({ vm, panel }: { vm: SummaryVM; panel: ReactNode }) {
     <>
       <Button variant="default" onClick={() => setOpen(true)}><SlidersHorizontal aria-hidden="true" />Adjust assumptions</Button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent aria-describedby={undefined} className="co-theme !inset-y-0 !left-auto !right-0 !top-0 !bottom-auto h-dvh max-h-none w-[min(420px,100vw)] rounded-none border-l border-t-0">
+        <SheetContent aria-describedby={undefined} className="!inset-y-0 !left-auto !right-0 !top-0 !bottom-auto h-dvh max-h-none w-[min(420px,100vw)] rounded-none border-l border-t-0">
           <div className="border-b border-border px-4 py-3 pr-14"><SheetTitle className="sr-only">Assumptions</SheetTitle><VerdictCompact vm={vm} /></div>
           <div className="overflow-y-auto p-3">{panel}</div>
         </SheetContent>

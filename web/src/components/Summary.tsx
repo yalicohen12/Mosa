@@ -57,7 +57,7 @@ export function VerdictHero({ vm, notes, controls }: { vm: SummaryVM; notes: Not
           <div className="mt-4 flex flex-wrap items-end gap-x-7 gap-y-3">
             <div className="flex flex-col items-start gap-1">
               <Sub>{vm.valueName} <span className="sr-only">per share</span><HowLink to={vm.model === 'ri' ? METHOD.ri : METHOD.dcf} what={`the ${vm.valueName.toLowerCase()}`} /></Sub>
-              <Num value={vm.value} className="text-[2.5rem] font-semibold leading-none tabular-nums" />
+              <Num value={vm.value} className="text-[2.5rem] font-semibold leading-none tabular-nums text-primary" />
             </div>
             <VerdictChip kind={v.kind} className="mb-1 px-3.5 py-1.5 text-base" />
             <Stat label="Price"><strong className="text-[1.15rem] tabular-nums">{fmtUsd(vm.price)}</strong></Stat>

@@ -135,7 +135,7 @@ function ReadyCompany({ company, tab }: { company: CompanyReady; tab: Tab }) {
   const load = useAssumptions.getState().load
   const heatmap = <><SensitivityHeatmap grid={sens.data} stale={sens.stale} error={sens.error} onPick={pick} />{sens.error && <Alert variant="warn">Sensitivity unavailable for these inputs.</Alert>}</>
   return (
-    <main className="co-panel">
+    <main className="pb-6 pt-2">
       <Workspace
         ticker={company.ticker} tab={tab} vm={vm} model="fcff" live={live}
         panel={<AssumptionPanel company={company} result={val.data} errors={errs} />}

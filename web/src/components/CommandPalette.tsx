@@ -10,6 +10,7 @@ import { companyRoute, SCENARIO_KEYS, SHORTCUTS, TAB_LABEL, tickerPath } from '.
 import { useAssumptions, useRI } from '../store'
 import { TAB_IDS } from '../summary'
 import type { Origin } from '../urlstate'
+import { NAV } from '../nav'
 
 interface Action { id: string; label: string; hint?: string; run: () => void }
 
@@ -45,9 +46,7 @@ export default function CommandPalette({ open, setOpen, help, setHelp, returnFoc
   const actions: Action[] = [
     ...(here ? TAB_IDS.map((t, i): Action => ({ id: `tab:${t}`, label: `Go to ${TAB_LABEL[t]}`, hint: String(i + 1), run: () => { close(); nav({ pathname: `/c/${here.ticker}/${t}`, search }, { replace: true }) } })) : []),
     ...(here && scenario ? (Object.entries(SCENARIO_KEYS) as [string, Origin][]).map(([k, s]): Action => ({ id: `sc:${s}`, label: `Apply ${s} scenario`, hint: k.toUpperCase(), run: () => { close(); scenario(s) } })) : []),
-    { id: 'page:search', label: 'Search page', run: () => go('/') },
-    { id: 'page:methodology', label: 'Methodology: how values are calculated', run: () => go('/methodology') },
-    { id: 'page:glossary', label: 'Glossary', run: () => go('/glossary') },
+    ...NAV.map((n): Action => ({ id: `page:${n.to}`, label: n.palette, run: () => go(n.to) })), // every app page (#394)
     { id: 'help', label: 'Keyboard shortcuts', hint: '?', run: () => { close(); setHelp(true) } },
   ].filter((a) => matches(a.label))
   const recents = typed ? [] : recent().filter((t) => t !== here?.ticker).slice(0, 5)

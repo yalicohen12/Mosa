@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { OPEN_PALETTE } from '../nav'
 import { isTyping } from '../shortcuts'
 
 const CommandPalette = lazy(() => import('./CommandPalette'))
@@ -18,8 +19,10 @@ export function PaletteHost() {
       if (e.key === '/') { e.preventDefault(); remember(); setUsed(true); setOpen(true) }
       else if (e.key === '?') { e.preventDefault(); remember(); setUsed(true); setHelp(true) }
     }
+    const onOpen = () => { remember(); setUsed(true); setOpen(true) } // the app bar's search button (#394)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener(OPEN_PALETTE, onOpen)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener(OPEN_PALETTE, onOpen) }
   }, [])
   if (!used) return null
   return <Suspense fallback={null}><CommandPalette open={open} setOpen={setOpen} help={help} setHelp={setHelp} returnFocus={() => back.current} /></Suspense>

@@ -26,7 +26,6 @@ export default function MethodologyPage() {
   return (
     <>
       <main className="mx-auto max-w-[78ch] p-4 pt-8">
-        <nav className="mb-2"><Link className="text-primary" to="/">← Search</Link></nav>
         <h1 className="text-2xl font-semibold">How Mosa calculates value</h1>
         <p className="mt-2 text-muted-foreground">
           Every number in Mosa is computed from company filings and the assumptions shown next to it. You can change each assumption;

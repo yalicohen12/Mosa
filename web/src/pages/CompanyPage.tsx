@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react'
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useParams } from 'react-router-dom'
 import type { Scenario } from '../api/types'
 import { ApiError } from '../api/client'
 import { EarningsPowerCard } from '../components/EarningsPower'
@@ -93,7 +93,6 @@ export default function CompanyPage() {
   return (
     <>
       <div className="mx-auto max-w-[1500px] p-4">
-        <nav className="mb-2"><Link className="text-primary" to="/">← Search</Link></nav>
         {co.isPending && <Loading skeleton="page">Loading {T}… first load can take a few seconds.</Loading>}
         {co.error && <CompanyLoadError error={co.error} ticker={T} onRetry={() => { void co.refetch() }} />}
         {co.data?.status === 'unsupported' && <div className="flex flex-col items-center gap-4 px-4 py-12 text-center"><h1 className="text-2xl font-semibold">{co.data.name} ({T})</h1><Alert variant="warn">Not supported yet: {co.data.reason}</Alert></div>}

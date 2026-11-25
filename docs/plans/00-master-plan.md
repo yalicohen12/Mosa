@@ -26,6 +26,7 @@ Status: proposal, 2026-11-20. This page combines the eleven plans in this folder
 | 09 | [App bugs and behaviors](09-app-bugs-and-behaviors.md) | API + frontend bug bash | Edits get lost; invalid state; mislabelled errors; type drift | [#207](https://github.com/yalicohen12/Mosa/issues/207) |
 | 10 | [Features and capabilities](10-features-and-capabilities.md) | new capabilities | `AssumptionPatch`; SEC frames base rates; MCP server; LLM as explainer only | [#208](https://github.com/yalicohen12/Mosa/issues/208) |
 | 11 | [UI/UX refresh](11-ui-ux-refresh.md) | four UI reviews of the shipped app: dashboard, accessibility, mobile/motion/forms, design system | One company shell, one theme per page, one value; 86 findings merged into 50; rubric 69% → ≥ 80% | [#389](https://github.com/yalicohen12/Mosa/issues/389) |
+| 12 | [Product surfaces and unified roadmap](12-product-surfaces-and-roadmap.md) | app inventory, sweep of all open items, fUdesIgn skills | Landing page, Home dashboard, settings hub, app bar; ADR 033/034; every open item in one 7-phase roadmap | [#412](https://github.com/yalicohen12/Mosa/issues/412) |
 
 Current UI (fixtures, before any of this work):
 

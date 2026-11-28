@@ -75,3 +75,15 @@ def test_bridge_children_add_up_to_the_bridge_items(served):
 
 def test_unknown_ticker_is_404(served):
     assert client.get("/api/companies/NOPE/provenance").status_code == 404
+
+
+def test_other_investments_reconcile_in_the_bridge(fund, served):
+    for p in (fund.ttm, fund.annual[-1]):
+        p.balance.equity_investments, p.balance.other_investments = 4e6, 100e6
+    fund.ttm.sources["equity_investments"] = src("EquityMethodInvestments")
+    fund.ttm.sources["other_investments"] = src("EquitySecuritiesWithoutReadilyDeterminableFairValueAmount")
+    n = {x["id"]: x for x in client.get("/api/companies/T/provenance").json()["nodes"]}
+    assert n["other_inv_carrying"]["value"] == pytest.approx(100)
+    assert n["other_inv"]["value"] == pytest.approx(79)
+    assert n["stakes"]["value"] == pytest.approx(83)
+    assert n["bridge"]["value"] == pytest.approx(n["cash"]["value"] - n["debt"]["value"] - n["leases"]["value"] + n["stakes"]["value"])

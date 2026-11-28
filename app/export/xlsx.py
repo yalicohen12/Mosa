@@ -104,7 +104,8 @@ def _inputs(wb: Workbook, ws: Worksheet, b: BaseInputs, a: Assumptions) -> None:
     s.put("Minority interests", "Minorities", b.minorities, NUM, is_input=True)
     s.put("Preferred stock", "Preferred", b.preferred, NUM, is_input=True)
     s.put("Cash and investments", "Cash", b.cash, NUM, is_input=True)
-    s.put("Equity-method investments", "EquityInv", b.equity_investments, NUM, is_input=True)
+    s.put("Investments and equity-method stakes", "EquityInv", b.equity_investments, NUM, is_input=True,
+          note="non-traded investments after 21% tax")
     s.put("Pension and retiree-medical deficit (pre-tax)", "Pension", b.pension_deficit, NUM, is_input=True, note="deducted after tax")
     s.put("Share price", "Price", b.price, USD, is_input=True)
     s.skip()
@@ -209,7 +210,7 @@ def _valuation(wb: Workbook, ws: Worksheet, a: Assumptions, last: str) -> None:
     s.put("- Minority interests", None, "=-Minorities", NUM)
     s.put("- Preferred stock", None, "=-Preferred", NUM)
     s.put("+ Cash and investments", None, "=Cash", NUM)
-    s.put("+ Equity-method investments", None, "=EquityInv", NUM)
+    s.put("+ Investments and equity-method stakes", None, "=EquityInv", NUM)
     s.put("- Pension deficit, after tax", None, "=-Pension*(1-Tax)", NUM)
     s.put("Equity value", "Equity", "=EV-Debt-Leases-Minorities-Preferred+Cash+EquityInv-Pension*(1-Tax)", NUM)
     s.put("Value per share", "VPS", "=Equity/Shares", USD)

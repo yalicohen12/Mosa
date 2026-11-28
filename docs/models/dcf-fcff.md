@@ -16,10 +16,11 @@
 - Always display **TV share of EV**.
 
 ## Bridge to per-share
-EV − debt − leases − minorities − preferred − pension deficit × (1 − tax) + cash & investments + equity-method investments = equity; ÷ diluted shares (latest weighted-average diluted count, ADR 007; treasury method deferred, ADR 024).
+EV − debt − leases − minorities − preferred − pension deficit × (1 − tax) + cash & investments + equity-method investments + non-traded investments × (1 − 21%) = equity; ÷ diluted shares (latest weighted-average diluted count, ADR 007; treasury method deferred, ADR 024).
 
 - **Preferred**: `PreferredStockValue` (permanent equity). Redeemable preferred in temporary equity is already counted with redeemable NCI.
 - **Equity-method investments** (`EquityMethodInvestments`) are added at book. Their income is excluded from EBIT (derived EBIT strips it, and reported operating income omits it), so the stake would otherwise go unvalued.
+- **Non-traded investments**: `EquitySecuritiesWithoutReadilyDeterminableFairValueAmount` (every filer; disjoint from equity-method stakes by accounting definition), plus `AvailableForSaleSecuritiesDebtSecurities` only for tickers hand-checked in `app/data/overrides.py` (`DEBT_SECURITIES_OUTSIDE_CASH`), and only from the date checked (AMZN: 2025-09-30; its 2017-18 filings use the tag for securities already in cash), because for most filers that tag overlaps cash and short-term securities. Counted at carrying value x (1 - 21%): the tax rate is an assumption and cost basis is not used. Long-term investment totals are not counted (they include assets offset by liabilities the bridge ignores).
 - **Pension and retiree medical**: the net liability recognised on the balance sheet is deducted after tax, because contributions are tax-deductible when paid. It is computed as noncurrent pension + OPEB liabilities (combined tag first, else the sum of the components, else `PostemploymentBenefitsLiabilityNoncurrent`), minus overfunded plan assets (`DefinedBenefitPlanAssetsForPlanBenefitsNoncurrent`), with `DefinedBenefitPlanFundedStatusOfPlan` as the fallback. A surplus is not added. These items are usually reported only in the 10-K, so the TTM bridge uses the latest fiscal year's value when the quarter omits them.
 
 ## Reverse DCF

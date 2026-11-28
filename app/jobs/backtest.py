@@ -21,7 +21,7 @@ import httpx
 
 from app import config
 from app.backtest import metrics
-from app.backtest.pit import PriceSeries
+from app.backtest.pit import DELIST_GAP_DAYS, DELIST_RETURN, PriceSeries
 from app.backtest.runner import CompanyData, MarketData, Skip, evaluate
 from app.data import edgar
 from app.data.errors import DataError
@@ -180,7 +180,12 @@ def report(rows: list[dict], skips: list[dict], dropped: list[dict], stamp: str)
          f"- Selection: largest US filers by {SELECTION_YEAR} revenue (SEC frames), financials (SIC 6000-6799) excluded.",
          f"- Dropped before valuation (survivorship): {len(dropped)} large {SELECTION_YEAR} filers have no current ticker.",
          f"- Skipped observations: {len(skips)}; negative or zero base value: {neg} (excluded from ratio statistics).", "",
-         "## Level: base value / price", "",
+         "## Forward returns: coverage", "",
+         f"A series whose last bar is over {DELIST_GAP_DAYS} days before the newest bar is treated as delisted and takes a terminal return of "
+         f"{DELIST_RETURN:.0%} from its last close (assumption, `pit.DELIST_RETURN`). Names with no current ticker never reach this step (see the dropped count above).", "",
+         "| horizon | normal | terminal (delisted) | missing (excluded) |", "|---|---|---|---|"]
+    L += [f"| {h}y | {c['ok']} | {c['delisted']} | {c['missing']} |" for h, c in metrics.return_status(rows, HORIZONS).items()]
+    L += ["", "## Level: base value / price", "",
          f"Pooled median: **{_f(overall)}** (issue #2 decision rule: defaults v2 if outside 0.8-1.25).", "",
          "| as-of | n | p25 | median | p75 |", "|---|---|---|---|---|"]
     L += [f"| {r['asof']} | {r['n']} | {_f(r['p25'])} | {_f(r['median'])} | {_f(r['p75'])} |" for r in sorted(med, key=lambda r: r["asof"])]

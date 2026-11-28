@@ -3825,6 +3825,15 @@
       },
       "PortfolioBacktestOut": {
         "properties": {
+          "delisted": {
+            "additionalProperties": {
+              "format": "date",
+              "type": "string"
+            },
+            "default": {},
+            "title": "Delisted",
+            "type": "object"
+          },
           "horizons": {
             "items": {
               "$ref": "#/components/schemas/HorizonOut"
@@ -3833,7 +3842,7 @@
             "type": "array"
           },
           "method": {
-            "default": "Historical and in-sample. Equal-weight slots; buys a stock when its price is below Mosa's blended value by the buy threshold and sells above it by the sell threshold, checked daily against the value as of the latest quarter-end. Only companies whose value Mosa rates reliable, so it ignores failed companies and anything the model cannot value (survivorship bias: the list is today's companies). No costs or taxes. In the settings comparison, trust a setting that wins in both halves of the period, not the best whole-period number.",
+            "default": "Historical and in-sample. Equal-weight slots; buys a stock when its price is below Mosa's blended value by the buy threshold and sells above it by the sell threshold, checked daily against the value as of the latest quarter-end. The company list is chosen with hindsight (survivorship bias), in three steps you can see and switch: (1) only companies that exist and trade today, so failed, acquired and delisted companies are absent; (2) only companies Mosa rates reliable today; (3) optionally only those whose latest history value is within 0.5x-2x of today's live value (the 'pit_over_live' filter), which removes names where the model and the price later diverged. 'sp500' and 'nasdaq100' scopes use today's index members. A stock that stops trading is treated as a -100% terminal loss (assumption, no delisting-return data) once its last bar is over 30 days before the newest bar. No costs or taxes unless set. The settings comparison tries 96 settings on the same data, so its best row is optimistic: splitting the period in two does not make it out-of-sample.",
             "title": "Method",
             "type": "string"
           },
@@ -3863,6 +3872,12 @@
               "type": "string"
             },
             "title": "Skipped",
+            "type": "object"
+          },
+          "universe": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Universe",
             "type": "object"
           },
           "used": {
@@ -6303,6 +6318,11 @@
             "title": "Avg Positions",
             "type": "number"
           },
+          "delisted": {
+            "default": 0,
+            "title": "Delisted",
+            "type": "integer"
+          },
           "equity": {
             "items": {
               "maxItems": 2,
@@ -6644,12 +6664,22 @@
             "title": "Benchmark Return",
             "type": "number"
           },
+          "expected_both_by_chance": {
+            "default": 24.0,
+            "title": "Expected Both By Chance",
+            "type": "number"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/SweepRowOut"
             },
             "title": "Rows",
             "type": "array"
+          },
+          "settings_tested": {
+            "default": 96,
+            "title": "Settings Tested",
+            "type": "integer"
           },
           "split": {
             "format": "date",
@@ -7684,6 +7714,11 @@
           "buy_price": {
             "title": "Buy Price",
             "type": "number"
+          },
+          "delisted": {
+            "default": false,
+            "title": "Delisted",
+            "type": "boolean"
           },
           "mark": {
             "anyOf": [
@@ -9691,6 +9726,21 @@
               ],
               "title": "Max Drift"
             }
+          },
+          {
+            "in": "query",
+            "name": "universe",
+            "required": false,
+            "schema": {
+              "default": "unfiltered",
+              "enum": [
+                "unfiltered",
+                "filtered",
+                "preregistered"
+              ],
+              "title": "Universe",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9873,6 +9923,21 @@
               ],
               "title": "Max Drift"
             }
+          },
+          {
+            "in": "query",
+            "name": "universe",
+            "required": false,
+            "schema": {
+              "default": "unfiltered",
+              "enum": [
+                "unfiltered",
+                "filtered",
+                "preregistered"
+              ],
+              "title": "Universe",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10014,6 +10079,21 @@
                 }
               ],
               "title": "Max Drift"
+            }
+          },
+          {
+            "in": "query",
+            "name": "universe",
+            "required": false,
+            "schema": {
+              "default": "unfiltered",
+              "enum": [
+                "unfiltered",
+                "filtered",
+                "preregistered"
+              ],
+              "title": "Universe",
+              "type": "string"
             }
           }
         ],

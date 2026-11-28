@@ -1,0 +1,101 @@
+ticker,sector,pit_over_live
+AA,Basic Materials,0.3398
+AAPL,Technology,1.01
+ABBV,Healthcare,0.8584
+ADBE,Technology,0.9675
+AEP,Utilities,0.9311
+AMAT,Technology,0.9668
+AMD,Technology,0.759
+AMGN,Healthcare,0.9941
+AMZN,Consumer Cyclical,0.9555
+AVGO,Technology,0.9695
+AWK,Utilities,0.9853
+BA,Industrials,1.769
+BMY,Healthcare,0.9286
+CAT,Industrials,0.8438
+CCL,Consumer Cyclical,0.9694
+CEG,Utilities,0.9328
+CHWY,Consumer Cyclical,0.9715
+CMG,Consumer Cyclical,0.9432
+COST,Consumer Defensive,0.8385
+CRM,Technology,0.9119
+CVX,Energy,0.7236
+DE,Industrials,0.9735
+DG,Consumer Defensive,1.041
+DIS,Communication Services,0.7219
+DPZ,Consumer Cyclical,0.9724
+DUK,Utilities,0.8983
+ECL,Basic Materials,0.9968
+ETN,Industrials,0.8122
+FCX,Basic Materials,0.8219
+FIX,Industrials,0.8522
+GEHC,Healthcare,0.9286
+GEV,Industrials,0.8014
+GM,Consumer Cyclical,0.8624
+GOOGL,Communication Services,0.8751
+HAL,Energy,1
+HCA,Healthcare,0.996
+HD,Consumer Cyclical,0.9498
+HUN,Basic Materials,0.96
+IBM,Technology,1.033
+ITW,Industrials,0.9185
+J,Industrials,0.741
+KDP,Consumer Defensive,0.6073
+KEX,Industrials,0.8269
+KMB,Consumer Defensive,1.858
+KMI,Energy,0.9524
+KO,Consumer Defensive,0.9161
+LIN,Basic Materials,0.9262
+LMT,Industrials,0.973
+LOW,Consumer Cyclical,0.9363
+LYB,Basic Materials,0.5899
+MA,Financial Services,0.9399
+MATX,Industrials,0.82
+MCD,Consumer Cyclical,0.9644
+MDT,Healthcare,0.8589
+META,Communication Services,0.9649
+MHK,Consumer Cyclical,0.9101
+MMM,Industrials,0.9635
+MO,Consumer Defensive,0.9982
+MOS,Basic Materials,1.052
+MRK,Healthcare,1.093
+MSFT,Technology,0.9145
+MU,Technology,0.4609
+NFLX,Communication Services,0.8872
+NUE,Basic Materials,0.8532
+NVDA,Technology,0.9643
+ORCL,Technology,0.8753
+OXY,Energy,0.667
+PFE,Healthcare,0.9002
+PG,Consumer Defensive,0.9235
+PM,Consumer Defensive,0.9766
+PYPL,Financial Services,0.9852
+QCOM,Technology,1.345
+RBLX,Communication Services,0.9138
+REGN,Healthcare,0.7546
+RS,Basic Materials,0.7115
+RTX,Industrials,0.8603
+SBUX,Consumer Cyclical,1.25
+SHW,Basic Materials,0.8898
+SLB,Energy,0.96
+SNAP,Communication Services,0.8053
+SO,Utilities,0.9101
+SOLV,Healthcare,3.341
+STLD,Basic Materials,0.8601
+T,Communication Services,1.014
+TGT,Consumer Defensive,0.8846
+TJX,Consumer Cyclical,0.9277
+TMO,Healthcare,0.8085
+TMUS,Communication Services,0.8324
+TXN,Technology,0.8772
+UBER,Technology,0.9287
+UNP,Industrials,0.8591
+UPS,Industrials,0.8997
+V,Financial Services,
+VRTX,Healthcare,1.02
+VST,Utilities,0.6681
+W,Consumer Cyclical,0.9556
+WM,Industrials,0.9937
+WMT,Consumer Defensive,0.9388
+XOM,Energy,0.9785
+YUM,Consumer Cyclical,0.664

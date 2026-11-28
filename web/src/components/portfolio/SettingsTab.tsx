@@ -32,12 +32,12 @@ function Heat({ s, buy, rank, onApply }: { s: Sweep; buy: number; rank: number; 
 
 function Results({ s, p, onApply }: { s: Sweep; p: PortfolioParams; onApply: (a: Applied) => void }) {
   const [buy, setBuy] = useState(nearest(BUYS, p.buy)), [rank, setRank] = useState(p.conviction >= 1 ? 1 : 0)
-  const [robust, setRobust] = useState(false)
+  const [bothOnly, setBothOnly] = useState(false)
   const both = (r: Row) => r.first_return > s.benchmark_first && r.last_return > s.benchmark_last
   const bestFirst = s.rows.reduce((a, b) => (b.first_return > a.first_return ? b : a))
   const buyMatters = s.rows.some((r) => s.rows.some((q) => q.slots === r.slots && q.w_conviction === r.w_conviction && q.sell_above === r.sell_above && q.buy_below !== r.buy_below && q.total_return !== r.total_return))
   const nBoth = s.rows.filter(both).length
-  const rows = robust ? s.rows.filter(both) : s.rows
+  const rows = bothOnly ? s.rows.filter(both) : s.rows
   const cols: Col<Row>[] = [
     { key: 'slots', label: 'Stocks held', get: (r) => r.slots, right: true },
     { key: 'rank', label: 'Prefers', get: (r) => r.w_conviction, render: (r) => RANK[r.w_conviction] },
@@ -54,10 +54,13 @@ function Results({ s, p, onApply }: { s: Sweep; p: PortfolioParams; onApply: (a:
     <div className="flex flex-col gap-4 pt-3">
       <div className="rounded-md border bg-muted/30 px-3 py-2 text-sm">
         <p>
-          Of {s.rows.length} combinations, <b>{nBoth}</b> beat holding the same companies in <b>both</b> halves of the period. Holding returned {fmtSignedPct(s.benchmark_first, 0)} then {fmtSignedPct(s.benchmark_last, 0)}.
+          {s.settings_tested} settings were tried on the same data; <b>{nBoth}</b> beat holding the same companies in <b>both</b> parts of the period (first 60%, last 40%). Holding returned {fmtSignedPct(s.benchmark_first, 0)} then {fmtSignedPct(s.benchmark_last, 0)}.
+        </p>
+        <p className="mt-1" data-testid="chance-note">
+          With {s.settings_tested} tries, about {Math.round(s.expected_both_by_chance)} would beat holding in both parts by chance alone if no setting had any edge (a coin-flip estimate; the settings overlap, so the real chance figure is lower but not zero). Beating holding in both parts is therefore weak evidence, not proof.
         </p>
         <p className="mt-1">
-          The fair test: the best setting in the first 60% (buy {fmtPct(bestFirst.buy_below, 0)} below, sell {fmtPct(bestFirst.sell_above, 0)} above, hold {bestFirst.slots}) returned <b className={sign(bestFirst.last_return - s.benchmark_last)}>{fmtSignedPct(bestFirst.last_return, 0)}</b> in the last 40%, against {fmtSignedPct(s.benchmark_last, 0)} for holding.
+          Look-ahead check: the best setting in the first 60% (buy {fmtPct(bestFirst.buy_below, 0)} below, sell {fmtPct(bestFirst.sell_above, 0)} above, hold {bestFirst.slots}) returned <b className={sign(bestFirst.last_return - s.benchmark_last)}>{fmtSignedPct(bestFirst.last_return, 0)}</b> in the last 40%, against {fmtSignedPct(s.benchmark_last, 0)} for holding. The last 40% uses the same companies and the same value model, so this is not out-of-sample.
         </p>
       </div>
       {!buyMatters && (
@@ -79,7 +82,7 @@ function Results({ s, p, onApply }: { s: Sweep; p: PortfolioParams; onApply: (a:
       <div>
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-medium">Every combination <span className="font-normal text-muted-foreground">(click a row to use it)</span></h4>
-          <label className="flex items-center gap-1.5 text-[.82rem]"><input type="checkbox" checked={robust} onChange={(e) => setRobust(e.currentTarget.checked)} />Only those that beat holding in both halves</label>
+          <label className="flex items-center gap-1.5 text-[.82rem]"><input type="checkbox" checked={bothOnly} onChange={(e) => setBothOnly(e.currentTarget.checked)} />Only those that beat holding in both parts</label>
         </div>
         <SortTable rows={rows} cols={cols} init="ret" rowKey={(r) => `${r.slots}-${r.w_conviction}-${r.buy_below}-${r.sell_above}`} maxHeight={380}
           onRow={(r) => onApply({ slots: r.slots, conviction: r.w_conviction, buy: r.buy_below, sell: r.sell_above })}
@@ -99,7 +102,7 @@ export function SettingsTab({ p, years, onApply }: { p: PortfolioParams; years: 
       <Button size="sm" onClick={() => setRun(true)}>Compare settings</Button>
     </div>
   )
-  if (q.isFetching && !q.data) return <div className="pt-3"><Skeleton className="h-40 w-full" /><p className="mt-1 text-sm text-muted-foreground">Trying 96 combinations…</p></div>
+  if (q.isFetching && !q.data) return <div className="pt-3"><Skeleton className="h-40 w-full" /><p className="mt-1 text-sm text-muted-foreground">Trying every combination…</p></div>
   if (q.isError) return <p className="pt-3 text-sm text-muted-foreground">The comparison could not be run.</p>
   if (!q.data) return <p className="pt-3 text-sm text-muted-foreground">Not enough data for a comparison in this period.</p>
   return <Results s={q.data} p={p} onApply={onApply} />

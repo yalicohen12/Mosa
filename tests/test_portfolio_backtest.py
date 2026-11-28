@@ -239,3 +239,48 @@ def test_today_picks_qualifying_by_score_with_sector_cap_and_misses():
     reasons = dict((c.ticker, why) for c, why in r.near_misses)
     assert "sector cap" in reasons["B"] and "short of the buy line" in reasons["D"] and "E" not in reasons
     assert r.as_of == START + timedelta(days=399)
+
+
+# --- survivorship / delisting / sweep context ---------------------------------------------------------------------------
+
+def test_universe_modes_and_removal_counts():
+    from app.services.portfolio_backtest import UNIVERSES, load_universes
+    u = load_universes()
+    assert set(u) == set(UNIVERSES) and set(u["filtered"]) <= set(u["unfiltered"])  # the pit_over_live filter only removes names
+    r = svc().get(None, Policy(slots=1), "sp500", "unfiltered")  # injected universe: CHEAP, FLAT, NOVAL; S&P members CHEAP, NOVAL
+    assert r.universe["mode"] == "unfiltered" and r.universe["size"] == 3 and r.universe["removed_by_scope"] == 1
+    real = PortfolioBacktestService(Hist(), Mkt(), today=lambda: TODAY, background=False, members={})
+    f, un = real.universe_info("filtered"), real.universe_info("unfiltered")
+    assert f["removed_pit_over_live"] == un["size"] - f["size"] and "removed_pit_over_live" not in un
+
+
+def test_delisted_holding_realises_terminal_loss_instead_of_carrying_the_mark():
+    from app.backtest.pit import DELIST_RETURN
+    from app.backtest.portfolio import Market, Stock, equal_weight_hold, simulate
+    d0 = date(2024, 1, 1)
+    days = [(d0 + timedelta(days=i), 100.0, 100.0) for i in range(200)]
+    dead = Stock("DEAD", "Tech", days[:50], [(d0, 150.0, 150.0, 150.0)])  # always cheap; stops trading after day 50 of 200
+    alive = Stock("LIVE", "Tech", days, [(d0, 100.0, 100.0, 100.0)])  # never cheap
+    m = Market([dead, alive])
+    assert m.delisted == {"DEAD": days[49][0]}
+    r = simulate(m, Policy(slots=1, buy_below=0.2, sell_above=0.5))
+    t = r.trades[0]
+    assert t.ticker == "DEAD" and t.delisted and not t.open and t.sell_price == pytest.approx(100 * (1 + DELIST_RETURN))
+    assert r.total_return == pytest.approx(DELIST_RETURN)
+    assert equal_weight_hold(m).total_return == pytest.approx(-0.5)  # one name at -100%, the other flat
+
+
+def test_short_gap_is_not_a_delisting():
+    from app.backtest.portfolio import Market, Stock
+    d0 = date(2024, 1, 1)
+    days = [(d0 + timedelta(days=i), 100.0, 100.0) for i in range(100)]
+    gap = Stock("GAP", "Tech", days[:90], [(d0, 100.0, 100.0, 100.0)])  # last bar 10 days before the end
+    assert Market([gap, Stock("X", "Tech", days, [(d0, 100.0, 100.0, 100.0)])]).delisted == {}
+
+
+def test_sweep_reports_how_many_settings_were_tried():
+    from app.api.portfolio_backtest import SweepOut
+    from app.services.portfolio_backtest import SWEEP_SIZE
+    assert SWEEP_SIZE == 96
+    o = SweepOut(years=5, split=TODAY, benchmark_return=0, benchmark_first=0, benchmark_last=0, rows=[])
+    assert o.settings_tested == 96 and o.expected_both_by_chance == 24

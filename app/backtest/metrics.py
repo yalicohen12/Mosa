@@ -103,3 +103,9 @@ def ratio_summary(obs: list[Obs], key: str = "group") -> list[dict[str, float | 
         q = stats.mstats.mquantiles(v, [0.25, 0.5, 0.75]) if len(v) >= 2 else [v[0]] * 3
         out.append({key: name, "n": len(v), "p25": float(q[0]), "median": float(q[1]), "p75": float(q[2])})
     return sorted(out, key=lambda r: r["median"])
+
+
+def return_status(rows: list[dict], horizons: tuple[int, ...]) -> dict[int, dict[str, int]]:
+    """Per horizon: observations with a normal forward return (ok), a terminal delisting return (delisted, see pit.DELIST_RETURN),
+    and no usable return (missing: horizon not reached or no bars), so silent drops are visible."""
+    return {h: {k: sum(1 for r in rows if r.get(f"status_{h}y") == k) for k in ("ok", "delisted", "missing")} for h in horizons}

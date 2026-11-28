@@ -12,6 +12,8 @@ from datetime import date, timedelta
 import pandas as pd
 
 STALE_BAR_DAYS = 7  # a close more than a week before the as-of date means no trading (pre-IPO or delisted)
+DELIST_GAP_DAYS = 30  # a series whose last bar is this much older than the newest bar in the data has stopped trading (delisted), not just a data gap
+DELIST_RETURN = -1.0  # ASSUMPTION: a delisting pays -100% from the last close. Real delisting returns vary (mergers pay out, bankruptcies pay ~-30% to -100%); no delisting-return data is on disk.
 
 
 def facts_as_of(facts: dict, asof: date) -> dict:
@@ -55,6 +57,18 @@ class PriceSeries:
         if i is None or j is None or j <= i:
             return None
         return self.adj_close[j] / self.adj_close[i] - 1
+
+
+def forward_return(s: "PriceSeries", d0: date, d1: date, data_end: date) -> tuple[float | None, str]:
+    """(return, status): 'ok'; 'delisted' (last bar > DELIST_GAP_DAYS before `data_end`, so the holder takes DELIST_RETURN
+    from the last close, a terminal loss, not a missing value); or 'missing' (None: no usable bars, horizon not reached)."""
+    r = s.total_return(d0, d1)
+    if r is not None:
+        return r, "ok"
+    i = s._idx(d0)
+    if i is not None and s._idx(d1) is None and d1 <= data_end and (data_end - s.dates[-1]).days > DELIST_GAP_DAYS and s.dates[-1] < d1:
+        return s.adj_close[-1] / s.adj_close[i] * (1 + DELIST_RETURN) - 1, "delisted"
+    return None, "missing"
 
 
 def weekly_returns(s: PriceSeries, asof: date, years: int) -> pd.Series:

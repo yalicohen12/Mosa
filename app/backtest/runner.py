@@ -5,7 +5,7 @@ No I/O: callers pass the raw SEC facts, price series and macro series (see app/j
 from dataclasses import dataclass, field
 from datetime import date
 
-from app.backtest.pit import PriceSeries, beta_as_of, facts_as_of, value_on
+from app.backtest.pit import PriceSeries, beta_as_of, facts_as_of, forward_return, value_on
 from app.data.errors import NoFinancials
 from app.data.industry_map import industry_row
 from app.data.normalize import normalize
@@ -122,8 +122,9 @@ def evaluate(c: CompanyData, m: MarketData, asof: date, *, horizons: tuple[int, 
            "fy_end": f.annual[-1].period.end.isoformat()}
     for h in horizons:
         end = _add_years(asof, h)
-        r, mk = c.prices.total_return(asof, end), m.index.total_return(asof, end)
-        row[f"ret_{h}y"], row[f"mkt_{h}y"] = r, mk
+        r, status = forward_return(c.prices, asof, end, m.index.dates[-1])  # delisted names take a terminal loss instead of dropping out
+        mk = m.index.total_return(asof, end)
+        row[f"ret_{h}y"], row[f"mkt_{h}y"], row[f"status_{h}y"] = r, mk, status
         row[f"excess_{h}y"] = (r - mk) if r is not None and mk is not None else None
         p_end = c.prices.close_on(end)
         row[f"in_band_{h}y"] = (vals["bear"] <= p_end <= vals["bull"]) if p_end is not None else None

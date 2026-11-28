@@ -1,0 +1,8 @@
+{
+ "report": "universe-2026-11-28.csv",
+ "candidates": 222,
+ "removed_not_reliable_fcff": 122,
+ "reliable": 100,
+ "removed_pit_over_live": 4,
+ "kept": 96
+}

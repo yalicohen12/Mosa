@@ -27,10 +27,27 @@ function Curve({ h, invert }: { h: H; invert: boolean }) {
   return <ChartFrame chartRef={ref} title="Growth" sub={`last ${h.years} years`} height={chartHeight(compact)} aria={`Growth over ${h.years} years: the rule, the same companies held, the S&P 500, the equal-weight S&P 500 and the Nasdaq 100`} />
 }
 
+const n = (v: unknown) => (typeof v === 'number' ? v : null)
+const LIST: Record<string, string> = { unfiltered: 'companies Mosa rates reliable today', filtered: 'companies Mosa rates reliable today whose value history stays within 0.5x-2x of today\'s value', preregistered: 'the largest companies by 2015 revenue that still have a ticker' }
+
+/** The company list is picked with hindsight; say how, and how many names each step removed. */
+function UniverseNote({ u, used, delisted }: { u: Record<string, unknown>; used: number; delisted: string[] }) {
+  const cand = n(u.candidates), nr = n(u.removed_not_reliable_fcff), pit = n(u.removed_pit_over_live), sc = n(u.removed_by_scope)
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="universe-note">
+      List: {LIST[String(u.mode)] ?? 'custom'} ({used} here). <b className="text-foreground">Survivorship bias:</b> only companies that trade today are in it; failed or acquired companies are missing
+      {cand != null && nr != null && <>. Removed before this list: {nr} of {cand} candidates (not reliable or not valued by the cash-flow model)</>}
+      {pit != null && <>; {pit} more whose old value disagreed with today's by more than 2x (a filter applied after the fact)</>}
+      {sc ? <>; {sc} outside the chosen index (today's members)</> : null}
+      . {delisted.length > 0 ? `${delisted.length} stopped trading in the window (${delisted.slice(0, 5).join(', ')}${delisted.length > 5 ? ', ...' : ''}) and are counted as a total loss.` : 'None of these stopped trading, as expected for a list of current tickers.'}
+    </p>
+  )
+}
+
 const tabClass = 'px-3 py-1 text-[.85rem]'
 
 export function PortfolioBacktest() {
-  const [p, setP] = useState<PortfolioParams>({ tickers: '', scope: 'all', invert: false, slots: 10, buy: 0.2, sell: 0.2, conviction: 0, sectorCap: null, cost: 0, maxDrift: null })
+  const [p, setP] = useState<PortfolioParams>({ tickers: '', scope: 'all', universe: 'unfiltered', invert: false, slots: 10, buy: 0.2, sell: 0.2, conviction: 0, sectorCap: null, cost: 0, maxDrift: null })
   const [years, setYears] = useState(5)
   const wide = useMediaQuery('(min-width: 1100px)')
   const q = usePortfolioBacktest(p)
@@ -56,7 +73,8 @@ export function PortfolioBacktest() {
           <p className="text-[.95rem] leading-relaxed">
             Over the past 1, 3, 5 or 10 years, buy a stock when its price falls well below Mosa's value, sell it when the price climbs well above, and see what you would have made against simply holding the same companies, the S&P 500 and the Nasdaq 100.
           </p>
-          <p className="text-sm text-muted-foreground">Only companies Mosa values reliably are included{r ? ` (${r.used.length} here)` : ''}. Change the rule on the left; the tiles below update.</p>
+          <p className="text-sm text-muted-foreground">Change the rule on the left; the tiles below update.</p>
+          {r && <UniverseNote u={r.universe} used={r.used.length} delisted={Object.keys(r.delisted)} />}
         </section>
         {r && r.pending.length > 0 && (
           <Warmup ready={r.used.length + skipped} total={total} note="The first run builds 10 years of values per company and takes a few minutes." />

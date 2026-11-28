@@ -8,21 +8,27 @@ from pydantic import BaseModel
 from app.api.deps import ContainerDep
 from app.api.params import Ticker
 from app.backtest.portfolio import Policy, Result
-from app.services.portfolio_backtest import HORIZONS, HorizonResult, PortfolioBacktestService
+from app.backtest.pit import DELIST_GAP_DAYS, DELIST_RETURN
+from app.services.portfolio_backtest import DEFAULT_UNIVERSE, HORIZONS, SWEEP_SIZE, HorizonResult, PortfolioBacktestService
 
 router = APIRouter(prefix="/api", tags=["portfolio-backtest"])
 
 METHOD = ("Historical and in-sample. Equal-weight slots; buys a stock when its price is below Mosa's blended value by the buy "
           "threshold and sells above it by the sell threshold, checked daily against the value as of the latest quarter-end. "
-          "Only companies whose value Mosa rates reliable, so it ignores failed companies and anything the model cannot value "
-          "(survivorship bias: the list is today's companies). No costs or taxes. In the settings comparison, trust a setting that wins in both "
-          "halves of the period, not the best whole-period number.")
+          "The company list is chosen with hindsight (survivorship bias), in three steps you can see and switch: (1) only companies that "
+          "exist and trade today, so failed, acquired and delisted companies are absent; (2) only companies Mosa rates reliable today; "
+          "(3) optionally only those whose latest history value is within 0.5x-2x of today's live value (the 'pit_over_live' filter), "
+          "which removes names where the model and the price later diverged. 'sp500' and 'nasdaq100' scopes use today's index members. "
+          f"A stock that stops trading is treated as a {DELIST_RETURN:.0%} terminal loss (assumption, no delisting-return data) once its last bar is "
+          f"over {DELIST_GAP_DAYS} days before the newest bar. No costs or taxes unless set. The settings comparison tries {SWEEP_SIZE} settings "
+          "on the same data, so its best row is optimistic: splitting the period in two does not make it out-of-sample.")
 MAX_POINTS = 260
 
 Level = Annotated[float, Query(ge=0, le=1)]
 Drift = Annotated[float | None, Query(ge=0, le=5)]  # buy only stocks whose value moved less than this over the last year
 Cost = Annotated[float, Query(ge=0, le=0.05)]  # per trade, each side
 Scope = Literal["all", "sp500", "nasdaq100", "both"]
+UniverseQ = Literal["unfiltered", "filtered", "preregistered"]  # which company list: see PortfolioBacktestService.universe_info
 
 
 class TradeOut(BaseModel):
@@ -33,6 +39,7 @@ class TradeOut(BaseModel):
     sell_price: float | None
     open: bool
     mark: float | None
+    delisted: bool = False  # closed at the assumed terminal loss because the stock stopped trading
 
 
 class StatsOut(BaseModel):
@@ -43,6 +50,7 @@ class StatsOut(BaseModel):
     avg_positions: float
     equity: list[tuple[date, float]]
     trades: list[TradeOut]
+    delisted: int = 0  # trades closed by a delisting (terminal loss) in this run
 
 
 class HorizonOut(BaseModel):
@@ -60,6 +68,8 @@ class PortfolioBacktestOut(BaseModel):
     horizons: list[HorizonOut]
     sectors: dict[str, str]
     scopes: dict[str, int]
+    universe: dict = {}  # list in use, its size, and how many names each hindsight filter removed
+    delisted: dict[str, date] = {}  # tickers in the run whose last bar is well before the newest bar
     method: str = METHOD
 
 
@@ -83,6 +93,8 @@ class SweepOut(BaseModel):
     benchmark_first: float
     benchmark_last: float
     rows: list[SweepRowOut]
+    settings_tested: int = SWEEP_SIZE
+    expected_both_by_chance: float = SWEEP_SIZE / 4  # coin-flip estimate of settings beating holding in both parts with no edge; overlapping settings make the real figure lower, not zero
 
 
 class PlaceboOut(BaseModel):
@@ -115,7 +127,8 @@ def _thin(eq: list[tuple[date, float]]) -> list[tuple[date, float]]:
 
 def _stats(r: Result, trades: bool = True) -> StatsOut:
     return StatsOut(total_return=r.total_return, annualised=r.annualised, max_drawdown=r.max_drawdown, pct_invested=r.pct_invested,
-                    avg_positions=r.avg_positions, equity=_thin(r.equity), trades=[TradeOut(**t.__dict__) for t in r.trades] if trades else [])
+                    avg_positions=r.avg_positions, equity=_thin(r.equity), trades=[TradeOut(**t.__dict__) for t in r.trades] if trades else [],
+                    delisted=sum(t.delisted for t in r.trades))
 
 
 def _horizon(h: HorizonResult) -> HorizonOut:
@@ -141,18 +154,21 @@ def _policy(slots: int, buy_below: float, sell_above: float, w_conviction: float
 @router.get("/portfolio-backtest", response_model=PortfolioBacktestOut)
 def portfolio_backtest(svc: Svc, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10,
                        buy_below: Level = 0.2, sell_above: Level = 0.2, w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0,
-                       sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0, max_drift: Drift = None) -> PortfolioBacktestOut:
+                       sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0, max_drift: Drift = None,
+                       universe: UniverseQ = DEFAULT_UNIVERSE) -> PortfolioBacktestOut:
     """No tickers means the market (the reliable-ticker universe). Tickers still being prepared come back as `pending`.
     `invert` runs the mirror rule (buy above value, sell below it) as a control. `scope` narrows the market to an index."""
-    r = svc.get(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert, cost, max_drift), scope)
-    return PortfolioBacktestOut(used=r.used, skipped=r.skipped, pending=r.pending, horizons=[_horizon(h) for h in r.horizons], sectors=r.sectors, scopes=r.scopes)
+    r = svc.get(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert, cost, max_drift), scope, universe)
+    return PortfolioBacktestOut(used=r.used, skipped=r.skipped, pending=r.pending, horizons=[_horizon(h) for h in r.horizons], sectors=r.sectors, scopes=r.scopes,
+                                universe=r.universe, delisted=r.delisted)
 
 
 @router.get("/portfolio-backtest/sweep", response_model=SweepOut | None)
 def sweep(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = None,
-          sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0, max_drift: Drift = None) -> SweepOut | None:
+          sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0, max_drift: Drift = None,
+          universe: UniverseQ = DEFAULT_UNIVERSE) -> SweepOut | None:
     """Slots x ranking x buy x sell: what each combination would have returned, over the window and in its two parts."""
-    o = svc.sweep(_tickers(tickers), _policy(10, 0.2, 0.2, 0.0, sector_cap, invert, cost, max_drift), years if years in HORIZONS else 5, scope)
+    o = svc.sweep(_tickers(tickers), _policy(10, 0.2, 0.2, 0.0, sector_cap, invert, cost, max_drift), years if years in HORIZONS else 5, scope, universe)
     if o is None:
         return None
     rows = [SweepRowOut(slots=r.slots, w_conviction=r.w_conviction, buy_below=r.buy_below, sell_above=r.sell_above, total_return=r.full.total_return,
@@ -164,9 +180,10 @@ def sweep(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = No
 @router.get("/portfolio-backtest/placebo", response_model=PlaceboOut | None)
 def placebo(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10,
             buy_below: Level = 0.2, sell_above: Level = 0.2, w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0,
-            sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0, max_drift: Drift = None) -> PlaceboOut | None:
+            sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0, max_drift: Drift = None,
+            universe: UniverseQ = DEFAULT_UNIVERSE) -> PlaceboOut | None:
     """The same rule on the same companies with the value signal shuffled between them: what luck and the company list alone give."""
-    o = svc.placebo(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert, cost, max_drift), years if years in HORIZONS else 5, scope)
+    o = svc.placebo(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert, cost, max_drift), years if years in HORIZONS else 5, scope, universe)
     if o is None:
         return None
     real, runs = o

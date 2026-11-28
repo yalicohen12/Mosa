@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from datetime import date
 
+from app.backtest.pit import DELIST_GAP_DAYS, DELIST_RETURN
+
 Day = tuple[date, float, float]  # (date, close, adj_close)
 ValueRow = tuple[date, float, float, float]  # (asof, bear, blended, bull), ascending
 
@@ -69,6 +71,7 @@ class Trade:
     sell_price: float | None
     open: bool
     mark: float | None = None  # an open trade's latest close
+    delisted: bool = False  # closed because the stock stopped trading: sell_price is the last close times (1 + DELIST_RETURN), an assumed terminal loss
 
 
 @dataclass(frozen=True)
@@ -112,6 +115,11 @@ class Market:
             for d, row in s.rows.items():
                 self.by_date.setdefault(d, []).append((s, row))
         self.dates = sorted(self.by_date)
+        # a stock whose last bar is > DELIST_GAP_DAYS before the newest bar in the data has stopped trading: ticker -> its last bar date
+        self.delisted: dict[str, date] = {}
+        for s in stocks:
+            if s.rows and self.dates and (self.dates[-1] - (last := max(s.rows))).days > DELIST_GAP_DAYS:
+                self.delisted[s.ticker] = last
 
     def window(self, start: date | None, end: date | None) -> list[date]:
         return [d for d in self.dates if (start is None or d >= start) and (end is None or d <= end)]
@@ -131,6 +139,10 @@ def simulate(stocks: "list[Stock] | Market", p: Policy, start: date | None = Non
         for t, pos in held.items():  # mark to market on adj_close (carry the last price on days a stock has no bar)
             if t in by_t:
                 pos.last_adj, pos.last_close = by_t[t][1], by_t[t][0]
+        for t in [t for t in held if t not in by_t and t in m.delisted and d > m.delisted[t]]:
+            pos = held.pop(t)  # stopped trading: realise the assumed terminal loss instead of carrying the last mark forever
+            cash += pos.units * pos.last_adj * (1 + DELIST_RETURN)
+            trades.append(Trade(t, pos.buy_date, pos.buy_price, d, pos.last_close * (1 + DELIST_RETURN), False, delisted=True))
         def sell_now(row: tuple) -> bool:
             return row[0] <= row[3] * (1 - p.sell_above) if p.invert else row[0] >= row[3] * (1 + p.sell_above)
 
@@ -180,7 +192,7 @@ def equal_weight_hold(stocks: "list[Stock] | Market", start: date | None = None,
     m = _market(stocks)
     e, prev, equity = 1.0, {}, []
     for d in m.window(start, end):
-        rets = []
+        rets = [DELIST_RETURN for t in [t for t in prev if t in m.delisted and d > m.delisted[t]] if prev.pop(t)]  # terminal loss, once
         for s, row in m.by_date[d]:
             if s.ticker in prev:
                 rets.append(row[1] / prev[s.ticker] - 1)

@@ -38,7 +38,7 @@ export default function MethodologyPage() {
             <li>The operating (EBIT) margin moves from today&apos;s margin to a target margin. Free cash flow to the firm = after-tax operating profit + depreciation and amortization − capital spending − the change in working capital. Stock-based compensation is treated as a cost.</li>
             <li>Cash flows are discounted at the weighted average cost of capital (WACC, <a className="text-primary" href="#m-wacc">below</a>).</li>
             <li>The terminal value uses Gordon growth (growth never above the risk-free rate) or an exit EV/EBITDA multiple. The share of value that comes from the terminal value is always shown.</li>
-            <li>Enterprise value minus debt, leases, minority interests, preferred stock and after-tax pension deficits, plus cash, investments and equity-method stakes, gives equity value, divided by diluted shares.</li>
+            <li>Enterprise value minus debt, leases, minority interests, preferred stock and after-tax pension deficits, plus cash, short- and long-term securities, equity-method stakes and non-traded investments (after an assumed 21% tax), gives equity value, divided by diluted shares.</li>
             <li>Bear, base and bull scenarios are weighted 25% / 50% / 25% by default.</li>
           </ul>
           <Formula lines={[

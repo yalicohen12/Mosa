@@ -157,7 +157,7 @@ class Bridge(BaseModel):
     minorities: float
     preferred: float
     cash_and_investments: float
-    equity_investments: float = 0.0          # added: equity-method stakes at book
+    equity_investments: float = 0.0          # added: equity-method stakes at book + non-traded investments after tax
     pension_deficit_after_tax: float = 0.0   # deducted: defined-benefit deficit x (1 - tax rate)
     net_adjustments: float  # equity - EV
 

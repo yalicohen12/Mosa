@@ -48,7 +48,7 @@ export const ValuationSummary = memo(function ValuationSummary({ r }: { r: Valua
     ['− Preferred', fmtM(b.preferred)],
     ...(b.pension_deficit_after_tax ? [['− Pension deficit (after tax)', fmtM(b.pension_deficit_after_tax)] satisfies BridgeRow] : []),
     ['+ Cash & investments', fmtM(b.cash_and_investments)],
-    ...(b.equity_investments ? [['+ Equity-method investments', fmtM(b.equity_investments)] satisfies BridgeRow] : []),
+    ...(b.equity_investments ? [['+ Investments and stakes', fmtM(b.equity_investments)] satisfies BridgeRow] : []),
     ['Equity value', fmtM(r.equity_value), true, 'equity_value'],
     ['÷ Diluted shares (M)', fmtM(r.diluted_shares)],
     ['Value per share', <AnimatedNumber value={r.value_per_share} format={fmtUsd} spring={SPRING.track} />, true, 'value_per_share'],

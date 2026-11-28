@@ -6,7 +6,22 @@ import { useValueBacktest } from '../hooks'
 import { useChartTheme, useCompact, useEChart } from '../theme'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+
+const clamp = (pct: number) => Math.min(1, Math.max(0, pct / 100))
+
+/** Percent boxes for the two thresholds; the grid and the price chart below follow whatever is typed here. */
+function Controls({ pair, onChange }: { pair: [number, number]; onChange: (p: [number, number]) => void }) {
+  const field = (label: string, i: 0 | 1) => (
+    <label className="flex items-center gap-2 text-sm">
+      {label}
+      <Input type="number" min={0} max={100} step={5} className="w-20" value={Math.round(pair[i] * 1000) / 10}
+        onChange={(e) => { const v = e.currentTarget.valueAsNumber; if (Number.isFinite(v)) onChange(i === 0 ? [clamp(v), pair[1]] : [pair[0], clamp(v)]) }} />%
+    </label>
+  )
+  return <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">{field('Buy when price is at least', 0)}<span className="text-sm text-muted-foreground self-center">below value;</span>{field('sell when at least', 1)}<span className="text-sm text-muted-foreground self-center">above</span></div>
+}
 
 const uniq = (xs: number[]) => [...new Set(xs)]
 
@@ -71,6 +86,7 @@ export function ValueBacktest({ ticker }: { ticker: string }) {
         <CardTitle>Value backtest <span className="font-normal text-muted-foreground">5y</span></CardTitle>
         <Button variant="outline" size="sm" onClick={() => setOpen((o) => !o)}>{open ? 'Hide' : 'Run backtest'}</Button>
       </div>
+      {open && <Controls pair={pair} onChange={setPair} />}
       {open && q.isPending && <Skeleton className="mt-2 h-40 w-full" />}
       {open && q.isError && <p className="mt-2 text-sm text-muted-foreground">The backtest could not be loaded for {ticker}.</p>}
       {open && r && !(r.selected && r.benchmark) && <p className="mt-2 text-sm text-muted-foreground">No backtest for {ticker}: {r.reason ?? 'no value history'}.</p>}

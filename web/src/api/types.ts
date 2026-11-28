@@ -105,6 +105,8 @@ export type ValuePoint = G.ValuePointOut
 export type ValueBacktest = G.ValueBacktestOut
 export type PortfolioBacktest = G.PortfolioBacktestOut
 export type PortfolioToday = G.TodayOut
+/** How well the value gap predicted later price moves (GET /api/ic-backtest). */
+export type IcBacktest = G.IcBacktestOut
 export type Sweep = G.SweepOut
 export type Placebo = G.PlaceboOut
 export type TradeWalk = G.WalkOut

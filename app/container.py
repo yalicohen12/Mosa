@@ -9,6 +9,7 @@ from app.repositories.history import HistoryData, LiveHistoryData
 from app.repositories.market_data import LiveMarketData, MarketData
 from app.repositories.peers import PeerOverrideRepository
 from app.services.company_context import CompanyContextService
+from app.services.ic_backtest import IcBacktestService
 from app.services.market_rates import MarketRatesService
 from app.services.peers import PeerService
 from app.services.portfolio_backtest import PortfolioBacktestService
@@ -33,6 +34,7 @@ class Container:
     provenance: ProvenanceService
     backtest: ValueBacktestService
     portfolio: PortfolioBacktestService
+    ic: IcBacktestService
 
 
 def build_container(market: MarketData | None = None, overrides: PeerOverrideRepository | None = None, history: HistoryData | None = None) -> Container:
@@ -40,10 +42,11 @@ def build_container(market: MarketData | None = None, overrides: PeerOverrideRep
     companies = CompanyContextService(m)
     peers = PeerService(m, overrides or PeerOverrideRepository())
     vh = ValueHistoryService(history or LiveHistoryData(m), store_dir=config.DATA_DIR / "value_history" if history is None else None)
+    pf = PortfolioBacktestService(vh, m, background=history is None)
     return Container(market=m, companies=companies, valuation=ValuationService(companies), tickers=TickerService(m),
                      peers=peers, relative=RelativeService(m, companies, peers), rates=MarketRatesService(m),
                      history=vh, provenance=ProvenanceService(companies), backtest=ValueBacktestService(vh, m),
-                     portfolio=PortfolioBacktestService(vh, m, background=history is None))
+                     portfolio=pf, ic=IcBacktestService(pf))
 
 
 _default: Container | None = None

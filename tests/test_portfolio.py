@@ -108,3 +108,58 @@ def test_inverted_rule_ranks_the_most_expensive_first_and_ignores_cheap_stocks()
     a, b, c = stock("A", [130, 130, 130]), stock("B", [160, 160, 160]), stock("C", [60, 60, 60])
     assert simulate([a, b, c], Policy(slots=1, invert=True)).trades[0].ticker == "B"
     assert [t.ticker for t in simulate([a, b, c], Policy(slots=3, invert=True)).trades] == ["B", "A"]  # C is cheap: never bought
+
+
+def _naive(stocks, slots, B, S):
+    """A deliberately plain re-implementation (no precomputed rows, no shared helpers) to cross-check `simulate`."""
+    from bisect import bisect_right
+
+    bars = {s.ticker: {d: (c, a) for d, c, a in s.days} for s in stocks}
+    asofs = {s.ticker: [v[0] for v in s.values] for s in stocks}
+
+    def value(s, d):
+        i = bisect_right(asofs[s.ticker], d) - 1
+        return s.values[i][2] if i >= 0 else None
+
+    dates = sorted({d for s in stocks for d in bars[s.ticker] if value(s, d) is not None})
+    cash, pos, last = 1.0, {}, {}
+    for d in dates:
+        for t in pos:
+            if d in bars[t]:
+                last[t] = bars[t][d][1]
+        for s in stocks:
+            t = s.ticker
+            if t in pos and pos[t][1] < d and d in bars[t] and bars[t][d][0] >= value(s, d) * (1 + S):
+                cash += pos[t][0] * last[t]
+                del pos[t]
+        total = cash + sum(u * last[t] for t, (u, _) in pos.items())
+        cands = sorted(((1 - bars[s.ticker][d][0] / value(s, d), s.ticker) for s in stocks
+                        if s.ticker not in pos and d in bars[s.ticker] and value(s, d) and bars[s.ticker][d][0] <= value(s, d) * (1 - B)), key=lambda x: -x[0])
+        for _, t in cands:
+            if len(pos) >= slots:
+                break
+            amt = min(cash, total / slots)
+            if amt <= 0:
+                break
+            pos[t] = [amt / bars[t][d][1], d]
+            last[t] = bars[t][d][1]
+            cash -= amt
+    return cash + sum(u * last[t] for t, (u, _) in pos.items()) - 1
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_simulate_matches_an_independent_naive_implementation(seed):
+    import random
+
+    rng = random.Random(seed)
+    stocks = []
+    for k in range(7):
+        px, closes = 100.0, []
+        for _ in range(250):
+            px *= 1 + rng.gauss(0.0004, 0.025)
+            closes.append(px)
+        stocks.append(stock(f"S{k}", closes, value=rng.uniform(90, 130), sector="A"))
+    for slots in (2, 3, 5):
+        for b, s in ((0.0, 0.0), (0.1, 0.1), (0.05, 0.2)):
+            r = simulate(stocks, Policy(slots=slots, buy_below=b, sell_above=s))
+            assert r.total_return == pytest.approx(_naive(stocks, slots, b, s), rel=1e-9, abs=1e-12)

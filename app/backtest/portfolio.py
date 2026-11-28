@@ -180,3 +180,17 @@ def hold_one(days: list[Day], start: date | None = None, end: date | None = None
     w = [d for d in days if (start is None or d[0] >= start) and (end is None or d[0] <= end)]
     equity = [(d[0], d[2] / w[0][2]) for d in w]
     return _summary(equity, [1] * len(equity), [])
+
+
+def shuffled(stocks: list[Stock], seed: int) -> list[Stock]:
+    """Placebo: each stock keeps its own prices but gets another stock's value/price ratio path, so the value signal carries
+    no information about it. The bear and bull cases are kept at the same proportion to the blended value."""
+    import random
+    others = stocks[:]
+    random.Random(seed).shuffle(others)
+    out = []
+    for s, o in zip(stocks, others):
+        ratio = {d: (r[2] / r[0], r[3] / r[0], r[4] / r[0]) for d, r in o.rows.items()}
+        vals = [(d, c * q[0], c * q[1], c * q[2]) for d, c, _ in s.days if (q := ratio.get(d))]
+        out.append(Stock(s.ticker, s.sector, s.days, vals, s.quality))
+    return out

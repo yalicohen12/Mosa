@@ -169,6 +169,8 @@ export const PeersPutResult = z.object({ "source": z.enum(["default", "custom"])
 export type PeersPutResult = z.infer<typeof PeersPutResult>
 export const PeersView = z.object({ "source": z.enum(["default", "custom"]), "tickers": z.array(z.string()), "skipped": z.array(SkippedPeer), "override": z.nullable(z.array(z.string())) })
 export type PeersView = z.infer<typeof PeersView>
+export const PlaceboOut = z.object({ "years": z.int(), "rule_return": z.number(), "placebo_median": z.number(), "placebo_p10": z.number(), "placebo_p90": z.number(), "beats": z.int(), "runs": z.int() })
+export type PlaceboOut = z.infer<typeof PlaceboOut>
 export const PortfolioBacktestOut = z.object({ "used": z.array(z.string()), "skipped": z.record(z.string(), z.string()), "pending": z.array(z.string()), "horizons": z.array(HorizonOut), "sectors": z.record(z.string(), z.string()), "scopes": z.record(z.string(), z.int()), "method": z.string() })
 export type PortfolioBacktestOut = z.infer<typeof PortfolioBacktestOut>
 export const ProvSource = z.object({ "tag": z.string(), "accn": z.string(), "form": z.string(), "filed": z.nullable(z.string()), "url": z.nullable(z.string()), "fy": z.nullable(z.int()), "fp": z.nullable(z.string()), "fallback": z.boolean(), "derived": z.boolean(), "note": z.nullable(z.string()) })
@@ -370,6 +372,9 @@ export type ResolveJournalEntryResponse = z.infer<typeof resolveJournalEntryResp
 /** GET /api/portfolio-backtest */
 export const portfolioBacktestResponse = PortfolioBacktestOut
 export type PortfolioBacktestResponse = z.infer<typeof portfolioBacktestResponse>
+/** GET /api/portfolio-backtest/placebo */
+export const placeboResponse = z.nullable(PlaceboOut)
+export type PlaceboResponse = z.infer<typeof placeboResponse>
 /** GET /api/portfolio-backtest/sweep */
 export const sweepResponse = z.nullable(SweepOut)
 export type SweepResponse = z.infer<typeof sweepResponse>

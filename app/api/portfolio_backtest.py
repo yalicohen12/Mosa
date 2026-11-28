@@ -83,6 +83,16 @@ class SweepOut(BaseModel):
     rows: list[SweepRowOut]
 
 
+class PlaceboOut(BaseModel):
+    years: int
+    rule_return: float
+    placebo_median: float
+    placebo_p10: float
+    placebo_p90: float
+    beats: int  # how many placebo runs the rule beat
+    runs: int
+
+
 class WalkPointOut(BaseModel):
     date: date
     close: float
@@ -147,6 +157,20 @@ def sweep(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = No
                         annualised=r.full.annualised, max_drawdown=r.full.max_drawdown, trades=len(r.full.trades),
                         first_return=r.first.total_return, last_return=r.last.total_return) for r in o.rows]
     return SweepOut(years=o.years, split=o.split, benchmark_return=o.benchmark[0], benchmark_first=o.benchmark[1], benchmark_last=o.benchmark[2], rows=rows)
+
+
+@router.get("/portfolio-backtest/placebo", response_model=PlaceboOut | None)
+def placebo(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10,
+            buy_below: Level = 0.2, sell_above: Level = 0.2, w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0,
+            sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all") -> PlaceboOut | None:
+    """The same rule on the same companies with the value signal shuffled between them: what luck and the company list alone give."""
+    o = svc.placebo(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert), years if years in HORIZONS else 5, scope)
+    if o is None:
+        return None
+    real, runs = o
+    n = len(runs)
+    return PlaceboOut(years=years if years in HORIZONS else 5, rule_return=real, placebo_median=runs[n // 2], placebo_p10=runs[n // 10],
+                      placebo_p90=runs[min(n - 1, n * 9 // 10)], beats=sum(r < real for r in runs), runs=n)
 
 
 @router.get("/portfolio-backtest/walk/{ticker}", response_model=WalkOut)

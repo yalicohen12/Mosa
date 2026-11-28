@@ -278,11 +278,11 @@ class TodayOut(BaseModel):
 @router.get("/portfolio/today", response_model=TodayOut)
 def portfolio_today(svc: Svc, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10, buy_below: Level = 0.2, sell_above: Level = 0.2,
                     w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0, sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None,
-                    scope: Scope = "all", max_drift: Drift = None) -> TodayOut:
+                    scope: Scope = "all", max_drift: Drift = None, universe: UniverseQ = DEFAULT_UNIVERSE) -> TodayOut:
     """What the backtest rule would hold if it started today: qualifying stocks ranked by the policy score, filled up to `slots`
     under the sector cap, equal weight (unfilled slots stay cash). Tickers still being prepared come back as `pending`."""
     p = _policy(slots, buy_below, sell_above, w_conviction, sector_cap, max_drift=max_drift)
-    r = svc.today(_tickers(tickers), p, scope)
+    r = svc.today(_tickers(tickers), p, scope, universe=universe)
     w = 1 / slots
     picks = [PickOut(ticker=c.ticker, sector=c.sector, price=c.price, price_date=c.price_date, value_asof=c.value_asof, bear=c.bear,
                      value=c.value, bull=c.bull, discount=1 - c.price / c.value, upside=c.value / c.price - 1, score=c.score,

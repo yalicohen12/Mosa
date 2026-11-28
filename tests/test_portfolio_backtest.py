@@ -365,6 +365,7 @@ def test_sp500_all_param_accepted_by_both_endpoints():
         cl = TestClient(app)
         r = cl.get("/api/portfolio-backtest?universe=sp500_all&slots=2").json()
         assert r["universe"]["mode"] == "sp500_all" and r["universe"]["built"] == 3 and "sp500_all" in r["method"]
+        assert cl.get("/api/portfolio/today?universe=sp500_all&slots=2").json()["scopes"] == r["scopes"]  # the Today tab honours the company list too
         ic = cl.get("/api/ic-backtest?universe=sp500_all")
         assert ic.status_code == 200 and ic.json()["universe"]["mode"] == "sp500_all"
         assert cl.get("/api/portfolio-backtest?universe=bogus").status_code == 422

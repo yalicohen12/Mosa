@@ -11047,6 +11047,22 @@
               ],
               "title": "Max Drift"
             }
+          },
+          {
+            "in": "query",
+            "name": "universe",
+            "required": false,
+            "schema": {
+              "default": "unfiltered",
+              "enum": [
+                "unfiltered",
+                "filtered",
+                "preregistered",
+                "sp500_all"
+              ],
+              "title": "Universe",
+              "type": "string"
+            }
           }
         ],
         "responses": {

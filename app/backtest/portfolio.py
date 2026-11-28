@@ -162,3 +162,10 @@ def equal_weight_hold(stocks: "list[Stock] | Market", start: date | None = None,
             e *= 1 + sum(rets) / len(rets)
         equity.append((d, e))
     return _summary(equity, [1] * len(equity), [])
+
+
+def hold_one(days: list[Day], start: date | None = None, end: date | None = None) -> Result:
+    """One instrument bought on the first day of the window and held (an index fund as a yardstick)."""
+    w = [d for d in days if (start is None or d[0] >= start) and (end is None or d[0] <= end)]
+    equity = [(d[0], d[2] / w[0][2]) for d in w]
+    return _summary(equity, [1] * len(equity), [])

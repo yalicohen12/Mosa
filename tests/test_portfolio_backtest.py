@@ -88,6 +88,35 @@ def test_endpoints_shape():
         assert h["portfolio"]["trades"][0]["ticker"] == "CHEAP" and len(h["portfolio"]["equity"]) <= 262 and h["benchmark"]["trades"] == []
         o = cl.get("/api/portfolio-backtest/optimise?years=1&tickers=CHEAP,FLAT&slots=2").json()
         assert len(o["cells"]) == 16 and o["test"]["portfolio"]["equity"] and "split" in o
+        assert set(h["indices"]) == {"SPY", "QQQ"} and r["sectors"]["CHEAP"] == "Tech"
+        sw = cl.get("/api/portfolio-backtest/sweep?years=1&tickers=CHEAP,FLAT").json()
+        assert len(sw["rows"]) == 96 and {"first_return", "last_return", "slots"} <= set(sw["rows"][0])
         assert cl.get("/api/portfolio-backtest?buy_below=2").status_code == 422
     finally:
         app.dependency_overrides.pop(get_container, None)
+
+
+def test_horizons_carry_index_comparisons_and_sectors():
+    r = svc().get(["CHEAP", "FLAT"], Policy(slots=2))
+    h = r.horizons[0]
+    assert set(h.indices) == {"SPY", "QQQ"} and h.indices["SPY"].equity[0][0] == h.start
+    assert r.sectors == {"CHEAP": "Tech", "FLAT": "Tech"}
+
+
+def test_a_missing_index_is_left_out_not_fatal():
+    class NoQQQ(Mkt):
+        def prices(self, t):
+            if t == "QQQ":
+                raise RuntimeError("no data")
+            return super().prices(t)
+
+    s = PortfolioBacktestService(Hist(), NoQQQ(), universe={"CHEAP": "Tech"}, today=lambda: TODAY, background=False)
+    assert set(s.get(["CHEAP"], Policy(slots=1)).horizons[0].indices) == {"SPY"}
+
+
+def test_sweep_covers_slots_ranking_and_thresholds_with_two_sub_periods():
+    out = svc().sweep(["CHEAP", "FLAT"], Policy(slots=2), years=1)
+    assert len(out.rows) == 3 * 2 * 16 and out.split < TODAY
+    row = next(x for x in out.rows if x.slots == 5 and x.w_conviction == 0 and x.buy_below == 0.2 and x.sell_above == 0.2)
+    assert row.full.total_return > 0 and row.first.total_return is not None and row.last.total_return is not None
+    assert svc().sweep(["CHEAP", "FLAT"], Policy(slots=2), years=1).rows[0] == out.rows[0]

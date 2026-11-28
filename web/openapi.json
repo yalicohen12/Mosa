@@ -2134,6 +2134,13 @@
           "benchmark": {
             "$ref": "#/components/schemas/StatsOut"
           },
+          "indices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/StatsOut"
+            },
+            "title": "Indices",
+            "type": "object"
+          },
           "portfolio": {
             "$ref": "#/components/schemas/StatsOut"
           },
@@ -2151,7 +2158,8 @@
           "years",
           "start",
           "portfolio",
-          "benchmark"
+          "benchmark",
+          "indices"
         ],
         "title": "HorizonOut",
         "type": "object"
@@ -3762,6 +3770,13 @@
             "title": "Pending",
             "type": "array"
           },
+          "sectors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Sectors",
+            "type": "object"
+          },
           "skipped": {
             "additionalProperties": {
               "type": "string"
@@ -3781,7 +3796,8 @@
           "used",
           "skipped",
           "pending",
-          "horizons"
+          "horizons",
+          "sectors"
         ],
         "title": "PortfolioBacktestOut",
         "type": "object"
@@ -6530,6 +6546,106 @@
           "p90"
         ],
         "title": "StressResult",
+        "type": "object"
+      },
+      "SweepOut": {
+        "properties": {
+          "benchmark_first": {
+            "title": "Benchmark First",
+            "type": "number"
+          },
+          "benchmark_last": {
+            "title": "Benchmark Last",
+            "type": "number"
+          },
+          "benchmark_return": {
+            "title": "Benchmark Return",
+            "type": "number"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SweepRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "split": {
+            "format": "date",
+            "title": "Split",
+            "type": "string"
+          },
+          "years": {
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "years",
+          "split",
+          "benchmark_return",
+          "benchmark_first",
+          "benchmark_last",
+          "rows"
+        ],
+        "title": "SweepOut",
+        "type": "object"
+      },
+      "SweepRowOut": {
+        "properties": {
+          "annualised": {
+            "title": "Annualised",
+            "type": "number"
+          },
+          "buy_below": {
+            "title": "Buy Below",
+            "type": "number"
+          },
+          "first_return": {
+            "title": "First Return",
+            "type": "number"
+          },
+          "last_return": {
+            "title": "Last Return",
+            "type": "number"
+          },
+          "max_drawdown": {
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "sell_above": {
+            "title": "Sell Above",
+            "type": "number"
+          },
+          "slots": {
+            "title": "Slots",
+            "type": "integer"
+          },
+          "total_return": {
+            "title": "Total Return",
+            "type": "number"
+          },
+          "trades": {
+            "title": "Trades",
+            "type": "integer"
+          },
+          "w_conviction": {
+            "title": "W Conviction",
+            "type": "number"
+          }
+        },
+        "required": [
+          "slots",
+          "w_conviction",
+          "buy_below",
+          "sell_above",
+          "total_return",
+          "annualised",
+          "max_drawdown",
+          "trades",
+          "first_return",
+          "last_return"
+        ],
+        "title": "SweepRowOut",
         "type": "object"
       },
       "SystemStatus": {
@@ -9406,6 +9522,92 @@
           }
         },
         "summary": "Optimise",
+        "tags": [
+          "portfolio-backtest"
+        ]
+      }
+    },
+    "/api/portfolio-backtest/sweep": {
+      "get": {
+        "description": "Slots x ranking x buy x sell: what each combination would have returned, over the window and in its two parts.",
+        "operationId": "sweep",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "years",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "title": "Years",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tickers",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tickers"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sector_cap",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sector Cap"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SweepOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Sweep"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sweep",
         "tags": [
           "portfolio-backtest"
         ]

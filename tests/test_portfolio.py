@@ -85,3 +85,13 @@ def test_start_and_end_window_the_walk():
 def test_a_prepared_market_gives_the_same_result():
     s = [stock("X", [100, 75, 125]), stock("Y", [100, 60, 130])]
     assert simulate(Market(s), Policy(slots=1)).total_return == simulate(s, Policy(slots=1)).total_return
+
+
+def test_hold_one_is_buy_and_hold_over_the_window():
+    from app.backtest.portfolio import hold_one
+
+    days = [(D0 + timedelta(days=i), c, c) for i, c in enumerate([100, 110, 99, 120])]
+    r = hold_one(days, start=D0 + timedelta(days=1))
+    assert r.total_return == pytest.approx(120 / 110 - 1) and r.equity[0][0] == D0 + timedelta(days=1)
+    assert r.max_drawdown == pytest.approx(99 / 110 - 1)
+    assert hold_one(days, start=D0, end=D0 + timedelta(days=1)).total_return == pytest.approx(0.10)

@@ -45,6 +45,7 @@ class HorizonOut(BaseModel):
     start: date
     portfolio: StatsOut
     benchmark: StatsOut
+    indices: dict[str, StatsOut]  # SPY and QQQ held over the same days
 
 
 class PortfolioBacktestOut(BaseModel):
@@ -52,6 +53,7 @@ class PortfolioBacktestOut(BaseModel):
     skipped: dict[str, str]
     pending: list[str]
     horizons: list[HorizonOut]
+    sectors: dict[str, str]
     method: str = METHOD
 
 
@@ -74,6 +76,28 @@ class OptimisedOut(BaseModel):
     test: HorizonOut
 
 
+class SweepRowOut(BaseModel):
+    slots: int
+    w_conviction: float
+    buy_below: float
+    sell_above: float
+    total_return: float
+    annualised: float
+    max_drawdown: float
+    trades: int
+    first_return: float
+    last_return: float
+
+
+class SweepOut(BaseModel):
+    years: int
+    split: date
+    benchmark_return: float
+    benchmark_first: float
+    benchmark_last: float
+    rows: list[SweepRowOut]
+
+
 def _thin(eq: list[tuple[date, float]]) -> list[tuple[date, float]]:
     step = max(-(-len(eq) // MAX_POINTS), 1)
     return eq[::step] + ([eq[-1]] if eq and (len(eq) - 1) % step else [])
@@ -85,7 +109,8 @@ def _stats(r: Result, trades: bool = True) -> StatsOut:
 
 
 def _horizon(h: HorizonResult) -> HorizonOut:
-    return HorizonOut(years=h.years, start=h.start, portfolio=_stats(h.portfolio), benchmark=_stats(h.benchmark, trades=False))
+    return HorizonOut(years=h.years, start=h.start, portfolio=_stats(h.portfolio), benchmark=_stats(h.benchmark, trades=False),
+                      indices={k: _stats(v, trades=False) for k, v in h.indices.items()})
 
 
 def _cell(c) -> CellOut:
@@ -115,7 +140,7 @@ def portfolio_backtest(svc: Svc, tickers: str | None = None, slots: Annotated[in
                        sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None) -> PortfolioBacktestOut:
     """No tickers means the market (the reliable-ticker universe). Tickers still being prepared come back as `pending`."""
     r = svc.get(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap))
-    return PortfolioBacktestOut(used=r.used, skipped=r.skipped, pending=r.pending, horizons=[_horizon(h) for h in r.horizons])
+    return PortfolioBacktestOut(used=r.used, skipped=r.skipped, pending=r.pending, horizons=[_horizon(h) for h in r.horizons], sectors=r.sectors)
 
 
 @router.get("/portfolio-backtest/optimise", response_model=OptimisedOut | None)
@@ -128,3 +153,16 @@ def optimise(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None =
         return None
     return OptimisedOut(years=o.years, cells=[_cell(c) for c in o.cells], benchmark_return=o.benchmark.total_return, best=_cell(o.best),
                         split=o.split, train_best=_cell(o.train_best), test=_horizon(o.test))
+
+
+@router.get("/portfolio-backtest/sweep", response_model=SweepOut | None)
+def sweep(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = None,
+          sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None) -> SweepOut | None:
+    """Slots x ranking x buy x sell: what each combination would have returned, over the window and in its two parts."""
+    o = svc.sweep(_tickers(tickers), _policy(10, 0.2, 0.2, 0.0, sector_cap), years if years in HORIZONS else 5)
+    if o is None:
+        return None
+    rows = [SweepRowOut(slots=r.slots, w_conviction=r.w_conviction, buy_below=r.buy_below, sell_above=r.sell_above, total_return=r.full.total_return,
+                        annualised=r.full.annualised, max_drawdown=r.full.max_drawdown, trades=len(r.full.trades),
+                        first_return=r.first.total_return, last_return=r.last.total_return) for r in o.rows]
+    return SweepOut(years=o.years, split=o.split, benchmark_return=o.benchmark[0], benchmark_first=o.benchmark[1], benchmark_last=o.benchmark[2], rows=rows)

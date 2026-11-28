@@ -8,7 +8,7 @@
 - **SBC is treated as a real cost** (not added back) by default; toggle available.
 
 ## Discounting
-- WACC = E/V·Ke + D/V·Kd(1−t). Ke = rf + β·ERP (+ optional size/specific premium). Defaults: rf from FRED, ERP from Damodaran, β regression vs SPY (shrunk toward 1 or industry beta), Kd = rf + default spread of the synthetic rating implied by interest coverage (ADR 026). User can override WACC directly.
+- WACC = E/V·Ke + D/V·Kd(1−t). Ke = rf + β·ERP (+ optional size/specific premium). Defaults: rf from FRED, ERP from Damodaran, β = 2/3 own Blume-adjusted regression vs SPY + 1/3 industry unlevered beta relevered at market D/E, Kd = rf + default spread of the synthetic rating implied by interest coverage (ADR 026). User can override WACC directly.
 - Mid-year convention toggle.
 
 ## Terminal value
@@ -26,7 +26,7 @@ EV − debt − leases − minorities − preferred − pension deficit × (1 �
 Solve (root-find) the single assumption (e.g. growth, margin or WACC) that makes value = market price.
 
 ## Scenarios
-Bear/base/bull = named assumption sets; blended value = weighted by user probabilities.
+Bear/base/bull = named assumption sets (operating assumptions only: WACC and terminal growth are the same in all three); blended value = weighted by user probabilities.
 
 ## Defaults for cyclical industries (placeholders)
 Flagged by SIC (`defaults.CYCLICAL_SIC`: oil/mining, chemicals, refining, metals, semis and equipment, storage, autos, shipping).
@@ -35,4 +35,4 @@ Flagged by SIC (`defaults.CYCLICAL_SIC`: oil/mining, chemicals, refining, metals
 - A peak margin falls to target over **3 years** (`CYCLICAL_PEAK_CONVERGE`, placeholder) instead of 5.
 - Profitable cyclical with loss years in history: target floored at the loss-maker placeholder (10%).
 All numbers above are judgement, labelled as such in the UI provenance; none is calibrated against outcomes (backtest idea: roadmap/ideas.md).
-- Terminal-stage WACC = WACC + `terminal_wacc_delta` (<= 0, beta reversion to 1.0 at maturity, see default-assumptions 6d); growth can be held at year-1 level for `growth_hold_years` before the linear fade.
+- Terminal-stage WACC = WACC + `terminal_wacc_delta` (beta reversion to 1.0 at maturity, from either side, +-5 pts, see default-assumptions 6d); growth can be held at year-1 level for `growth_hold_years` before the linear fade.

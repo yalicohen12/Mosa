@@ -37,9 +37,9 @@ export default function MethodologyPage() {
             <li>Revenue grows from a year-1 rate and fades in a straight line to a terminal growth rate (or follows a per-year path you enter).</li>
             <li>The operating (EBIT) margin moves from today&apos;s margin to a target margin. Free cash flow to the firm = after-tax operating profit + depreciation and amortization − capital spending − the change in working capital. Stock-based compensation is treated as a cost.</li>
             <li>Cash flows are discounted at the weighted average cost of capital (WACC, <a className="text-primary" href="#m-wacc">below</a>).</li>
-            <li>The terminal value uses Gordon growth (growth never above the risk-free rate) or an exit EV/EBITDA multiple. The share of value that comes from the terminal value is always shown.</li>
+            <li>The terminal value uses Gordon growth (growth never above the risk-free rate or 3%, and 2% for a company whose revenue has been shrinking) or an exit EV/EBITDA multiple. The share of value that comes from the terminal value is always shown.</li>
             <li>Enterprise value minus debt, leases, minority interests, preferred stock and after-tax pension deficits, plus cash, investments and equity-method stakes, gives equity value, divided by diluted shares.</li>
-            <li>Bear, base and bull scenarios are weighted 25% / 50% / 25% by default.</li>
+            <li>Bear, base and bull scenarios are weighted 25% / 50% / 25% by default. They change revenue growth, margins and the exit multiple only; the discount rate and terminal growth are the same in all three.</li>
           </ul>
           <Formula lines={[
             'FCFF(t) = EBIT(t) × (1 − tax rate) + D&A(t) − capex(t) − ΔNWC(t)',
@@ -50,12 +50,12 @@ export default function MethodologyPage() {
         </Section>
 
         <Section id="m-wacc" title="Discount rate (WACC)">
-          <p>The cost of equity is the risk-free rate (10-year US Treasury) plus beta times the equity risk premium. Beta is a Blume-adjusted 5-year weekly regression against the S&amp;P 500, or the industry&apos;s unlevered beta relevered at the company&apos;s debt-to-equity when the regression is unavailable. The cost of debt is taken after tax, and the weights use market values.</p>
+          <p>The cost of equity is the risk-free rate (10-year US Treasury) plus beta times the equity risk premium. Beta is two-thirds the company&apos;s own Blume-adjusted 5-year weekly regression against the S&amp;P 500 plus one-third the industry&apos;s unlevered beta relevered at the company&apos;s debt-to-equity (the industry beta alone when the regression is unavailable). The cost of debt is taken after tax, and the weights use market values.</p>
           <Formula lines={[
             'Cost of equity = risk-free rate + β × equity risk premium',
             'WACC = E/V × cost of equity + D/V × cost of debt × (1 − tax rate)',
           ]} />
-          <p>For high-beta companies the terminal stage uses a lower rate, as beta drifts toward the market average once growth matures.</p>
+          <p>In the terminal stage beta moves toward 1.0 from either side (a lower rate for high-beta companies, a higher one for low-beta ones), as beta drifts toward the market average once growth matures.</p>
         </Section>
 
         <Section id="m-reverse" title="Reverse DCF and sensitivity">

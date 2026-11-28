@@ -43,6 +43,7 @@ TERMINAL_BETA = 1.0  # a firm in stable growth looks like the market: betas on e
 BETA_REGRESSION_WEIGHT = 2 / 3  # Damodaran-style blend: own Blume-adjusted regression beta x 2/3 + industry unlevered beta (relevered) x 1/3
 TERMINAL_GROWTH_CAP = 0.03  # terminal g <= min(rf - 0.25%, 3%): a perpetuity cannot outgrow the economy
 TERMINAL_GROWTH_SHRINKING = 0.02  # ... and <= 2% when the 5y revenue CAGR is negative
+MARGIN_DISTORTION = 0.08  # TTM EBIT margin this far below the 3-fiscal-year median (non-cyclicals) = one-off charges, not the run-rate
 TERMINAL_ROIC_SPREAD = 0.03  # terminal ROIC <= WACC + 3 pts: durable but not unlimited excess returns
 TERMINAL_ROIC_PREMIUM_SHARE = 0.5  # premium = half of the excess of the 3y median ROIC over WACC (capped at TERMINAL_ROIC_SPREAD); none without 3 years
 
@@ -178,6 +179,13 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         return None if m is None else m + lease_pct
 
     start = margin(ttm) if ttm else None
+    start_note = ""
+    med3 = statistics.median(m3) if len(m3 := [m for m in (margin(p) for p in last3) if m is not None]) == 3 else None
+    if start is not None and med3 is not None and not cyc and start < med3 - MARGIN_DISTORTION:
+        # a one-off charge (acquired IPR&D, impairment, restructuring) in the TTM window, not a lasting margin: use the 3-fiscal-year median
+        note("ebit_margin_start", f"TTM EBIT margin {start:.1%} is {med3 - start:.0%} pts below the 3-fiscal-year median {med3:.1%}: treated as one-off charges; start margin = median", "warn")
+        start_note = f" (TTM {start:.1%} is >{MARGIN_DISTORTION:.0%} pts below the 3-fiscal-year median: one-off charges assumed, median used)"
+        start = med3
     hist = [m for m in [margin(p) for p in fy[-5:]] + [start] if m is not None]
     if start is None:
         start = statistics.median(hist) if hist else 0.10
@@ -189,7 +197,7 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     else:
         target = _clamp(statistics.median(hist) if hist else start, start - 0.05, start + 0.05)
     raw_target, target = target, _clamp(target, -0.10, 0.60)
-    prov["ebit_margin_start"] = f"TTM EBIT margin {start:.1%}" + (" (+ lease interest add-back)" if base.leases else "")
+    prov["ebit_margin_start"] = (f"3-fiscal-year median EBIT margin {start:.1%}{start_note}" if start_note else f"TTM EBIT margin {start:.1%}") + (" (+ lease interest add-back)" if base.leases else "")
     prov["ebit_margin_target"] = (f"through-cycle: median of {min(len(through), COMMODITY_MARGIN_YEARS) if commodity else len(through)} fiscal-year margins (cyclical industry)" if cyc and len(through) >= 4
                                   else f"median of {len(hist)} margins, kept within +/-5 pt of start")
     if cyc and len(through) >= 4 and abs(start - target) > 0.10:
@@ -220,16 +228,17 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         target, converge = LOSS_MAKER_TARGET, 10
 
     # --- tax
-    rates = []
+    taxes = pretaxes = 0.0
+    n_tax = 0
     for p in last3:
         pretax = p.income.pretax_income if p.income.pretax_income is not None else (
             p.income.net_income + p.income.income_tax if None not in (p.income.net_income, p.income.income_tax) else None)
         if pretax and pretax > 0 and p.income.income_tax is not None:
-            rates.append(p.income.income_tax / pretax)
-    if rates:
-        raw_tax = sum(rates) / len(rates)
+            taxes, pretaxes, n_tax = taxes + p.income.income_tax, pretaxes + pretax, n_tax + 1
+    if n_tax:  # pooled: a year with a tiny pretax income and a large tax charge cannot dominate, as it does in a mean of ratios
+        raw_tax = taxes / pretaxes
         tax = _clamp(raw_tax, 0.10, 0.35)
-        prov["tax_rate"] = f"mean effective rate {raw_tax:.1%} over {len(rates)} FY" + (" (clamped to 10-35%)" if tax != raw_tax else "")
+        prov["tax_rate"] = f"pooled effective rate {raw_tax:.1%} (sum of taxes / sum of pretax income) over {n_tax} FY" + (" (clamped to 10-35%)" if tax != raw_tax else "")
     else:
         tax, prov["tax_rate"] = 0.21, "no profitable years: 21% statutory"
         note("tax_rate", "no positive pretax income in the last 3 FY; using 21%")
@@ -244,6 +253,10 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
 
     # --- D&A, capex, SBC
     da = _mean([_ratio(p.income.da, p.income.revenue) for p in last3])
+    da_basis = "3y mean"
+    da_ttm = _ratio(ttm.income.da, ttm.income.revenue) if ttm else None
+    if da is not None and da_ttm is not None and da_ttm < da:  # D&A lines mix bases across years (acquired-intangible amortisation rolling off): never above today's
+        da, da_basis = da_ttm, "TTM (below the 3y mean)"
     cx = _mean([_ratio(p.cashflow.capex, p.income.revenue) for p in last3])
     if da is None:
         da = 0.03
@@ -255,7 +268,7 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     if sbc is None:
         sbc = 0.0
         note("sbc", "SBC missing; set to 0", "info")
-    prov["da_pct_rev_start"] = prov["da_pct_rev_end"] = f"3y mean D&A / revenue = {da:.1%}"
+    prov["da_pct_rev_start"] = prov["da_pct_rev_end"] = f"min(3y mean, TTM) D&A / revenue = {da:.1%} ({da_basis})"
     prov["capex_pct_rev_start"] = prov["capex_pct_rev_end"] = f"3y mean capex / revenue = {cx:.1%}"
     prov["sbc_pct_rev"] = f"3y mean SBC / revenue = {sbc:.1%}"
     cx_end = cx

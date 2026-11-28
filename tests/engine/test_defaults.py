@@ -371,3 +371,36 @@ def test_ttm_without_revenue_does_not_crash_growth_default():
     f.ttm = f.ttm.model_copy(update={"income": f.ttm.income.model_copy(update={"revenue": None})})
     a, *_ = derive_assumptions(f, MACRO, base_from_fundamentals(f, price=50.0))  # was TypeError: None - 1 (Lennar's value history returned 500)
     assert a.revenue_growth_y1 is not None
+
+
+def test_da_is_the_lower_of_3y_mean_and_ttm():
+    f = company(0.04, 0.22)  # fy() gives every period D&A = 3% of revenue
+    base = base_from_fundamentals(f, 50.0)
+    a, prov, *_ = derive_assumptions(f, MACRO, base)
+    assert a.da_pct_rev_start == pytest.approx(0.03) and "3y mean" in prov["da_pct_rev_start"]
+    f.ttm = f.ttm.model_copy(update={"income": f.ttm.income.model_copy(update={"da": f.ttm.income.revenue * 0.02})})
+    a, prov, *_ = derive_assumptions(f, MACRO, base)
+    assert a.da_pct_rev_start == pytest.approx(0.02) and "TTM" in prov["da_pct_rev_start"]
+    f.ttm = f.ttm.model_copy(update={"income": f.ttm.income.model_copy(update={"da": f.ttm.income.revenue * 0.05})})
+    a, *_ = derive_assumptions(f, MACRO, base)
+    assert a.da_pct_rev_start == pytest.approx(0.03)  # a higher TTM never raises it
+
+
+def test_tax_rate_is_pooled_not_a_mean_of_ratios():
+    f = company(0.04, 0.22)
+    last = f.annual[-3:]
+    for p, (pretax, tax) in zip(last, [(1000e6, 100e6), (1000e6, 100e6), (10e6, 9e6)]):  # a tiny year with a 90% rate must not drag the mean up
+        p.income = p.income.model_copy(update={"pretax_income": pretax, "income_tax": tax})
+    a, prov, *_ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    assert a.tax_rate == pytest.approx(209 / 2010) and "pooled" in prov["tax_rate"]
+
+
+def test_one_off_charge_in_ttm_margin_uses_the_3y_median_start_margin():
+    f = company(0.04, 0.22)
+    hit = f.ttm.income.model_copy(update={"ebit": f.ttm.income.revenue * 0.05})  # a 17 pt dip against 22% history
+    f.ttm = f.ttm.model_copy(update={"income": hit})
+    a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    assert a.ebit_margin_start > 0.2 and "one-off" in prov["ebit_margin_start"] and any(d["field"] == "ebit_margin_start" for d in dq)
+    f.ttm = f.ttm.model_copy(update={"income": f.ttm.income.model_copy(update={"ebit": f.ttm.income.revenue * 0.45})})  # a jump up is not touched
+    a, *_ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    assert a.ebit_margin_start > 0.4

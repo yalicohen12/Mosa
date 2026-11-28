@@ -7,6 +7,7 @@ cap on positions per sector.
 """
 from bisect import bisect_right
 from dataclasses import dataclass, field
+from functools import cached_property
 from datetime import date
 
 Day = tuple[date, float, float]  # (date, close, adj_close)
@@ -20,6 +21,17 @@ class Stock:
     days: list[Day]
     values: list[ValueRow]
     quality: float = 0.0  # 0..1, must be point-in-time when used (the live quality scores are latest-year only)
+
+    @cached_property
+    def rows(self) -> dict[date, tuple[float, float, float, float, float]]:
+        """date -> (close, adj_close, bear, blended, bull) for each bar on or after the first value, value stepped between points."""
+        asofs = [v[0] for v in self.values]
+        out = {}
+        for d, c, a in self.days:
+            i = bisect_right(asofs, d) - 1
+            if i >= 0:
+                out[d] = (c, a, self.values[i][1], self.values[i][2], self.values[i][3])
+        return out
 
 
 @dataclass(frozen=True)
@@ -74,70 +86,61 @@ def _summary(equity: list[tuple[date, float]], invested: list[int], trades: list
     return Result(total, ann, dd, sum(1 for k in invested if k) / n, sum(invested) / n, trades, equity)
 
 
-class _Feed:
-    """One stock's bars by date plus the value row in force on any date."""
+class Market:
+    """Stocks indexed by date once, so a grid of runs over the same stocks does not rebuild it."""
 
-    def __init__(self, s: Stock):
-        self.s = s
-        self.bars = {d: (c, a) for d, c, a in s.days}
-        self._asofs = [v[0] for v in s.values]
+    def __init__(self, stocks: list[Stock]):
+        self.by_date: dict[date, list[tuple[Stock, tuple]]] = {}
+        for s in stocks:
+            for d, row in s.rows.items():
+                self.by_date.setdefault(d, []).append((s, row))
+        self.dates = sorted(self.by_date)
 
-    def value(self, d: date) -> ValueRow | None:
-        i = bisect_right(self._asofs, d) - 1
-        return self.s.values[i] if i >= 0 else None
-
-
-def _dates(feeds: list[_Feed]) -> list[date]:
-    starts = [f.s.values[0][0] for f in feeds if f.s.values]
-    if not starts:
-        return []
-    start = min(starts)
-    return sorted({d for f in feeds for d in f.bars if d >= start})
+    def window(self, start: date | None, end: date | None) -> list[date]:
+        return [d for d in self.dates if (start is None or d >= start) and (end is None or d <= end)]
 
 
-def simulate(stocks: list[Stock], p: Policy) -> Result:
-    feeds = [_Feed(s) for s in stocks]
-    cash, held, trades, open_t = 1.0, {}, [], {}
+def _market(x: "list[Stock] | Market") -> Market:
+    return x if isinstance(x, Market) else Market(x)
+
+
+def simulate(stocks: "list[Stock] | Market", p: Policy, start: date | None = None, end: date | None = None) -> Result:
+    m = _market(stocks)
+    cash, held, trades = 1.0, {}, []
     equity, invested = [], []
-    for d in _dates(feeds):
-        # mark to market on adj_close (carry the last price on days a stock has no bar)
-        for f in feeds:
-            if f.s.ticker in held and d in f.bars:
-                held[f.s.ticker].last_adj = f.bars[d][1]
-        # sells: only positions bought before today
-        for f in feeds:
-            pos, v = held.get(f.s.ticker), f.value(d)
-            if pos and pos.buy_date < d and d in f.bars and v and f.bars[d][0] >= v[2] * (1 + p.sell_above):
-                cash += pos.units * pos.last_adj
-                trades.append(Trade(f.s.ticker, pos.buy_date, pos.buy_price, d, f.bars[d][0], False))
-                del held[f.s.ticker]
-        # buys: rank the cheap, fill free slots
-        total = cash + sum(x.units * x.last_adj for x in held.values())
-        sector_n: dict[str, int] = {}
-        for f in feeds:
-            if f.s.ticker in held:
-                sector_n[f.s.sector] = sector_n.get(f.s.sector, 0) + 1
-        cands = []
-        for f in feeds:
-            v = f.value(d)
-            if f.s.ticker in held or d not in f.bars or not v or v[2] <= 0:
-                continue
-            close = f.bars[d][0]
-            if close <= v[2] * (1 - p.buy_below):
-                score = p.w_discount * (1 - close / v[2]) + p.w_conviction * (v[1] / close - 1) + p.w_quality * f.s.quality
-                cands.append((score, f))
-        for _, f in sorted(cands, key=lambda x: -x[0]):
-            if len(held) >= p.slots:
-                break
-            if p.sector_cap is not None and sector_n.get(f.s.sector, 0) >= p.sector_cap:
-                continue
-            amount = min(cash, total / p.slots)
-            if amount <= 0:
-                break
-            close, adj = f.bars[d]
-            held[f.s.ticker] = _Pos(amount / adj, adj, d, close)
-            cash -= amount
-            sector_n[f.s.sector] = sector_n.get(f.s.sector, 0) + 1
+    for d in m.window(start, end):
+        today = m.by_date[d]
+        by_t = {s.ticker: row for s, row in today}
+        for t, pos in held.items():  # mark to market on adj_close (carry the last price on days a stock has no bar)
+            if t in by_t:
+                pos.last_adj = by_t[t][1]
+        for t in [t for t, pos in held.items() if pos.buy_date < d and t in by_t and by_t[t][0] >= by_t[t][3] * (1 + p.sell_above)]:
+            pos = held.pop(t)  # sells: only positions bought before today
+            cash += pos.units * pos.last_adj
+            trades.append(Trade(t, pos.buy_date, pos.buy_price, d, by_t[t][0], False))
+        if len(held) < p.slots:
+            cands = []
+            for s, (close, adj, bear, value, _) in today:
+                if s.ticker not in held and value > 0 and close <= value * (1 - p.buy_below):
+                    cands.append((p.w_discount * (1 - close / value) + p.w_conviction * (bear / close - 1) + p.w_quality * s.quality, s))
+            if cands:
+                total = cash + sum(x.units * x.last_adj for x in held.values())
+                sector_n: dict[str, int] = {}
+                sectors = {s.ticker: s.sector for s, _ in today}
+                for t in held:
+                    sector_n[sectors.get(t, "")] = sector_n.get(sectors.get(t, ""), 0) + 1
+                for _, s in sorted(cands, key=lambda x: -x[0]):
+                    if len(held) >= p.slots:
+                        break
+                    if p.sector_cap is not None and sector_n.get(s.sector, 0) >= p.sector_cap:
+                        continue
+                    amount = min(cash, total / p.slots)
+                    if amount <= 0:
+                        break
+                    close, adj = by_t[s.ticker][0], by_t[s.ticker][1]
+                    held[s.ticker] = _Pos(amount / adj, adj, d, close)
+                    cash -= amount
+                    sector_n[s.sector] = sector_n.get(s.sector, 0) + 1
         equity.append((d, cash + sum(x.units * x.last_adj for x in held.values())))
         invested.append(len(held))
     for t, pos in held.items():
@@ -145,18 +148,16 @@ def simulate(stocks: list[Stock], p: Policy) -> Result:
     return _summary(equity, invested, trades)
 
 
-def equal_weight_hold(stocks: list[Stock]) -> Result:
+def equal_weight_hold(stocks: "list[Stock] | Market", start: date | None = None, end: date | None = None) -> Result:
     """Benchmark: each day, the average adj_close return of every stock that has a value and a bar on both days."""
-    feeds = [_Feed(s) for s in stocks]
+    m = _market(stocks)
     e, prev, equity = 1.0, {}, []
-    for d in _dates(feeds):
+    for d in m.window(start, end):
         rets = []
-        for f in feeds:
-            if d in f.bars and f.value(d):
-                a = f.bars[d][1]
-                if f.s.ticker in prev:
-                    rets.append(a / prev[f.s.ticker] - 1)
-                prev[f.s.ticker] = a
+        for s, row in m.by_date[d]:
+            if s.ticker in prev:
+                rets.append(row[1] / prev[s.ticker] - 1)
+            prev[s.ticker] = row[1]
         if rets:
             e *= 1 + sum(rets) / len(rets)
         equity.append((d, e))

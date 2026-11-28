@@ -85,3 +85,19 @@ def test_years_is_a_parameter_and_each_window_is_cached_separately():
     assert s.get("AAPL", years=10).points[0].asof == date(2016, 12, 31)
     s.get("AAPL", years=10)
     assert s._data.loads == 2  # one load per window, repeat calls hit the cache
+
+
+def test_histories_persist_to_disk_and_a_new_process_reuses_them(tmp_path):
+    a = ValueHistoryService(Data(), evaluate_fn=fake_eval(), today=lambda: date(2026, 11, 21), store_dir=tmp_path)
+    h = a.get("AAPL", years=10)
+    b = ValueHistoryService(Data(), evaluate_fn=fake_eval(), today=lambda: date(2026, 11, 21), store_dir=tmp_path)
+    assert b.get("AAPL", years=10) == h and b._data.loads == 0
+    assert b.peek("AAPL", 10) == h and b.peek("MSFT", 10) is None  # peek never computes
+
+
+def test_a_stale_disk_entry_is_recomputed(tmp_path):
+    a = ValueHistoryService(Data(), evaluate_fn=fake_eval(), today=lambda: date(2026, 11, 21), store_dir=tmp_path)
+    a.get("AAPL")
+    b = ValueHistoryService(Data(), evaluate_fn=fake_eval(), today=lambda: date(2026, 11, 23), store_dir=tmp_path)  # two days later
+    b.get("AAPL")
+    assert b._data.loads == 1

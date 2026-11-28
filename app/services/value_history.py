@@ -3,7 +3,9 @@
 Runs the point-in-time backtest evaluator (app/backtest/runner.py) over a grid of dates, so each point uses only
 facts filed, prices, beta and rates available on that date. No FastAPI, no I/O of its own (HistoryData supplies the inputs).
 """
+import json
 import time
+from pathlib import Path
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
@@ -44,16 +46,41 @@ def quarter_ends(today: date, years: int = YEARS) -> list[date]:
 
 
 class ValueHistoryService:
-    def __init__(self, data: HistoryData, *, evaluate_fn: Callable = evaluate, today: Callable[[], date] = date.today):
-        self._data, self._evaluate, self._today = data, evaluate_fn, today
+    def __init__(self, data: HistoryData, *, evaluate_fn: Callable = evaluate, today: Callable[[], date] = date.today,
+                 store_dir: Path | None = None):
+        self._data, self._evaluate, self._today, self._dir = data, evaluate_fn, today, store_dir
         self._cache: dict[tuple[str, int], tuple[float, ValueHistory]] = {}  # ponytail: in-process (ADR 021: one worker); 1 h
+
+    def _file(self, ticker: str, years: int) -> Path | None:
+        return self._dir / f"{ticker}_{years}.json" if self._dir else None
+
+    def _load(self, ticker: str, years: int) -> ValueHistory | None:
+        """A history saved today (a new filing or price only moves values slowly); None when absent or from another day."""
+        f = self._file(ticker, years)
+        try:
+            d = json.loads(f.read_text()) if f and f.exists() else None
+            if not d or d["computed"] != self._today().isoformat():
+                return None
+            return ValueHistory(ticker, [ValuePoint(date.fromisoformat(p[0]), *p[1:]) for p in d["points"]], d["reason"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def peek(self, ticker: str, years: int = YEARS) -> ValueHistory | None:
+        """The history if already computed (memory or disk), without computing it."""
+        ticker = ticker.upper()
+        hit = self._cache.get((ticker, years))
+        if hit and time.time() - hit[0] < TTL_SECONDS:
+            return hit[1]
+        h = self._load(ticker, years)
+        if h:
+            self._cache[(ticker, years)] = (time.time(), h)
+        return h
 
     def get(self, ticker: str, years: int = YEARS) -> ValueHistory:
         ticker = ticker.upper()
         key = (ticker, years)
-        hit = self._cache.get(key)
-        if hit and time.time() - hit[0] < TTL_SECONDS:
-            return hit[1]
+        if (h := self.peek(ticker, years)) is not None:
+            return h
         company, market = self._data.load(ticker)
         points, reasons = [], []
         for d in quarter_ends(self._today(), years):
@@ -68,4 +95,11 @@ class ValueHistoryService:
             points.append(ValuePoint(asof=d, price=r["price"], bear=r["bear"], base=r["base"], bull=r["bull"], blended=r["blended"]))
         result = ValueHistory(ticker, points, None if points else (reasons[-1] if reasons else "no dates to evaluate"))
         self._cache[key] = (time.time(), result)
+        if f := self._file(ticker, years):
+            try:
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(json.dumps({"computed": self._today().isoformat(), "reason": result.reason,
+                                         "points": [[p.asof.isoformat(), p.price, p.bear, p.base, p.bull, p.blended] for p in points]}))
+            except OSError:
+                pass  # the store is a speed-up, never a requirement
         return result

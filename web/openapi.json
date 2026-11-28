@@ -602,6 +602,44 @@
         "title": "CalibrationReport",
         "type": "object"
       },
+      "CellOut": {
+        "properties": {
+          "annualised": {
+            "title": "Annualised",
+            "type": "number"
+          },
+          "buy_below": {
+            "title": "Buy Below",
+            "type": "number"
+          },
+          "max_drawdown": {
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "sell_above": {
+            "title": "Sell Above",
+            "type": "number"
+          },
+          "total_return": {
+            "title": "Total Return",
+            "type": "number"
+          },
+          "trades": {
+            "title": "Trades",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "buy_below",
+          "sell_above",
+          "total_return",
+          "annualised",
+          "max_drawdown",
+          "trades"
+        ],
+        "title": "CellOut",
+        "type": "object"
+      },
       "ColumnOut": {
         "properties": {
           "derived": {
@@ -2091,6 +2129,33 @@
         "title": "HistoryStats",
         "type": "object"
       },
+      "HorizonOut": {
+        "properties": {
+          "benchmark": {
+            "$ref": "#/components/schemas/StatsOut"
+          },
+          "portfolio": {
+            "$ref": "#/components/schemas/StatsOut"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "years": {
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "years",
+          "start",
+          "portfolio",
+          "benchmark"
+        ],
+        "title": "HorizonOut",
+        "type": "object"
+      },
       "Implied": {
         "additionalProperties": false,
         "properties": {
@@ -3177,6 +3242,50 @@
         "title": "NoteOut",
         "type": "object"
       },
+      "OptimisedOut": {
+        "properties": {
+          "benchmark_return": {
+            "title": "Benchmark Return",
+            "type": "number"
+          },
+          "best": {
+            "$ref": "#/components/schemas/CellOut"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/CellOut"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "split": {
+            "format": "date",
+            "title": "Split",
+            "type": "string"
+          },
+          "test": {
+            "$ref": "#/components/schemas/HorizonOut"
+          },
+          "train_best": {
+            "$ref": "#/components/schemas/CellOut"
+          },
+          "years": {
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "years",
+          "cells",
+          "benchmark_return",
+          "best",
+          "split",
+          "train_best",
+          "test"
+        ],
+        "title": "OptimisedOut",
+        "type": "object"
+      },
       "OutcomeIn": {
         "properties": {
           "outcome": {
@@ -3630,6 +3739,51 @@
           "override"
         ],
         "title": "PeersView",
+        "type": "object"
+      },
+      "PortfolioBacktestOut": {
+        "properties": {
+          "horizons": {
+            "items": {
+              "$ref": "#/components/schemas/HorizonOut"
+            },
+            "title": "Horizons",
+            "type": "array"
+          },
+          "method": {
+            "default": "Historical and in-sample. Equal-weight slots; buys a stock when its price is below Mosa's blended value by the buy threshold and sells above it by the sell threshold, checked daily against the value as of the latest quarter-end. Only companies whose value Mosa rates reliable, so it ignores failed companies and anything the model cannot value (survivorship bias: the list is today's companies). No costs or taxes. The optimiser's held-out result is the number to trust, not the best in-sample cell.",
+            "title": "Method",
+            "type": "string"
+          },
+          "pending": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "skipped": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "object"
+          },
+          "used": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Used",
+            "type": "array"
+          }
+        },
+        "required": [
+          "used",
+          "skipped",
+          "pending",
+          "horizons"
+        ],
+        "title": "PortfolioBacktestOut",
         "type": "object"
       },
       "ProvNode": {
@@ -4894,7 +5048,7 @@
           },
           "trades": {
             "items": {
-              "$ref": "#/components/schemas/TradeOut"
+              "$ref": "#/components/schemas/app__api__value_backtest__TradeOut"
             },
             "title": "Trades",
             "type": "array"
@@ -6041,6 +6195,66 @@
         "title": "SourceOut",
         "type": "object"
       },
+      "StatsOut": {
+        "properties": {
+          "annualised": {
+            "title": "Annualised",
+            "type": "number"
+          },
+          "avg_positions": {
+            "title": "Avg Positions",
+            "type": "number"
+          },
+          "equity": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Equity",
+            "type": "array"
+          },
+          "max_drawdown": {
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "pct_invested": {
+            "title": "Pct Invested",
+            "type": "number"
+          },
+          "total_return": {
+            "title": "Total Return",
+            "type": "number"
+          },
+          "trades": {
+            "items": {
+              "$ref": "#/components/schemas/app__api__portfolio_backtest__TradeOut"
+            },
+            "title": "Trades",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total_return",
+          "annualised",
+          "max_drawdown",
+          "pct_invested",
+          "avg_positions",
+          "equity",
+          "trades"
+        ],
+        "title": "StatsOut",
+        "type": "object"
+      },
       "StepOut": {
         "properties": {
           "delta": {
@@ -6472,55 +6686,6 @@
           "name"
         ],
         "title": "TickerHit",
-        "type": "object"
-      },
-      "TradeOut": {
-        "properties": {
-          "buy_date": {
-            "format": "date",
-            "title": "Buy Date",
-            "type": "string"
-          },
-          "buy_price": {
-            "title": "Buy Price",
-            "type": "number"
-          },
-          "open": {
-            "title": "Open",
-            "type": "boolean"
-          },
-          "sell_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sell Date"
-          },
-          "sell_price": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sell Price"
-          }
-        },
-        "required": [
-          "buy_date",
-          "buy_price",
-          "sell_date",
-          "sell_price",
-          "open"
-        ],
-        "title": "TradeOut",
         "type": "object"
       },
       "ValidationError": {
@@ -7213,6 +7378,109 @@
           "kept_current"
         ],
         "title": "WatchlistOut",
+        "type": "object"
+      },
+      "app__api__portfolio_backtest__TradeOut": {
+        "properties": {
+          "buy_date": {
+            "format": "date",
+            "title": "Buy Date",
+            "type": "string"
+          },
+          "buy_price": {
+            "title": "Buy Price",
+            "type": "number"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "sell_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sell Date"
+          },
+          "sell_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sell Price"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "buy_date",
+          "buy_price",
+          "sell_date",
+          "sell_price",
+          "open"
+        ],
+        "title": "TradeOut",
+        "type": "object"
+      },
+      "app__api__value_backtest__TradeOut": {
+        "properties": {
+          "buy_date": {
+            "format": "date",
+            "title": "Buy Date",
+            "type": "string"
+          },
+          "buy_price": {
+            "title": "Buy Price",
+            "type": "number"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "sell_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sell Date"
+          },
+          "sell_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sell Price"
+          }
+        },
+        "required": [
+          "buy_date",
+          "buy_price",
+          "sell_date",
+          "sell_price",
+          "open"
+        ],
+        "title": "TradeOut",
         "type": "object"
       }
     }
@@ -8914,6 +9182,232 @@
         "summary": "Resolve Journal Entry",
         "tags": [
           "journal"
+        ]
+      }
+    },
+    "/api/portfolio-backtest": {
+      "get": {
+        "description": "No tickers means the market (the reliable-ticker universe). Tickers still being prepared come back as `pending`.",
+        "operationId": "portfolio_backtest",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tickers",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tickers"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slots",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Slots",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "buy_below",
+            "required": false,
+            "schema": {
+              "default": 0.2,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Buy Below",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sell_above",
+            "required": false,
+            "schema": {
+              "default": 0.2,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Sell Above",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "w_conviction",
+            "required": false,
+            "schema": {
+              "default": 0.0,
+              "maximum": 5,
+              "minimum": 0,
+              "title": "W Conviction",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sector_cap",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sector Cap"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioBacktestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Portfolio Backtest",
+        "tags": [
+          "portfolio-backtest"
+        ]
+      }
+    },
+    "/api/portfolio-backtest/optimise": {
+      "get": {
+        "description": "Grid of thresholds over the window; the first 60% picks the best pair, the last 40% is the honest test.",
+        "operationId": "optimise",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "years",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "title": "Years",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tickers",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tickers"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slots",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Slots",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "w_conviction",
+            "required": false,
+            "schema": {
+              "default": 0.0,
+              "maximum": 5,
+              "minimum": 0,
+              "title": "W Conviction",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sector_cap",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sector Cap"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/OptimisedOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Optimise"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Optimise",
+        "tags": [
+          "portfolio-backtest"
         ]
       }
     },

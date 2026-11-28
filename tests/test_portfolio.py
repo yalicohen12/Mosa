@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.backtest.portfolio import Policy, Stock, equal_weight_hold, simulate
+from app.backtest.portfolio import Market, Policy, Stock, equal_weight_hold, simulate
 
 D0 = date(2024, 1, 1)
 
@@ -71,3 +71,17 @@ def test_returns_use_adj_close_signals_use_close():
 def test_equal_weight_hold_averages_daily_returns():
     r = equal_weight_hold([stock("X", [100, 110, 121]), stock("Y", [100, 100, 100])])
     assert r.total_return == pytest.approx((1.05) ** 2 - 1, rel=0.01)
+
+
+def test_start_and_end_window_the_walk():
+    s = [stock("X", [100, 75, 125, 100, 75, 125])]
+    r = simulate(s, Policy(slots=1), start=D0 + timedelta(days=3))  # first trade can only start from day 3 on
+    assert [t.buy_price for t in r.trades] == [75] and r.equity[0][0] == D0 + timedelta(days=3)
+    r2 = simulate(s, Policy(slots=1), end=D0 + timedelta(days=2))
+    assert r2.equity[-1][0] == D0 + timedelta(days=2) and r2.total_return == pytest.approx(125 / 75 - 1)
+    assert equal_weight_hold(s, start=D0 + timedelta(days=3)).equity[0][0] == D0 + timedelta(days=3)
+
+
+def test_a_prepared_market_gives_the_same_result():
+    s = [stock("X", [100, 75, 125]), stock("Y", [100, 60, 130])]
+    assert simulate(Market(s), Policy(slots=1)).total_return == simulate(s, Policy(slots=1)).total_return

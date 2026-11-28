@@ -37,6 +37,7 @@ from app.api.snapshots import router as snapshots_router
 from app.api.system import router as system_router
 from app.api.valuation_file import router as valuation_file_router
 from app.api.value_backtest import router as value_backtest_router
+from app.api.portfolio_backtest import router as portfolio_backtest_router
 from app.api.value_history import router as value_history_router
 from app.api.watchlist import router as watchlist_router
 from app.core import db, readiness
@@ -108,6 +109,7 @@ app.include_router(watchlist_router)
 app.include_router(financials_router)
 app.include_router(value_history_router)
 app.include_router(value_backtest_router)
+app.include_router(portfolio_backtest_router)
 app.include_router(provenance_router)
 app.include_router(export_router)
 app.include_router(valuation_file_router)

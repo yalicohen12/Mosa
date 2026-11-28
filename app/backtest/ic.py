@@ -12,7 +12,7 @@ from bisect import bisect_left
 from dataclasses import dataclass
 from datetime import date
 
-HORIZONS = (3, 6, 12, 36)  # months
+HORIZONS = (3, 6, 12, 24, 36, 60)  # months
 MIN_NAMES = 8  # cross-section needed for a date's IC
 MIN_SECTOR_NAMES = 5
 MIN_SECTOR_DATES = 12

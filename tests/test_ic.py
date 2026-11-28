@@ -161,7 +161,7 @@ def test_service_reports_pending_and_skipped_and_api_shape():
     svc = IcBacktestService(pf)
     r = svc.get(None)
     assert r.skipped == {"NOVAL": "model residual_income"} and r.pending == [] and len(r.used) == 10 and r.horizons
-    assert len(r.bound) == 4 * 4 and all(b.f == pytest.approx(79 / 267) for b in r.bound) and svc.get(["S1"]).bound == []  # survivorship bound: 4 horizons x 4 scenarios; none for a hand-picked list
+    assert len(r.bound) == len(ic.HORIZONS) * 4 and all(b.f == pytest.approx(79 / 267) for b in r.bound) and svc.get(["S1"]).bound == []  # survivorship bound: every horizon x 4 scenarios; none for a hand-picked list
 
     from fastapi.testclient import TestClient
 
@@ -175,7 +175,7 @@ def test_service_reports_pending_and_skipped_and_api_shape():
         body = TestClient(app).get("/api/ic-backtest").json()
     finally:
         app.dependency_overrides.clear()
-    assert [h["months"] for h in body["horizons"]] == [3, 6, 12, 36]
+    assert [h["months"] for h in body["horizons"]] == list(ic.HORIZONS)
     assert body["horizons"][0]["raw"]["mean"] > 0.5 and "Survivorship" in body["method"]
     assert body["skipped"] == {"NOVAL": "model residual_income"} and body["stocks"][0]["slopes"][0]["months"] == 3
 

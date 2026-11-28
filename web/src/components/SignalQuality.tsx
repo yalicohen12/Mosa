@@ -144,7 +144,7 @@ export function SignalQuality() {
         </select>
       </label>
       {r && <UniverseNote u={r.universe ?? {}} used={r.used.length} delisted={[]} />}
-      {r && r.pending.length > 0 && <Warmup ready={r.used.length + skipped} total={r.used.length + r.pending.length + skipped} note="The first run builds 10 years of values per company and takes a few minutes." />}
+      {r && r.pending.length > 0 && <Warmup ready={r.used.length + skipped} total={r.used.length + r.pending.length + skipped} note="The first run builds 15 years of values per company and takes a few minutes." />}
       {q.isPending && <Skeleton className="h-64 w-full" />}
       {q.isError && <p className="text-sm text-muted-foreground">Signal quality could not be loaded. Is the API running?</p>}
       {r && !h && r.pending.length === 0 && <p className="text-sm text-muted-foreground">Nothing to test: no company has a value history.</p>}

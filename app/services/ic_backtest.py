@@ -105,6 +105,7 @@ class IcBacktestService:
         info = self._portfolio.funnel(universe, scope, tickers, stocks, skipped, pending)
         if not stocks:
             return IcBacktest([], skipped, pending, universe=info)
+        stocks = self._portfolio.long_history(stocks)
         n, first, last, horizons, sectors, rows = analyse(stocks)
         sv, miss = [], (0, 0, "")
         if not tickers:  # the bound needs the universe's missing count; a hand-picked list has none

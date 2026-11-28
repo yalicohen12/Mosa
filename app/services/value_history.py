@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
+from app.backtest.pit import PriceSeries
 from app.backtest.runner import Skip, evaluate, sector
 from app.engine.defaults import DEFAULTS_VERSION
 from app.repositories.history import HistoryData
@@ -77,6 +78,10 @@ class ValueHistoryService:
         if h:
             self._cache[(ticker, years)] = (time.time(), h)
         return h
+
+    def prices(self, ticker: str) -> PriceSeries:
+        """The long price series the values are computed from."""
+        return self._data.prices(ticker.upper())
 
     def get(self, ticker: str, years: int = YEARS) -> ValueHistory:
         ticker = ticker.upper()

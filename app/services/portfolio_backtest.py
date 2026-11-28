@@ -1,6 +1,6 @@
 """Portfolio value-vs-price backtest: the simulator (app.backtest.portfolio) over many tickers and four horizons.
 
-Value histories (10 years, quarterly) are slow, so they are built in the background and kept on disk by
+Value histories (15 years, quarterly) are slow, so they are built in the background and kept on disk by
 ValueHistoryService; a request only uses tickers that are ready and reports the rest as `pending`, so the page can
 poll. "Market" is the reliable-ticker universe file (app/backtest/market_universe.csv).
 """
@@ -21,7 +21,7 @@ from app.services.value_history import ValueHistoryService
 
 HORIZONS = (1, 3, 5, 10)
 LEVELS = (0.0, 0.1, 0.2, 0.3)
-YEARS = max(HORIZONS)
+HISTORY_YEARS = 15  # values and signal-test prices; structured SEC filings start around 2009-2011, so longer adds almost nothing
 INDICES = {"SPY": "S&P 500", "RSP": "S&P 500 equal weight", "QQQ": "Nasdaq 100"}
 PLACEBO_RUNS = 200
 SWEEP_SLOTS = (5, 10, 20)
@@ -169,6 +169,7 @@ class PortfolioBacktestService:
         self._universes["sp500_all"] = {t: self._sectors.get(t, "Unknown") for t, (sp, _) in sorted(self._members.items()) if sp}
         self._sectors = self._universes["sp500_all"] | self._sectors  # known sectors win; the rest are filled from the history (runner.sector)
         self._stocks: dict[str, Stock] = {}
+        self._long: dict[str, Stock] = {}  # the same stocks with every price since the first value, for the signal test
         self._skipped: dict[str, str] = {}
         self._queued: set[str] = set()
         self._day = today()
@@ -180,15 +181,18 @@ class PortfolioBacktestService:
     # -- loading -------------------------------------------------------------------------------------------------
     def _build(self, t: str) -> None:
         try:
-            h = self._history.get(t, YEARS)
+            h = self._history.get(t, HISTORY_YEARS)
             if not h.points:
                 self._skipped[t] = h.reason or "no value history"
                 return
             bars = self._market.prices(t).bars
             if self._sectors.get(t, "Unknown") == "Unknown" and h.sector:
                 self._sectors[t] = h.sector
-            self._stocks[t] = Stock(t, self._sectors.get(t, "Unknown"), [(b.date, b.close, b.adj_close) for b in bars],
-                                    [(p.asof, p.bear, p.blended, p.bull) for p in h.points])
+            stock = Stock(t, self._sectors.get(t, "Unknown"), [(b.date, b.close, b.adj_close) for b in bars],
+                          [(p.asof, p.bear, p.blended, p.bull) for p in h.points])
+            px = self._history.prices(t)  # market bars cover only 10 years; the signal test reaches further back
+            self._long[t] = replace(stock, days=[x for x in zip(px.dates, px.close, px.adj_close) if x[0] >= h.points[0].asof])
+            self._stocks[t] = stock  # last: this is what marks the ticker ready
         except Exception as e:  # one broken ticker must not stop the rest (DataError, network)
             self._skipped[t] = f"{type(e).__name__}: {e}"[:200]
         finally:
@@ -237,7 +241,7 @@ class PortfolioBacktestService:
 
     def _stocks_for(self, tickers: list[str] | None, scope: str = "all", universe: str = DEFAULT_UNIVERSE) -> tuple[list[Stock], dict[str, str], list[str]]:
         if self._today() != self._day:  # a new day: histories and prices are stale
-            self._stocks.clear(), self._skipped.clear(), self._index_days.clear(), self._sweeps.clear(), self._placebos.clear()
+            self._stocks.clear(), self._long.clear(), self._skipped.clear(), self._index_days.clear(), self._sweeps.clear(), self._placebos.clear()
             self._day = self._today()
         names = [t.upper() for t in tickers] if tickers else [t for t in self._universes[universe] if self._in_scope(t, scope)]
         for t in names:
@@ -250,6 +254,10 @@ class PortfolioBacktestService:
         skipped = {t: self._skipped[t] for t in names if t in self._skipped}
         pending = [t for t in names if t not in self._stocks and t not in self._skipped]
         return used, skipped, pending
+
+    def long_history(self, stocks: list[Stock]) -> list[Stock]:
+        """Loaded stocks with their long price series instead of the market bars."""
+        return [self._long[s.ticker] for s in stocks]
 
     # -- runs ----------------------------------------------------------------------------------------------------
     def _start(self, years: int) -> date:

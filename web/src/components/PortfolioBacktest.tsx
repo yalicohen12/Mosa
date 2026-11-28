@@ -62,7 +62,7 @@ export function PortfolioBacktest() {
           {r && <UniverseNote u={r.universe} used={r.used.length} delisted={Object.keys(r.delisted)} />}
         </section>
         {r && r.pending.length > 0 && (
-          <Warmup ready={r.used.length + skipped} total={total} note="The first run builds 10 years of values per company and takes a few minutes." />
+          <Warmup ready={r.used.length + skipped} total={total} note="The first run builds 15 years of values per company and takes a few minutes." />
         )}
         {q.isPending && <Skeleton className="h-64 w-full" />}
         {q.isError && <p className="text-sm text-muted-foreground">The backtest could not be loaded. Is the API running?</p>}

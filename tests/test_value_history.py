@@ -1,10 +1,11 @@
 from datetime import date
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.backtest.runner import Skip
 from app.container import build_container, get_container
-from app.data.errors import TickerNotFound
+from app.data.errors import DataError, TickerNotFound
 from app.main import app
 from app.services.value_history import ValueHistoryService, quarter_ends
 
@@ -112,3 +113,15 @@ def test_an_entry_from_an_older_rule_set_is_recomputed(tmp_path):
     b = ValueHistoryService(Data(), evaluate_fn=fake_eval(), today=day, store_dir=tmp_path)
     b.get("AAPL")
     assert b._data.loads == 1
+
+
+def test_long_prices_come_from_the_backtest_loader_and_a_missing_history_is_an_error(monkeypatch):
+    from app.jobs import backtest as bt
+    from app.repositories.history import LiveHistoryData
+
+    s = ValueHistoryService(LiveHistoryData(None))
+    monkeypatch.setattr(bt, "load_prices", lambda t, max_age_days=None: f"series:{t}:{max_age_days}")
+    assert s.prices("aapl") == "series:AAPL:3"
+    monkeypatch.setattr(bt, "load_prices", lambda t, max_age_days=None: None)
+    with pytest.raises(DataError):
+        s.prices("AAPL")

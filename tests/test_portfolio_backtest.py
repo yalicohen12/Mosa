@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.backtest.pit import PriceSeries
 from app.backtest.portfolio import Policy
 from app.services.portfolio_backtest import PortfolioBacktestService
 from app.services.value_history import ValueHistory, ValuePoint
@@ -22,6 +23,10 @@ class Hist:
 
     def peek(self, t, years=5):
         return self._h(t) if t in self.ready else None
+
+    def prices(self, t):
+        bars = Mkt().prices(t).bars
+        return PriceSeries([b.date for b in bars], [b.close for b in bars], [b.adj_close for b in bars])
 
     def get(self, t, years=5):
         self.gets.append(t)

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.backtest import ic
+from app.backtest.pit import PriceSeries
 from app.services.ic_backtest import IcBacktestService, analyse
 from app.services.portfolio_backtest import PortfolioBacktestService
 from app.services.value_history import ValueHistory, ValuePoint
@@ -139,6 +140,10 @@ def test_service_reports_pending_and_skipped_and_api_shape():
         def peek(self, t, years=5):
             return None
 
+        def prices(self, t):
+            d, c, a = zip(*_stock(t, "A", hash(t) % 97).days)
+            return PriceSeries(list(d), list(c), list(a))
+
         def get(self, t, years=5):
             if t == "NOVAL":
                 return ValueHistory(t, [], "model residual_income")
@@ -184,3 +189,33 @@ def test_not_ready_tickers_are_pending():
     pf._submit = lambda t: pf._queued.add(t)
     r = IcBacktestService(pf).get(["A"])
     assert r.pending == ["A"] and r.used == [] and r.horizons == []
+
+
+def test_signal_test_uses_the_long_price_history_not_the_ten_year_market_bars():
+    """Value rows go back to 2012 and market bars only to 2020: forward returns come from the value history's own prices,
+    while the portfolio backtest keeps the market bars."""
+    start, asked = date(2012, 1, 1), []
+    days = [start + timedelta(days=k) for k in range(365 * 12)]
+    price = lambda n, d: 100 * math.exp(n * (d - start).days / 100_000)  # noqa: E731  stock n rises at speed n
+
+    class Hist:
+        def get(self, t, years=5):
+            asked.append(years)
+            n = int(t[1:])
+            return ValueHistory(t, [ValuePoint(q, price(n, q), 80, v, 120, v)  # value n% above the price: faster stocks look cheaper
+                                    for q in quarter_ends(40, date(2012, 3, 31)) for v in [price(n, q) * math.exp(n / 100)]])
+
+        def prices(self, t):
+            px = [price(int(t[1:]), d) for d in days]
+            return PriceSeries(days, px, px)
+
+    class Mkt:
+        def prices(self, t):
+            return SimpleNamespace(bars=[SimpleNamespace(date=d, close=100.0, adj_close=100.0) for d in days if d >= date(2020, 1, 1)])
+
+    names = [f"S{i}" for i in range(10)]
+    pf = PortfolioBacktestService(Hist(), Mkt(), universe={t: "Tech" for t in names}, today=lambda: date(2024, 1, 1), background=False, members={})
+    r = IcBacktestService(pf).get(None)
+    assert set(asked) == {15}  # fifteen years of values are requested
+    assert r.first == date(2012, 3, 31) and r.horizons[0].raw.mean == pytest.approx(1.0)
+    assert pf._stocks["S1"].days[0][0] == date(2020, 1, 1)

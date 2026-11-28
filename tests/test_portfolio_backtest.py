@@ -83,9 +83,11 @@ def test_endpoints_shape():
         assert [h["years"] for h in r["horizons"]] == [1, 3, 5, 10]
         h = r["horizons"][0]
         assert h["portfolio"]["trades"][0]["ticker"] == "CHEAP" and len(h["portfolio"]["equity"]) <= 262 and h["benchmark"]["trades"] == []
-        assert set(h["indices"]) == {"SPY", "QQQ"} and r["sectors"]["CHEAP"] == "Tech"
+        assert set(h["indices"]) == {"SPY", "RSP", "QQQ"} and r["sectors"]["CHEAP"] == "Tech"
         sw = cl.get("/api/portfolio-backtest/sweep?years=1&tickers=CHEAP,FLAT").json()
         assert len(sw["rows"]) == 96 and {"first_return", "last_return", "slots"} <= set(sw["rows"][0])
+        pl = cl.get("/api/portfolio-backtest/placebo?years=1&tickers=CHEAP,FLAT&slots=2").json()
+        assert pl["runs"] == 30 and 0 <= pl["beats"] <= 30 and pl["placebo_p10"] <= pl["placebo_median"] <= pl["placebo_p90"]
         assert cl.get("/api/portfolio-backtest?buy_below=2").status_code == 422
     finally:
         app.dependency_overrides.pop(get_container, None)
@@ -94,7 +96,7 @@ def test_endpoints_shape():
 def test_horizons_carry_index_comparisons_and_sectors():
     r = svc().get(["CHEAP", "FLAT"], Policy(slots=2))
     h = r.horizons[0]
-    assert set(h.indices) == {"SPY", "QQQ"} and h.indices["SPY"].equity[0][0] == h.start
+    assert set(h.indices) == {"SPY", "RSP", "QQQ"} and h.indices["SPY"].equity[0][0] == h.start
     assert r.sectors == {"CHEAP": "Tech", "FLAT": "Tech"}
 
 
@@ -106,7 +108,7 @@ def test_a_missing_index_is_left_out_not_fatal():
             return super().prices(t)
 
     s = PortfolioBacktestService(Hist(), NoQQQ(), universe={"CHEAP": "Tech"}, today=lambda: TODAY, background=False)
-    assert set(s.get(["CHEAP"], Policy(slots=1)).horizons[0].indices) == {"SPY"}
+    assert set(s.get(["CHEAP"], Policy(slots=1)).horizons[0].indices) == {"SPY", "RSP"}
 
 
 def test_sweep_covers_slots_ranking_and_thresholds_with_two_sub_periods():
@@ -198,3 +200,22 @@ def test_walk_endpoint():
         assert len(r["points"]) <= 262
     finally:
         app.dependency_overrides.pop(get_container, None)
+
+
+def test_placebo_keeps_prices_and_scrambles_which_stock_gets_which_value():
+    from app.backtest.portfolio import Stock, shuffled
+    days = [(START + timedelta(days=i), 100.0 + i, 100.0 + i) for i in range(5)]
+    a = Stock("A", "T", days, [(START, 40, 50, 60)])  # value/price 0.5
+    b = Stock("B", "T", days, [(START, 160, 200, 240)])  # value/price 2.0
+    out = shuffled([a, b], seed=1)
+    assert [s.days for s in out] == [days, days]
+    ratios = sorted(v[0][2] / days[0][1] for v in (s.values for s in out))
+    assert ratios in ([0.5, 0.5], [2.0, 2.0], [0.5, 2.0])  # every value path is some stock's own ratio, bear < blended < bull kept
+    assert all(s.values[0][1] < s.values[0][2] < s.values[0][3] for s in out)
+
+
+def test_placebo_endpoint_reports_the_rule_against_shuffled_runs():
+    from app.api.portfolio_backtest import router  # noqa: F401
+    r = svc().placebo(["CHEAP", "FLAT"], Policy(slots=2), 1)
+    real, runs = r
+    assert len(runs) == 30 and runs == sorted(runs) and isinstance(real, float)

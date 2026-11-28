@@ -3667,6 +3667,49 @@
         "title": "PeersView",
         "type": "object"
       },
+      "PlaceboOut": {
+        "properties": {
+          "beats": {
+            "title": "Beats",
+            "type": "integer"
+          },
+          "placebo_median": {
+            "title": "Placebo Median",
+            "type": "number"
+          },
+          "placebo_p10": {
+            "title": "Placebo P10",
+            "type": "number"
+          },
+          "placebo_p90": {
+            "title": "Placebo P90",
+            "type": "number"
+          },
+          "rule_return": {
+            "title": "Rule Return",
+            "type": "number"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "years": {
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "years",
+          "rule_return",
+          "placebo_median",
+          "placebo_p10",
+          "placebo_p90",
+          "beats",
+          "runs"
+        ],
+        "title": "PlaceboOut",
+        "type": "object"
+      },
       "PortfolioBacktestOut": {
         "properties": {
           "horizons": {
@@ -9431,6 +9474,166 @@
           }
         },
         "summary": "Portfolio Backtest",
+        "tags": [
+          "portfolio-backtest"
+        ]
+      }
+    },
+    "/api/portfolio-backtest/placebo": {
+      "get": {
+        "description": "The same rule on the same companies with the value signal shuffled between them: what luck and the company list alone give.",
+        "operationId": "placebo",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "years",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "title": "Years",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tickers",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tickers"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slots",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Slots",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "buy_below",
+            "required": false,
+            "schema": {
+              "default": 0.2,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Buy Below",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sell_above",
+            "required": false,
+            "schema": {
+              "default": 0.2,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Sell Above",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "w_conviction",
+            "required": false,
+            "schema": {
+              "default": 0.0,
+              "maximum": 5,
+              "minimum": 0,
+              "title": "W Conviction",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sector_cap",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sector Cap"
+            }
+          },
+          {
+            "in": "query",
+            "name": "invert",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Invert",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "sp500",
+                "nasdaq100",
+                "both"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PlaceboOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Placebo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Placebo",
         "tags": [
           "portfolio-backtest"
         ]

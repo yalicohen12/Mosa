@@ -10,14 +10,15 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
-from app.backtest.portfolio import Day, Market, Policy, Result, Stock, equal_weight_hold, hold_one, simulate
+from app.backtest.portfolio import Day, Market, Policy, Result, Stock, equal_weight_hold, hold_one, shuffled, simulate
 from app.repositories.market_data import MarketData
 from app.services.value_history import ValueHistoryService
 
 HORIZONS = (1, 3, 5, 10)
 LEVELS = (0.0, 0.1, 0.2, 0.3)
 YEARS = max(HORIZONS)
-INDICES = {"SPY": "S&P 500", "QQQ": "Nasdaq 100"}
+INDICES = {"SPY": "S&P 500", "RSP": "S&P 500 equal weight", "QQQ": "Nasdaq 100"}
+PLACEBO_RUNS = 30
 SWEEP_SLOTS = (5, 10, 20)
 SWEEP_RANKS = (0.0, 1.0)
 TRAIN_SHARE = 0.6
@@ -89,6 +90,7 @@ class PortfolioBacktestService:
         self._pool: ThreadPoolExecutor | None = None
         self._index_days: dict[str, list[Day]] = {}
         self._sweeps: dict[tuple, Sweep] = {}
+        self._placebos: dict[tuple, tuple[float, list[float]]] = {}
 
     # -- loading -------------------------------------------------------------------------------------------------
     def _build(self, t: str) -> None:
@@ -122,7 +124,7 @@ class PortfolioBacktestService:
 
     def _stocks_for(self, tickers: list[str] | None, scope: str = "all") -> tuple[list[Stock], dict[str, str], list[str]]:
         if self._today() != self._day:  # a new day: histories and prices are stale
-            self._stocks.clear(), self._skipped.clear(), self._index_days.clear(), self._sweeps.clear()
+            self._stocks.clear(), self._skipped.clear(), self._index_days.clear(), self._sweeps.clear(), self._placebos.clear()
             self._day = self._today()
         names = [t.upper() for t in tickers] if tickers else [t for t in self._universe if self._in_scope(t, scope)]
         for t in names:
@@ -190,6 +192,22 @@ class PortfolioBacktestService:
         if not pending:  # a partial run would be cached as if it were complete
             self._sweeps[key] = out
         return out
+
+    def placebo(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all") -> tuple[float, list[float]] | None:
+        """(the rule's return, sorted returns of the same rule on PLACEBO_RUNS shuffled value signals) over the window.
+        Tells how much of the result a random signal on the same companies would also have produced."""
+        stocks, _, pending = self._stocks_for(tickers, scope)
+        if not stocks:
+            return None
+        key = (tuple(s.ticker for s in stocks), years, policy)
+        if key in self._placebos:
+            return self._placebos[key]
+        start = self._start(years)
+        real = simulate(Market(stocks), policy, start=start).total_return
+        runs = sorted(simulate(Market(shuffled(stocks, i)), policy, start=start).total_return for i in range(PLACEBO_RUNS))
+        if not pending:
+            self._placebos[key] = (real, runs)
+        return real, runs
 
     def stock_walk(self, ticker: str, years: int) -> list[tuple[date, float, float, float, float]]:
         """(date, close, bear, value, bull) for one already-loaded stock over the horizon, to draw a trade against its value.

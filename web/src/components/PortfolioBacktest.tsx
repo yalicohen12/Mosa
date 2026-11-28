@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Controls } from './portfolio/Controls'
+import { PitNote } from './portfolio/PitNote'
 import { SettingsTab } from './portfolio/SettingsTab'
 import { Summary } from './portfolio/Summary'
 import { TradesTab } from './portfolio/TradesTab'
@@ -33,6 +34,7 @@ const LIST: Record<string, string> = { unfiltered: 'companies Mosa rates reliabl
 
 /** The company list is picked with hindsight; say how, and how many names each step removed. */
 function UniverseNote({ u, used, delisted }: { u: Record<string, unknown>; used: number; delisted: string[] }) {
+  if (u.pit) return <PitNote pit={u.pit as Record<string, unknown>} />
   const cand = n(u.candidates), nr = n(u.removed_not_reliable_fcff), pit = n(u.removed_pit_over_live), sc = n(u.removed_by_scope)
   return (
     <p className="text-sm text-muted-foreground" data-testid="universe-note">

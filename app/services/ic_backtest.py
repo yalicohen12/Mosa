@@ -60,14 +60,18 @@ class IcBacktest:
     stocks: list[StockRow] = field(default_factory=list)
     bound: list[survivorship.IcScenario] = field(default_factory=list)
     missing: tuple[int, int, str] = (0, 0, "")
+    universe: dict = field(default_factory=dict)  # point-in-time run: counts of names used / skipped with reasons (PortfolioBacktestService.pit_info)
 
 
 def _med(x: list[float]) -> float | None:
     return median(x) if x else None
 
 
-def analyse(stocks) -> tuple[int, date | None, date | None, list[HorizonIc], list[SectorRow], list[StockRow]]:
+def analyse(stocks, member=None) -> tuple[int, date | None, date | None, list[HorizonIc], list[SectorRow], list[StockRow]]:
+    """`member(ticker, date)`: keep only observations of stocks that were index members on that quarter-end (the date's cross-section)."""
     panel = ic.build_panel(stocks)
+    if member:
+        panel = [o for o in panel if member(o.ticker, o.asof)]
     ds = sorted({o.asof for o in panel})
     slopes = ic.stock_slopes(panel)
     horizons = []
@@ -99,16 +103,18 @@ class IcBacktestService:
     def __init__(self, portfolio: PortfolioBacktestService):
         self._portfolio = portfolio
 
-    def get(self, tickers: list[str] | None, scope: str = "all") -> IcBacktest:
-        stocks, skipped, pending = self._portfolio._stocks_for(tickers, scope)  # same loader and warm-up as the portfolio backtest
+    def get(self, tickers: list[str] | None, scope: str = "all", pit_members: bool = False) -> IcBacktest:
+        stocks, skipped, pending = self._portfolio._stocks_for(tickers, scope, pit_members=pit_members)  # same loader and warm-up as the portfolio backtest
+        pit = pit_members and not tickers
+        info = self._portfolio.pit_info([s.ticker for s in stocks], skipped, pending) if pit else {}
         if not stocks:
-            return IcBacktest([], skipped, pending)
-        n, first, last, horizons, sectors, rows = analyse(stocks)
+            return IcBacktest([], skipped, pending, universe=info)
+        n, first, last, horizons, sectors, rows = analyse(stocks, self._portfolio.member_fn(pit_members))
         sv, miss = [], (0, 0, "")
-        if not tickers:  # the bound needs the universe's missing count; a hand-picked list has none
+        if not tickers and not pit_members:  # the bound needs the universe's missing count; a hand-picked list has none
             miss = missing_pool(DEFAULT_UNIVERSE)
             panel = ic.build_panel(stocks)
             f = survivorship.missing_fraction(miss[0], miss[1] - miss[0])  # missing / pool, the same at every horizon
             for h in horizons:
                 sv += survivorship.adjust_ic(panel, h.months, f)
-        return IcBacktest([s.ticker for s in stocks], skipped, pending, n, first, last, horizons, sectors, rows, sv, miss)
+        return IcBacktest([s.ticker for s in stocks], skipped, pending, n, first, last, horizons, sectors, rows, sv, miss, info)

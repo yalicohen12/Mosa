@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { chartHeight, ChartFrame } from './ChartFrame'
 import { SortTable, type Col } from './portfolio/SortTable'
+import { PitNote } from './portfolio/PitNote'
 import { Warmup } from './portfolio/Warmup'
 import { IcBound } from './SurvivorshipBound'
 
@@ -112,7 +113,8 @@ function StockTable({ r, months }: { r: IcBacktest; months: number }) {
 
 export function SignalQuality() {
   const [months, setMonths] = useState(12)
-  const q = useIcBacktest({ tickers: '', scope: 'all' })
+  const [pitMembers, setPit] = useState(false)
+  const q = useIcBacktest({ tickers: '', scope: 'all', pitMembers })
   const r = q.data
   const h = r?.horizons.find((x) => x.months === months) ?? r?.horizons.at(-1)
   const skipped = r ? Object.keys(r.skipped).length : 0
@@ -123,6 +125,8 @@ export function SignalQuality() {
         <p className="text-[.95rem] leading-relaxed">At each quarter-end, rank the stocks by how far Mosa's value is above the price, then see whether the high-gap stocks did better over the next 3 months to 3 years. Zero means no information; above zero means the gap helped.</p>
         <p className="text-sm text-muted-foreground">{r && r.dates ? `${r.used.length} companies, ${r.dates} quarter-ends from ${r.first} to ${r.last}. ` : ''}Long horizons have few independent dates, so read the t-statistics, not just the averages.</p>
       </section>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" aria-label="Only stocks that were in the S&P 500 at the time" checked={pitMembers} onChange={(e) => setPit(e.currentTarget.checked)} />Only stocks that were in the S&P 500 at the time <span className="text-[.76rem] text-muted-foreground">(each quarter-end ranks only that date's members; leavers included)</span></label>
+      {r && pitMembers && r.universe && 'ever_members' in r.universe && <PitNote pit={r.universe} />}
       {r && r.pending.length > 0 && <Warmup ready={r.used.length + skipped} total={r.used.length + r.pending.length + skipped} note="The first run builds 10 years of values per company and takes a few minutes." />}
       {q.isPending && <Skeleton className="h-64 w-full" />}
       {q.isError && <p className="text-sm text-muted-foreground">Signal quality could not be loaded. Is the API running?</p>}

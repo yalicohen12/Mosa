@@ -496,7 +496,7 @@ export async function getValueBacktest(ticker: string, buy: number, sell: number
 
 export type Scope = 'all' | 'sp500' | 'nasdaq100' | 'both'
 export type Universe = 'unfiltered' | 'filtered' | 'preregistered'
-export interface PortfolioParams { tickers: string; scope: Scope; universe: Universe; invert: boolean; slots: number; buy: number; sell: number; conviction: number; sectorCap: number | null; cost: number; maxDrift: number | null }
+export interface PortfolioParams { tickers: string; scope: Scope; universe: Universe; invert: boolean; slots: number; buy: number; sell: number; conviction: number; sectorCap: number | null; cost: number; maxDrift: number | null; pitMembers?: boolean }
 const portfolioQuery = (p: PortfolioParams) => {
   const q = new URLSearchParams({ slots: String(p.slots), buy_below: String(p.buy), sell_above: String(p.sell), w_conviction: String(p.conviction) })
   if (p.tickers.trim()) q.set('tickers', p.tickers.replace(/\s+/g, ''))
@@ -506,6 +506,7 @@ const portfolioQuery = (p: PortfolioParams) => {
   if (p.invert) q.set('invert', 'true')
   if (p.cost) q.set('cost', String(p.cost))
   if (p.maxDrift != null) q.set('max_drift', String(p.maxDrift))
+  if (p.pitMembers && !p.tickers.trim()) q.set('pit_members', 'true')
   return q
 }
 
@@ -514,11 +515,12 @@ export async function getPortfolioBacktest(p: PortfolioParams, signal?: AbortSig
   return req(`/api/portfolio-backtest?${portfolioQuery(p)}`, S.portfolioBacktestResponse, { signal })
 }
 
-export async function getIcBacktest(p: Pick<PortfolioParams, 'tickers' | 'scope'>, signal?: AbortSignal): Promise<IcBacktest> {
+export async function getIcBacktest(p: Pick<PortfolioParams, 'tickers' | 'scope' | 'pitMembers'>, signal?: AbortSignal): Promise<IcBacktest> {
   if (FIX) return check(S.IcBacktestOut, (await import('../fixtures/ic-backtest.json')).default, 'fixture ic-backtest.json')
   const q = new URLSearchParams()
   if (p.tickers.trim()) q.set('tickers', p.tickers.replace(/\s+/g, ''))
   else if (p.scope !== 'all') q.set('scope', p.scope)
+  if (p.pitMembers && !p.tickers.trim()) q.set('pit_members', 'true')
   return req(`/api/ic-backtest?${q}`, S.icBacktestResponse, { signal })
 }
 
@@ -537,6 +539,7 @@ export async function getSweep(p: PortfolioParams, years: number, signal?: Abort
   if (p.invert) q.set('invert', 'true')
   if (p.cost) q.set('cost', String(p.cost))
   if (p.maxDrift != null) q.set('max_drift', String(p.maxDrift))
+  if (p.pitMembers && !p.tickers.trim()) q.set('pit_members', 'true')
   return req(`/api/portfolio-backtest/sweep?${q}`, S.sweepResponse, { signal })
 }
 

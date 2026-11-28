@@ -43,7 +43,7 @@ export const PriceValueChart = memo(function PriceValueChart({ company, live, la
     >
       {history && <p className="mt-1.5 text-[.78rem] text-muted-foreground">{vh?.method}</p>}
     </ChartFrame>
-    <ValueBacktest ticker={company.ticker} />
+    <ValueBacktest key={company.ticker} ticker={company.ticker} />
     </>
   )
 })

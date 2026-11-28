@@ -20,7 +20,7 @@ export function useDebouncedValue<T>(value: T, ms: number): T {
 
 /** Outside-view base rates for the slider strips: the universe changes weekly, so one fetch per ticker per session is plenty. */
 export const useBaseRates = (ticker: string, enabled = true) =>
-  useQuery({ queryKey: ['baserates', ticker], queryFn: ({ signal }) => getBaseRates(ticker, signal), enabled, staleTime: 3600e3, retry: false, refetchOnReconnect: false })
+  useQuery({ queryKey: ['baserates', ticker], queryFn: ({ signal }) => getBaseRates(ticker, signal), enabled, placeholderData: keepPreviousData, staleTime: 3600e3, retry: false, refetchOnReconnect: false })
 
 /** Quality scores for the Quality tab (#105); like statements, they change only with a new filing. */
 export const useQuality = (ticker: string) =>
@@ -193,4 +193,4 @@ export function useRelative(ticker: string, live: Assumptions | RIAssumptions | 
 
 /** Value-vs-price backtest; fetched only when the section is opened (`enabled`), since it walks 5 years of daily prices. */
 export const useValueBacktest = (ticker: string, buy: number, sell: number, enabled: boolean) =>
-  useQuery({ queryKey: ['value-backtest', ticker, buy, sell], queryFn: ({ signal }) => getValueBacktest(ticker, buy, sell, signal), enabled, staleTime: 3600e3, retry: false, refetchOnReconnect: false })
+  useQuery({ queryKey: ['value-backtest', ticker, buy, sell], queryFn: ({ signal }) => getValueBacktest(ticker, buy, sell, signal), enabled, placeholderData: keepPreviousData, staleTime: 3600e3, retry: false, refetchOnReconnect: false })

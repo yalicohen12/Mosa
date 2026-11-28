@@ -27,7 +27,7 @@ function Body({ r, onPick }: { r: Backtest; onPick: (buy: number, sell: number) 
     <div className="mt-2 flex flex-col gap-3">
       <p className="text-sm">
         Buy {fmtPct(sel.buy_below, 0)} below value, sell {fmtPct(sel.sell_above, 0)} above: <b>{fmtSignedPct(sel.total_return, 0)}</b> ({fmtSignedPct(sel.annualised, 1)}/yr, {sel.trades.length} trades,
-        invested {fmtPct(sel.pct_invested, 0)} of the time, max drawdown {fmtSignedPct(sel.max_drawdown, 0)}) against buy-and-hold <b>{fmtSignedPct(bench.total_return, 0)}</b> ({fmtSignedPct(bench.annualised, 1)}/yr, max drawdown {fmtSignedPct(bench.max_drawdown, 0)}).
+        invested {fmtPct(sel.pct_invested, 0)} of the time, max drawdown {fmtSignedPct(sel.max_drawdown, 0)}{sel.trades.some((x) => x.open) && '; the last position is still open, marked to the latest price'}) against buy-and-hold <b>{fmtSignedPct(bench.total_return, 0)}</b> ({fmtSignedPct(bench.annualised, 1)}/yr, max drawdown {fmtSignedPct(bench.max_drawdown, 0)}).
       </p>
       <p className="text-[.78rem] text-muted-foreground">Cells show return minus buy-and-hold; click one to see its trades.</p>
       <div ref={heatBox} role="img" aria-label="Backtest return against buy-and-hold for each buy and sell threshold" style={{ height: compact ? 200 : 240 }} />

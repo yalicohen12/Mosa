@@ -6,7 +6,7 @@ import { useMedia } from './media'
 import { useDragging, useSettled } from './drag'
 import { useCoalesced } from './live'
 import { buildSearch, parseSearch, type Origin, type Rec } from './urlstate'
-import { getBaseRates, getCompany, getFinancials, getProvenance, getValueHistory, getValueBacktest, getPortfolioBacktest, getPortfolioToday, getSweep, getPlacebo, getTradeWalk, type PortfolioParams, getQuality, getQualityPeers, getRelative, getRoic, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
+import { getBaseRates, getCompany, getFinancials, getProvenance, getValueHistory, getValueBacktest, getPortfolioBacktest, getIcBacktest, getPortfolioToday, getSweep, getPlacebo, getTradeWalk, type PortfolioParams, getQuality, getQualityPeers, getRelative, getRoic, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
 import type { Assumptions, AxisSpec, RIAssumptions, SensParam } from './api/types'
 
 export function useDebouncedValue<T>(value: T, ms: number): T {
@@ -198,6 +198,11 @@ export const useValueBacktest = (ticker: string, buy: number, sell: number, enab
 /** The market (or chosen tickers) as one portfolio. While companies are still being prepared the server returns what is ready and lists the rest as pending, so poll until none are. */
 export const usePortfolioBacktest = (p: PortfolioParams) =>
   useQuery({ queryKey: ['portfolio-backtest', p], queryFn: ({ signal }) => getPortfolioBacktest(p, signal), placeholderData: keepPreviousData, staleTime: 300e3, retry: false,
+    refetchInterval: (q) => (q.state.data?.pending.length ? 4000 : false) })
+
+/** Signal quality of the value gap over the same market list; polls while companies are still being prepared. */
+export const useIcBacktest = (p: Pick<PortfolioParams, 'tickers' | 'scope'>) =>
+  useQuery({ queryKey: ['ic-backtest', p.tickers, p.scope], queryFn: ({ signal }) => getIcBacktest(p, signal), placeholderData: keepPreviousData, staleTime: 300e3, retry: false,
     refetchInterval: (q) => (q.state.data?.pending.length ? 4000 : false) })
 
 /** Today's portfolio under the backtest rule; polls while companies are still being prepared. */

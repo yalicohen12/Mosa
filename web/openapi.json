@@ -602,6 +602,36 @@
         "title": "CalibrationReport",
         "type": "object"
       },
+      "CellOut": {
+        "properties": {
+          "mean_ic": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Ic"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "n_dates": {
+            "title": "N Dates",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "months",
+          "mean_ic",
+          "n_dates"
+        ],
+        "title": "CellOut",
+        "type": "object"
+      },
       "ColumnOut": {
         "properties": {
           "derived": {
@@ -2091,39 +2121,132 @@
         "title": "HistoryStats",
         "type": "object"
       },
-      "HorizonOut": {
+      "IcBacktestOut": {
         "properties": {
-          "benchmark": {
-            "$ref": "#/components/schemas/StatsOut"
+          "dates": {
+            "title": "Dates",
+            "type": "integer"
           },
-          "indices": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/StatsOut"
+          "first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "horizons": {
+            "items": {
+              "$ref": "#/components/schemas/app__api__ic_backtest__HorizonOut"
             },
-            "title": "Indices",
-            "type": "object"
+            "title": "Horizons",
+            "type": "array"
           },
-          "portfolio": {
-            "$ref": "#/components/schemas/StatsOut"
+          "last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
           },
-          "start": {
-            "format": "date",
-            "title": "Start",
+          "method": {
+            "default": "Does the gap between Mosa's blended value and the price (ln value/close at each quarter-end) predict the price move that follows? For each quarter-end, stocks are ranked by the gap and by the forward return of the adjusted close (3, 6, 12 and 36 months) and the rank correlation (IC) is taken across stocks; the ICs are then tested across dates (never pooled). Dates need at least 8 stocks. Forward windows overlap, so t-stats use Newey-West with h/3 - 1 quarterly lags; the non-overlapping line uses every (h/3)-th date. Sector-neutral demeans the gap and the return within sector first. Quintiles (terciles under 30 stocks) show the average return by gap bucket. The error-correction slope regresses each stock's forward return on its own gap (positive: price moved toward value); half-life only when the slope is between 0 and 1. Survivorship bias: the list is today's companies. Sectors are today's, not point-in-time; any industry benchmark inside the value (betas, multiples) is today's too. In-sample, no costs.",
+            "title": "Method",
             "type": "string"
           },
-          "years": {
-            "title": "Years",
+          "pending": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "sectors": {
+            "items": {
+              "$ref": "#/components/schemas/SectorOut"
+            },
+            "title": "Sectors",
+            "type": "array"
+          },
+          "skipped": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "object"
+          },
+          "stocks": {
+            "items": {
+              "$ref": "#/components/schemas/StockOut"
+            },
+            "title": "Stocks",
+            "type": "array"
+          },
+          "used": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Used",
+            "type": "array"
+          }
+        },
+        "required": [
+          "used",
+          "skipped",
+          "pending",
+          "dates",
+          "first",
+          "last",
+          "horizons",
+          "sectors",
+          "stocks"
+        ],
+        "title": "IcBacktestOut",
+        "type": "object"
+      },
+      "IcPointOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "ic": {
+            "title": "Ic",
+            "type": "number"
+          },
+          "ic_sector_neutral": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ic Sector Neutral"
+          },
+          "names": {
+            "title": "Names",
             "type": "integer"
           }
         },
         "required": [
-          "years",
-          "start",
-          "portfolio",
-          "benchmark",
-          "indices"
+          "date",
+          "ic",
+          "ic_sector_neutral",
+          "names"
         ],
-        "title": "HorizonOut",
+        "title": "IcPointOut",
         "type": "object"
       },
       "Implied": {
@@ -3786,6 +3909,14 @@
             "title": "Beats",
             "type": "integer"
           },
+          "dip_return": {
+            "title": "Dip Return",
+            "type": "number"
+          },
+          "p_value": {
+            "title": "P Value",
+            "type": "number"
+          },
           "placebo_median": {
             "title": "Placebo Median",
             "type": "number"
@@ -3818,7 +3949,9 @@
           "placebo_p10",
           "placebo_p90",
           "beats",
-          "runs"
+          "runs",
+          "p_value",
+          "dip_return"
         ],
         "title": "PlaceboOut",
         "type": "object"
@@ -3836,7 +3969,7 @@
           },
           "horizons": {
             "items": {
-              "$ref": "#/components/schemas/HorizonOut"
+              "$ref": "#/components/schemas/app__api__portfolio_backtest__HorizonOut"
             },
             "title": "Horizons",
             "type": "array"
@@ -4235,6 +4368,43 @@
           "flags"
         ],
         "title": "QualityReport",
+        "type": "object"
+      },
+      "QuantilesOut": {
+        "properties": {
+          "buckets": {
+            "title": "Buckets",
+            "type": "integer"
+          },
+          "means": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Means",
+            "type": "array"
+          },
+          "monotonicity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monotonicity"
+          },
+          "spread": {
+            "$ref": "#/components/schemas/SummaryOut"
+          }
+        },
+        "required": [
+          "buckets",
+          "means",
+          "spread",
+          "monotonicity"
+        ],
+        "title": "QuantilesOut",
         "type": "object"
       },
       "RIAssumptions": {
@@ -5809,6 +5979,32 @@
         "title": "Score",
         "type": "object"
       },
+      "SectorOut": {
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/CellOut"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "sector": {
+            "title": "Sector",
+            "type": "string"
+          },
+          "tickers": {
+            "title": "Tickers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sector",
+          "tickers",
+          "cells"
+        ],
+        "title": "SectorOut",
+        "type": "object"
+      },
       "SensitivityAxis": {
         "properties": {
           "param": {
@@ -6093,6 +6289,48 @@
           "reason"
         ],
         "title": "SkippedPeer",
+        "type": "object"
+      },
+      "SlopeOut": {
+        "properties": {
+          "beta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beta"
+          },
+          "half_life_months": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Half Life Months"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "months",
+          "n",
+          "beta",
+          "half_life_months"
+        ],
+        "title": "SlopeOut",
         "type": "object"
       },
       "SnapshotCreate": {
@@ -6406,6 +6644,37 @@
         "title": "StepOut",
         "type": "object"
       },
+      "StockOut": {
+        "properties": {
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "sector": {
+            "title": "Sector",
+            "type": "string"
+          },
+          "slopes": {
+            "items": {
+              "$ref": "#/components/schemas/SlopeOut"
+            },
+            "title": "Slopes",
+            "type": "array"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "sector",
+          "points",
+          "slopes"
+        ],
+        "title": "StockOut",
+        "type": "object"
+      },
       "StressPlan": {
         "properties": {
           "basis": {
@@ -6648,6 +6917,79 @@
           "p90"
         ],
         "title": "StressResult",
+        "type": "object"
+      },
+      "SummaryOut": {
+        "properties": {
+          "hit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit"
+          },
+          "ir": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ir"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "t_naive": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Naive"
+          },
+          "t_nw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Nw"
+          }
+        },
+        "required": [
+          "n",
+          "mean",
+          "t_nw",
+          "t_naive",
+          "hit",
+          "ir"
+        ],
+        "title": "SummaryOut",
         "type": "object"
       },
       "SweepOut": {
@@ -7702,6 +8044,126 @@
           "kept_current"
         ],
         "title": "WatchlistOut",
+        "type": "object"
+      },
+      "app__api__ic_backtest__HorizonOut": {
+        "properties": {
+          "ec_median_beta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ec Median Beta"
+          },
+          "ec_median_half_life_months": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ec Median Half Life Months"
+          },
+          "ec_share_positive": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ec Share Positive"
+          },
+          "ec_stocks": {
+            "title": "Ec Stocks",
+            "type": "integer"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "non_overlap": {
+            "$ref": "#/components/schemas/SummaryOut"
+          },
+          "quantiles": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuantilesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "raw": {
+            "$ref": "#/components/schemas/SummaryOut"
+          },
+          "sector_neutral": {
+            "$ref": "#/components/schemas/SummaryOut"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/IcPointOut"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "months",
+          "raw",
+          "non_overlap",
+          "sector_neutral",
+          "series",
+          "quantiles",
+          "ec_stocks",
+          "ec_share_positive",
+          "ec_median_beta",
+          "ec_median_half_life_months"
+        ],
+        "title": "HorizonOut",
+        "type": "object"
+      },
+      "app__api__portfolio_backtest__HorizonOut": {
+        "properties": {
+          "benchmark": {
+            "$ref": "#/components/schemas/StatsOut"
+          },
+          "indices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/StatsOut"
+            },
+            "title": "Indices",
+            "type": "object"
+          },
+          "portfolio": {
+            "$ref": "#/components/schemas/StatsOut"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "years": {
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "years",
+          "start",
+          "portfolio",
+          "benchmark",
+          "indices"
+        ],
+        "title": "HorizonOut",
         "type": "object"
       },
       "app__api__portfolio_backtest__TradeOut": {
@@ -9382,6 +9844,72 @@
         "summary": "Health"
       }
     },
+    "/api/ic-backtest": {
+      "get": {
+        "description": "How well the value gap predicted the price move that followed. No tickers means the market list; companies still being\nprepared come back as `pending` (poll until none) and the numbers use only the ones that are ready.",
+        "operationId": "ic_backtest",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tickers",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tickers"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "sp500",
+                "nasdaq100",
+                "both"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcBacktestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ic Backtest",
+        "tags": [
+          "ic-backtest"
+        ]
+      }
+    },
     "/api/journal": {
       "get": {
         "description": "Your theses, newest first; entries past their review date get the P10-P90 band check filled in.",
@@ -9773,7 +10301,7 @@
     },
     "/api/portfolio-backtest/placebo": {
       "get": {
-        "description": "The same rule on the same companies with the value signal shuffled between them: what luck and the company list alone give.",
+        "description": "The same rule on the same companies with the value/price ratio shuffled between them (each stock keeps its own price path\ndriving the signal), plus a dip-buying control with no model information: what luck, the company list and buying dips give.",
         "operationId": "placebo",
         "parameters": [
           {

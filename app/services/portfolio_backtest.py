@@ -228,7 +228,7 @@ class PortfolioBacktestService:
         """What the point-in-time list could and could not price and value, with reasons (never silently dropped)."""
         reasons: dict[str, int] = {}
         for t, why in skipped.items():
-            k = why.split(":")[0] if why.startswith(("no prices", "recycled-ticker")) else ("no SEC facts / unsupported model / no value history: " + why[:60])
+            k = why.split(":")[0] if why.startswith(("no prices", "recycled-ticker")) else ("unsupported model (financials etc.)" if why.startswith("model ") else "no SEC facts / unusable filings / no value history")
             reasons[k] = reasons.get(k, 0) + 1
         names = [*used, *skipped, *pending]
         lv = [t for t in names if self._pit.leaver(t)]

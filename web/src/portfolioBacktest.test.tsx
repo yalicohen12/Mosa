@@ -5,7 +5,7 @@ import fixture from './fixtures/portfolio-backtest.json'
 import { PortfolioBacktest } from './components/PortfolioBacktest'
 
 const api = vi.hoisted(() => ({ get: vi.fn() }))
-vi.mock('./api/client', async (orig) => ({ ...(await orig<typeof import('./api/client')>()), getPortfolioBacktest: api.get, getOptimised: vi.fn(async () => null) }))
+vi.mock('./api/client', async (orig) => ({ ...(await orig<typeof import('./api/client')>()), getPortfolioBacktest: api.get, getSweep: vi.fn(async () => null) }))
 // the charts are not what is tested here (echarts-render.test.ts renders them for real)
 vi.mock('./theme', async (orig) => ({ ...(await orig<typeof import('./theme')>()), useEChart: () => undefined, useChartTheme: () => new Proxy({}, { get: () => '#888' }) }))
 
@@ -21,17 +21,44 @@ describe('portfolio backtest page', () => {
   it('shows a row per horizon, and re-queries when the tickers are submitted', async () => {
     api.get.mockResolvedValue(fixture)
     renderIt()
-    expect(await screen.findByText('10 years')).toBeTruthy()
-    for (const y of ['1 years', '3 years', '5 years']) expect(screen.getByText(y)).toBeTruthy()
+    expect(await screen.findByRole('radio', { name: '10y' })).toBeTruthy()
+    for (const y of ['1y', '3y', '5y']) expect(screen.getByRole('radio', { name: y })).toBeTruthy()
+    for (const n of ['S&P 500', 'Nasdaq 100', 'Same companies, held']) expect(screen.getAllByText(n).length).toBeGreaterThan(0)
     expect(screen.getByText('1 companies left out')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Tickers'), { target: { value: 'aapl, ko' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Run on these' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }))
     await waitFor(() => expect(api.get).toHaveBeenLastCalledWith(expect.objectContaining({ tickers: 'AAPL, KO' }), expect.anything()))
+  })
+
+  it('holds edits as a draft until Run is pressed', async () => {
+    api.get.mockResolvedValue(fixture)
+    renderIt()
+    await screen.findByRole('radio', { name: '10y' })
+    const calls = api.get.mock.calls.length
+    fireEvent.change(screen.getByLabelText('Slots'), { target: { value: '5' } })
+    expect(screen.getByText('Settings changed: press Run to apply.')).toBeTruthy()
+    expect(api.get.mock.calls.length).toBe(calls)
+    fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }))
+    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith(expect.objectContaining({ slots: 5 }), expect.anything()))
   })
 
   it('says how many companies are still being prepared', async () => {
     api.get.mockResolvedValue({ ...fixture, used: ['AAPL'], skipped: {}, pending: ['KO', 'XOM'], horizons: [] })
     renderIt()
     expect(await screen.findByRole('status')).toHaveProperty('textContent', expect.stringContaining('1 of 3 ready'))
+  })
+})
+
+describe('scope and the mirrored rule', () => {
+  it('sends the scope and invert flag, and labels the mirrored run', async () => {
+    api.get.mockResolvedValue(fixture)
+    renderIt()
+    await screen.findByRole('radio', { name: '10y' })
+    expect((screen.getByLabelText('Scope') as HTMLSelectElement).textContent).toContain('S&P 500 only (2)')
+    fireEvent.change(screen.getByLabelText('Scope'), { target: { value: 'nasdaq100' } })
+    fireEvent.change(screen.getByLabelText('Strategy'), { target: { value: 'inverse' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }))
+    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'nasdaq100', invert: true }), expect.anything()))
+    expect(await screen.findByText(/mirror image of the real rule/)).toBeTruthy()
   })
 })

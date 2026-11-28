@@ -10,7 +10,7 @@ import sens from '../fixtures/sensitivity.json'
 import type { SensitivityGrid } from '../api/types'
 import { backtestHeatmapOption, backtestWalkOption } from './backtestOptions'
 import { heatmapOption } from './options'
-import { equityOption, optimiseHeatmapOption } from './portfolioOptions'
+import { equityOption, sweepHeatmapOption, tradeBarsOption } from './portfolioOptions'
 import type { ChartTheme } from '../theme'
 
 echarts.use([HeatmapChart, LineChart, ScatterChart, GridComponent, TooltipComponent, VisualMapComponent, SVGRenderer])
@@ -42,17 +42,21 @@ describe('real ECharts render', () => {
     w.dispose()
   })
 
-  it('portfolio equity curves and the optimiser grid render without throwing', () => {
+  it('portfolio growth lines, trade bars and the settings grid render without throwing', () => {
     const st = (eq: [string, number][]) => ({ total_return: 0, annualised: 0, max_drawdown: 0, pct_invested: 0, avg_positions: 0, equity: eq, trades: [] })
+    const eq = (a: number): [string, number][] => [['2024-01-01', 1], ['2024-06-01', a], ['2025-01-01', a * 1.1]]
+    const h = { years: 1, start: '2024-01-01', portfolio: st(eq(1.1)), benchmark: st(eq(0.9)), indices: { SPY: st(eq(1.05)), QQQ: st(eq(1.2)) } }
     const line = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: 260 })
-    expect(() => line.setOption(equityOption({ t, portfolio: st([['2024-01-01', 1], ['2024-01-02', 1.1]]), benchmark: st([['2024-01-01', 1], ['2024-01-02', 0.9]]), compact: false }))).not.toThrow()
+    expect(() => line.setOption(equityOption({ t, h, compact: false }))).not.toThrow()
     expect(line.renderToSVGString()).toContain('<svg')
     line.dispose()
-    const c = (b: number, s: number, r: number) => ({ buy_below: b, sell_above: s, total_return: r, annualised: 0, max_drawdown: 0, trades: 3 })
-    const cells = [c(0, 0, 0.5), c(0, 0.1, 0.1), c(0.1, 0, 0.3), c(0.1, 0.1, 0.2)]
-    const o = { years: 5, cells, benchmark_return: 0.25, best: cells[0], split: '2024-01-01', train_best: cells[0], test: { years: 5, start: '2024-01-02', portfolio: st([]), benchmark: st([]) } }
+    const row = (ticker: string, ret: number | null, open = false) => ({ ticker, sector: 'Tech', buy: '2024-01-01', sell: open ? null : '2024-02-01', buyPrice: 10, sellPrice: 11, ret, days: 31, open })
+    const bars = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: 230 })
+    expect(() => bars.setOption(tradeBarsOption({ t, rows: [row('A', 0.2), row('B', -0.1), row('C', 0.05, true), row('D', null, true)], compact: false }))).not.toThrow()
+    bars.dispose()
+    const c = (b: number, s: number, r: number) => ({ slots: 10, w_conviction: 0, buy_below: b, sell_above: s, total_return: r, annualised: 0, max_drawdown: 0, trades: 3, first_return: 0, last_return: 0 })
     const heat = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: 240 })
-    expect(() => heat.setOption(optimiseHeatmapOption({ t, o, compact: false }))).not.toThrow()
+    expect(() => heat.setOption(sweepHeatmapOption({ t, rows: [c(0, 0, 0.5), c(0, 0.1, 0.1), c(0.1, 0, 0.3), c(0.1, 0.1, 0.2)], benchmark: 0.25, compact: false }))).not.toThrow()
     heat.dispose()
   })
 })

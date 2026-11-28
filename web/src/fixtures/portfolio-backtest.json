@@ -38,7 +38,8 @@
       "buy_price": 150.0,
       "sell_date": "2025-06-01",
       "sell_price": 190.0,
-      "open": false
+      "open": false,
+      "mark": null
      }
     ]
    },
@@ -63,6 +64,52 @@
      ]
     ],
     "trades": []
+   },
+   "indices": {
+    "SPY": {
+     "total_return": 0.3,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": []
+    },
+    "QQQ": {
+     "total_return": 0.45,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": []
+    }
    }
   },
   {
@@ -95,7 +142,8 @@
       "buy_price": 150.0,
       "sell_date": "2025-06-01",
       "sell_price": 190.0,
-      "open": false
+      "open": false,
+      "mark": null
      }
     ]
    },
@@ -120,6 +168,52 @@
      ]
     ],
     "trades": []
+   },
+   "indices": {
+    "SPY": {
+     "total_return": 0.3,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": []
+    },
+    "QQQ": {
+     "total_return": 0.45,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": []
+    }
    }
   },
   {
@@ -152,7 +246,8 @@
       "buy_price": 150.0,
       "sell_date": "2025-06-01",
       "sell_price": 190.0,
-      "open": false
+      "open": false,
+      "mark": null
      }
     ]
    },
@@ -177,6 +272,52 @@
      ]
     ],
     "trades": []
+   },
+   "indices": {
+    "SPY": {
+     "total_return": 0.3,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": []
+    },
+    "QQQ": {
+     "total_return": 0.45,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": []
+    }
    }
   },
   {
@@ -209,7 +350,8 @@
       "buy_price": 150.0,
       "sell_date": "2025-06-01",
       "sell_price": 190.0,
-      "open": false
+      "open": false,
+      "mark": null
      }
     ]
    },
@@ -234,8 +376,64 @@
      ]
     ],
     "trades": []
+   },
+   "indices": {
+    "SPY": {
+     "total_return": 0.3,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": []
+    },
+    "QQQ": {
+     "total_return": 0.45,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": []
+    }
    }
   }
  ],
- "method": "Fixture."
+ "method": "Fixture.",
+ "sectors": {
+  "AAPL": "Technology",
+  "KO": "Consumer Defensive"
+ },
+ "scopes": {
+  "all": 2,
+  "sp500": 2,
+  "nasdaq100": 1,
+  "both": 2
+ }
 }

@@ -1,6 +1,6 @@
 """Portfolio backtest controller: HTTP shape only; the simulation lives in PortfolioBacktestService."""
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -14,11 +14,12 @@ router = APIRouter(prefix="/api", tags=["portfolio-backtest"])
 METHOD = ("Historical and in-sample. Equal-weight slots; buys a stock when its price is below Mosa's blended value by the buy "
           "threshold and sells above it by the sell threshold, checked daily against the value as of the latest quarter-end. "
           "Only companies whose value Mosa rates reliable, so it ignores failed companies and anything the model cannot value "
-          "(survivorship bias: the list is today's companies). No costs or taxes. The optimiser's held-out result is the "
-          "number to trust, not the best in-sample cell.")
+          "(survivorship bias: the list is today's companies). No costs or taxes. In the settings comparison, trust a setting that wins in both "
+          "halves of the period, not the best whole-period number.")
 MAX_POINTS = 260
 
 Level = Annotated[float, Query(ge=0, le=1)]
+Scope = Literal["all", "sp500", "nasdaq100", "both"]
 
 
 class TradeOut(BaseModel):
@@ -28,6 +29,7 @@ class TradeOut(BaseModel):
     sell_date: date | None
     sell_price: float | None
     open: bool
+    mark: float | None
 
 
 class StatsOut(BaseModel):
@@ -54,26 +56,8 @@ class PortfolioBacktestOut(BaseModel):
     pending: list[str]
     horizons: list[HorizonOut]
     sectors: dict[str, str]
+    scopes: dict[str, int]
     method: str = METHOD
-
-
-class CellOut(BaseModel):
-    buy_below: float
-    sell_above: float
-    total_return: float
-    annualised: float
-    max_drawdown: float
-    trades: int
-
-
-class OptimisedOut(BaseModel):
-    years: int
-    cells: list[CellOut]
-    benchmark_return: float
-    best: CellOut
-    split: date
-    train_best: CellOut
-    test: HorizonOut
 
 
 class SweepRowOut(BaseModel):
@@ -113,12 +97,6 @@ def _horizon(h: HorizonResult) -> HorizonOut:
                       indices={k: _stats(v, trades=False) for k, v in h.indices.items()})
 
 
-def _cell(c) -> CellOut:
-    r = c.result
-    return CellOut(buy_below=c.buy_below, sell_above=c.sell_above, total_return=r.total_return, annualised=r.annualised,
-                   max_drawdown=r.max_drawdown, trades=len(r.trades))
-
-
 def service(c: ContainerDep) -> PortfolioBacktestService:
     return c.portfolio
 
@@ -130,36 +108,25 @@ def _tickers(tickers: str | None) -> list[str] | None:
     return [t.strip().upper() for t in tickers.split(",") if t.strip()][:25] if tickers else None
 
 
-def _policy(slots: int, buy_below: float, sell_above: float, w_conviction: float, sector_cap: int | None) -> Policy:
-    return Policy(slots=slots, buy_below=buy_below, sell_above=sell_above, w_conviction=w_conviction, sector_cap=sector_cap)
+def _policy(slots: int, buy_below: float, sell_above: float, w_conviction: float, sector_cap: int | None, invert: bool = False) -> Policy:
+    return Policy(slots=slots, buy_below=buy_below, sell_above=sell_above, w_conviction=w_conviction, sector_cap=sector_cap, invert=invert)
 
 
 @router.get("/portfolio-backtest", response_model=PortfolioBacktestOut)
 def portfolio_backtest(svc: Svc, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10,
                        buy_below: Level = 0.2, sell_above: Level = 0.2, w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0,
-                       sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None) -> PortfolioBacktestOut:
-    """No tickers means the market (the reliable-ticker universe). Tickers still being prepared come back as `pending`."""
-    r = svc.get(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap))
-    return PortfolioBacktestOut(used=r.used, skipped=r.skipped, pending=r.pending, horizons=[_horizon(h) for h in r.horizons], sectors=r.sectors)
-
-
-@router.get("/portfolio-backtest/optimise", response_model=OptimisedOut | None)
-def optimise(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10,
-             w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0,
-             sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None) -> OptimisedOut | None:
-    """Grid of thresholds over the window; the first 60% picks the best pair, the last 40% is the honest test."""
-    o = svc.optimise(_tickers(tickers), _policy(slots, 0.2, 0.2, w_conviction, sector_cap), years if years in HORIZONS else 5)
-    if o is None:
-        return None
-    return OptimisedOut(years=o.years, cells=[_cell(c) for c in o.cells], benchmark_return=o.benchmark.total_return, best=_cell(o.best),
-                        split=o.split, train_best=_cell(o.train_best), test=_horizon(o.test))
+                       sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all") -> PortfolioBacktestOut:
+    """No tickers means the market (the reliable-ticker universe). Tickers still being prepared come back as `pending`.
+    `invert` runs the mirror rule (buy above value, sell below it) as a control. `scope` narrows the market to an index."""
+    r = svc.get(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert), scope)
+    return PortfolioBacktestOut(used=r.used, skipped=r.skipped, pending=r.pending, horizons=[_horizon(h) for h in r.horizons], sectors=r.sectors, scopes=r.scopes)
 
 
 @router.get("/portfolio-backtest/sweep", response_model=SweepOut | None)
 def sweep(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = None,
-          sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None) -> SweepOut | None:
+          sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all") -> SweepOut | None:
     """Slots x ranking x buy x sell: what each combination would have returned, over the window and in its two parts."""
-    o = svc.sweep(_tickers(tickers), _policy(10, 0.2, 0.2, 0.0, sector_cap), years if years in HORIZONS else 5)
+    o = svc.sweep(_tickers(tickers), _policy(10, 0.2, 0.2, 0.0, sector_cap, invert), years if years in HORIZONS else 5, scope)
     if o is None:
         return None
     rows = [SweepRowOut(slots=r.slots, w_conviction=r.w_conviction, buy_below=r.buy_below, sell_above=r.sell_above, total_return=r.full.total_return,

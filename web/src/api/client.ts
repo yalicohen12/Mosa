@@ -1,4 +1,4 @@
-import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Provenance, ValueHistory, ValueBacktest, PortfolioBacktest, Optimised, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
+import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Provenance, ValueHistory, ValueBacktest, PortfolioBacktest, Sweep, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
 
 import * as S from './gen/schemas'
 
@@ -494,11 +494,14 @@ export async function getValueBacktest(ticker: string, buy: number, sell: number
   return req(`/api/companies/${encodeURIComponent(ticker)}/value-backtest?buy_below=${buy}&sell_above=${sell}`, S.valueBacktestResponse, { signal })
 }
 
-export interface PortfolioParams { tickers: string; slots: number; buy: number; sell: number; conviction: number; sectorCap: number | null }
+export type Scope = 'all' | 'sp500' | 'nasdaq100' | 'both'
+export interface PortfolioParams { tickers: string; scope: Scope; invert: boolean; slots: number; buy: number; sell: number; conviction: number; sectorCap: number | null }
 const portfolioQuery = (p: PortfolioParams) => {
   const q = new URLSearchParams({ slots: String(p.slots), buy_below: String(p.buy), sell_above: String(p.sell), w_conviction: String(p.conviction) })
   if (p.tickers.trim()) q.set('tickers', p.tickers.replace(/\s+/g, ''))
+  else if (p.scope !== 'all') q.set('scope', p.scope)
   if (p.sectorCap) q.set('sector_cap', String(p.sectorCap))
+  if (p.invert) q.set('invert', 'true')
   return q
 }
 
@@ -507,10 +510,12 @@ export async function getPortfolioBacktest(p: PortfolioParams, signal?: AbortSig
   return req(`/api/portfolio-backtest?${portfolioQuery(p)}`, S.portfolioBacktestResponse, { signal })
 }
 
-export async function getOptimised(p: PortfolioParams, years: number, signal?: AbortSignal): Promise<Optimised | null> {
+export async function getSweep(p: PortfolioParams, years: number, signal?: AbortSignal): Promise<Sweep | null> {
   if (FIX) return null
-  const q = portfolioQuery(p)
-  q.delete('buy_below'), q.delete('sell_above')
-  q.set('years', String(years))
-  return req(`/api/portfolio-backtest/optimise?${q}`, S.optimiseResponse, { signal })
+  const q = new URLSearchParams({ years: String(years) })
+  if (p.tickers.trim()) q.set('tickers', p.tickers.replace(/\s+/g, ''))
+  else if (p.scope !== 'all') q.set('scope', p.scope)
+  if (p.sectorCap) q.set('sector_cap', String(p.sectorCap))
+  if (p.invert) q.set('invert', 'true')
+  return req(`/api/portfolio-backtest/sweep?${q}`, S.sweepResponse, { signal })
 }

@@ -23,7 +23,7 @@ def test_single_slot_matches_the_single_stock_rule():
 def test_one_buy_with_two_slots_invests_half_the_money():
     r = simulate([stock("X", [100, 75, 150])], Policy(slots=2, buy_below=0.2, sell_above=0.9))
     assert r.total_return == pytest.approx(0.5 * (150 / 75 - 1))  # the other half sat in cash
-    assert r.trades[0].open and r.avg_positions == pytest.approx(2 / 3)
+    assert r.trades[0].open and r.trades[0].mark == 150 and r.avg_positions == pytest.approx(2 / 3)
 
 
 def test_never_triggers_stays_in_cash():
@@ -95,3 +95,16 @@ def test_hold_one_is_buy_and_hold_over_the_window():
     assert r.total_return == pytest.approx(120 / 110 - 1) and r.equity[0][0] == D0 + timedelta(days=1)
     assert r.max_drawdown == pytest.approx(99 / 110 - 1)
     assert hold_one(days, start=D0, end=D0 + timedelta(days=1)).total_return == pytest.approx(0.10)
+
+
+def test_inverted_rule_buys_above_value_and_sells_below():
+    r = simulate([stock("X", [100, 125, 130, 90, 60])], Policy(slots=1, buy_below=0.2, sell_above=0.2, invert=True))
+    t = r.trades[0]
+    assert (t.buy_price, t.sell_price, t.open) == (125, 60, False)  # bought 25% above value, sold 40% below it
+    assert r.total_return == pytest.approx(60 / 125 - 1)
+
+
+def test_inverted_rule_ranks_the_most_expensive_first_and_ignores_cheap_stocks():
+    a, b, c = stock("A", [130, 130, 130]), stock("B", [160, 160, 160]), stock("C", [60, 60, 60])
+    assert simulate([a, b, c], Policy(slots=1, invert=True)).trades[0].ticker == "B"
+    assert [t.ticker for t in simulate([a, b, c], Policy(slots=3, invert=True)).trades] == ["B", "A"]  # C is cheap: never bought

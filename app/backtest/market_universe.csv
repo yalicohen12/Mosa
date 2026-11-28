@@ -1,5 +1,4 @@
 ticker,sector
-AA,Basic Materials
 AAPL,Technology
 ABBV,Healthcare
 ADBE,Technology
@@ -60,7 +59,6 @@ MO,Consumer Defensive
 MOS,Basic Materials
 MRK,Healthcare
 MSFT,Technology
-MU,Technology
 NFLX,Communication Services
 NUE,Basic Materials
 NVDA,Technology
@@ -80,7 +78,6 @@ SHW,Basic Materials
 SLB,Energy
 SNAP,Communication Services
 SO,Utilities
-SOLV,Healthcare
 STLD,Basic Materials
 T,Communication Services
 TGT,Consumer Defensive
@@ -91,7 +88,6 @@ TXN,Technology
 UBER,Technology
 UNP,Industrials
 UPS,Industrials
-V,Financial Services
 VRTX,Healthcare
 VST,Utilities
 W,Consumer Cyclical

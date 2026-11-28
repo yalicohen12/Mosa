@@ -6,7 +6,7 @@ import { useMedia } from './media'
 import { useDragging, useSettled } from './drag'
 import { useCoalesced } from './live'
 import { buildSearch, parseSearch, type Origin, type Rec } from './urlstate'
-import { getBaseRates, getCompany, getFinancials, getProvenance, getValueHistory, getValueBacktest, getPortfolioBacktest, getOptimised, type PortfolioParams, getQuality, getQualityPeers, getRelative, getRoic, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
+import { getBaseRates, getCompany, getFinancials, getProvenance, getValueHistory, getValueBacktest, getPortfolioBacktest, getSweep, type PortfolioParams, getQuality, getQualityPeers, getRelative, getRoic, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
 import type { Assumptions, AxisSpec, RIAssumptions, SensParam } from './api/types'
 
 export function useDebouncedValue<T>(value: T, ms: number): T {
@@ -200,6 +200,6 @@ export const usePortfolioBacktest = (p: PortfolioParams) =>
   useQuery({ queryKey: ['portfolio-backtest', p], queryFn: ({ signal }) => getPortfolioBacktest(p, signal), placeholderData: keepPreviousData, staleTime: 300e3, retry: false,
     refetchInterval: (q) => (q.state.data?.pending.length ? 4000 : false) })
 
-/** Threshold search with a held-out test; opt-in, since it runs the whole portfolio 32 times. */
-export const useOptimised = (p: PortfolioParams, years: number, enabled: boolean) =>
-  useQuery({ queryKey: ['portfolio-optimise', p.tickers, p.slots, p.conviction, p.sectorCap, years], queryFn: ({ signal }) => getOptimised(p, years, signal), enabled, staleTime: 300e3, retry: false })
+/** Every slots x ranking x threshold combination over one window; opt-in, since it runs the portfolio ~300 times. */
+export const useSweep = (p: PortfolioParams, years: number, enabled: boolean) =>
+  useQuery({ queryKey: ['portfolio-sweep', p.tickers, p.scope, p.invert, p.sectorCap, years], queryFn: ({ signal }) => getSweep(p, years, signal), enabled, staleTime: 300e3, retry: false })

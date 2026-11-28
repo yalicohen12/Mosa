@@ -43,6 +43,7 @@ class Policy:
     w_conviction: float = 0.0  # bear/close - 1: above 0 means even the bear case is over the price
     w_quality: float = 0.0
     sector_cap: int | None = None
+    invert: bool = False  # the mirror rule, as a control: buy B above value, sell S below it; if value means anything this should do worse
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,7 @@ class Trade:
     sell_date: date | None
     sell_price: float | None
     open: bool
+    mark: float | None = None  # an open trade's latest close
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,7 @@ class _Pos:
     last_adj: float
     buy_date: date
     buy_price: float
+    last_close: float = 0.0
 
 
 def _summary(equity: list[tuple[date, float]], invested: list[int], trades: list[Trade]) -> Result:
@@ -113,15 +116,23 @@ def simulate(stocks: "list[Stock] | Market", p: Policy, start: date | None = Non
         by_t = {s.ticker: row for s, row in today}
         for t, pos in held.items():  # mark to market on adj_close (carry the last price on days a stock has no bar)
             if t in by_t:
-                pos.last_adj = by_t[t][1]
-        for t in [t for t, pos in held.items() if pos.buy_date < d and t in by_t and by_t[t][0] >= by_t[t][3] * (1 + p.sell_above)]:
+                pos.last_adj, pos.last_close = by_t[t][1], by_t[t][0]
+        def sell_now(row: tuple) -> bool:
+            return row[0] <= row[3] * (1 - p.sell_above) if p.invert else row[0] >= row[3] * (1 + p.sell_above)
+
+        for t in [t for t, pos in held.items() if pos.buy_date < d and t in by_t and sell_now(by_t[t])]:
             pos = held.pop(t)  # sells: only positions bought before today
             cash += pos.units * pos.last_adj
             trades.append(Trade(t, pos.buy_date, pos.buy_price, d, by_t[t][0], False))
         if len(held) < p.slots:
             cands = []
             for s, (close, adj, bear, value, _) in today:
-                if s.ticker not in held and value > 0 and close <= value * (1 - p.buy_below):
+                if s.ticker in held or value <= 0:
+                    continue
+                if p.invert:
+                    if close >= value * (1 + p.buy_below):
+                        cands.append((p.w_discount * (close / value - 1) + p.w_quality * s.quality, s))
+                elif close <= value * (1 - p.buy_below):
                     cands.append((p.w_discount * (1 - close / value) + p.w_conviction * (bear / close - 1) + p.w_quality * s.quality, s))
             if cands:
                 total = cash + sum(x.units * x.last_adj for x in held.values())
@@ -138,13 +149,13 @@ def simulate(stocks: "list[Stock] | Market", p: Policy, start: date | None = Non
                     if amount <= 0:
                         break
                     close, adj = by_t[s.ticker][0], by_t[s.ticker][1]
-                    held[s.ticker] = _Pos(amount / adj, adj, d, close)
+                    held[s.ticker] = _Pos(amount / adj, adj, d, close, close)
                     cash -= amount
                     sector_n[s.sector] = sector_n.get(s.sector, 0) + 1
         equity.append((d, cash + sum(x.units * x.last_adj for x in held.values())))
         invested.append(len(held))
     for t, pos in held.items():
-        trades.append(Trade(t, pos.buy_date, pos.buy_price, None, None, True))
+        trades.append(Trade(t, pos.buy_date, pos.buy_price, None, None, True, pos.last_close))
     return _summary(equity, invested, trades)
 
 

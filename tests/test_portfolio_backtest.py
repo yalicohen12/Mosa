@@ -38,8 +38,11 @@ class Mkt:
         return SimpleNamespace(bars=bars)
 
 
+MEMBERS = {"CHEAP": (True, False), "FLAT": (False, True), "NOVAL": (True, True)}  # (S&P 500, Nasdaq-100)
+
+
 def svc(ready=None):
-    s = PortfolioBacktestService(Hist(ready), Mkt(), universe={"CHEAP": "Tech", "FLAT": "Tech", "NOVAL": "Fin"}, today=lambda: TODAY, background=False)
+    s = PortfolioBacktestService(Hist(ready), Mkt(), universe={"CHEAP": "Tech", "FLAT": "Tech", "NOVAL": "Fin"}, today=lambda: TODAY, background=False, members=MEMBERS)
     return s
 
 
@@ -64,12 +67,6 @@ def test_not_ready_tickers_are_pending_and_never_block(monkeypatch):
     assert r.pending == ["CHEAP"] and r.used == [] and r.horizons == []
 
 
-def test_optimise_returns_a_grid_and_a_held_out_test():
-    o = svc().optimise(["CHEAP", "FLAT"], Policy(slots=2), years=1)
-    assert len(o.cells) == 16 and o.best in o.cells
-    assert o.train_best is not None and o.test.portfolio is not None and o.split < TODAY
-
-
 def test_endpoints_shape():
     from fastapi.testclient import TestClient
 
@@ -86,8 +83,6 @@ def test_endpoints_shape():
         assert [h["years"] for h in r["horizons"]] == [1, 3, 5, 10]
         h = r["horizons"][0]
         assert h["portfolio"]["trades"][0]["ticker"] == "CHEAP" and len(h["portfolio"]["equity"]) <= 262 and h["benchmark"]["trades"] == []
-        o = cl.get("/api/portfolio-backtest/optimise?years=1&tickers=CHEAP,FLAT&slots=2").json()
-        assert len(o["cells"]) == 16 and o["test"]["portfolio"]["equity"] and "split" in o
         assert set(h["indices"]) == {"SPY", "QQQ"} and r["sectors"]["CHEAP"] == "Tech"
         sw = cl.get("/api/portfolio-backtest/sweep?years=1&tickers=CHEAP,FLAT").json()
         assert len(sw["rows"]) == 96 and {"first_return", "last_return", "slots"} <= set(sw["rows"][0])
@@ -120,3 +115,59 @@ def test_sweep_covers_slots_ranking_and_thresholds_with_two_sub_periods():
     row = next(x for x in out.rows if x.slots == 5 and x.w_conviction == 0 and x.buy_below == 0.2 and x.sell_above == 0.2)
     assert row.full.total_return > 0 and row.first.total_return is not None and row.last.total_return is not None
     assert svc().sweep(["CHEAP", "FLAT"], Policy(slots=2), years=1).rows[0] == out.rows[0]
+
+
+def test_inverted_rule_reaches_the_service_and_api():
+    r = svc().get(["CHEAP"], Policy(slots=1))
+    assert r.horizons[0].portfolio.trades  # CHEAP trades at 70 against a value of 100
+    r2 = svc().get(["CHEAP"], Policy(slots=1, invert=True))
+    assert r2.horizons[0].portfolio.trades == []  # nothing is ever 20% above its value
+    from fastapi.testclient import TestClient
+
+    from app.container import build_container, get_container
+    from app.main import app
+
+    c = build_container()
+    c.portfolio = svc()
+    app.dependency_overrides[get_container] = lambda: c
+    try:
+        cl = TestClient(app)
+        assert cl.get("/api/portfolio-backtest?tickers=CHEAP&slots=1&invert=true").json()["horizons"][0]["portfolio"]["trades"] == []
+        assert len(cl.get("/api/portfolio-backtest/sweep?years=1&tickers=CHEAP&invert=true").json()["rows"]) == 96
+    finally:
+        app.dependency_overrides.pop(get_container, None)
+
+
+def test_sweep_cache_is_not_shared_between_the_rule_and_its_inverse():
+    s = svc()
+    a = s.sweep(["CHEAP", "FLAT"], Policy(slots=2), years=1)
+    b = s.sweep(["CHEAP", "FLAT"], Policy(slots=2, invert=True), years=1)
+    assert a.rows[0].full.total_return != b.rows[0].full.total_return
+
+
+def test_scope_narrows_the_market_but_not_chosen_tickers():
+    s = svc()
+    assert set(s.get(None, Policy(slots=1), scope="sp500").used) == {"CHEAP"}  # NOVAL is in the index but has no value history
+    assert set(s.get(None, Policy(slots=1), scope="nasdaq100").used) == {"FLAT"}
+    assert set(s.get(None, Policy(slots=1), scope="both").used) == {"CHEAP", "FLAT"}
+    assert set(s.get(["FLAT"], Policy(slots=1), scope="sp500").used) == {"FLAT"}  # typed tickers ignore the scope
+    assert s.scope_sizes() == {"all": 3, "sp500": 2, "nasdaq100": 2, "both": 3}
+
+
+def test_scope_reaches_the_api():
+    from fastapi.testclient import TestClient
+
+    from app.container import build_container, get_container
+    from app.main import app
+
+    c = build_container()
+    c.portfolio = svc()
+    app.dependency_overrides[get_container] = lambda: c
+    try:
+        cl = TestClient(app)
+        r = cl.get("/api/portfolio-backtest?scope=nasdaq100").json()
+        assert r["used"] == ["FLAT"] and r["scopes"] == {"all": 3, "sp500": 2, "nasdaq100": 2, "both": 3}
+        assert cl.get("/api/portfolio-backtest?scope=dow").status_code == 422
+        assert len(cl.get("/api/portfolio-backtest/sweep?years=1&scope=sp500").json()["rows"]) == 96
+    finally:
+        app.dependency_overrides.pop(get_container, None)

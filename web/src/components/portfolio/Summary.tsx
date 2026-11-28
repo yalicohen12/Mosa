@@ -1,0 +1,41 @@
+import type { PortfolioBacktest } from '../../api/types'
+import { INDEX_NAMES, ruleName } from '../../charts/portfolioOptions'
+import { fmtSignedPct } from '../../format'
+
+type H = PortfolioBacktest['horizons'][number]
+type Stats = H['portfolio']
+const sign = (v: number) => (v >= 0 ? 'text-undervalued' : 'text-overvalued')
+
+const SWATCH: Record<string, string> = { rule: 'bg-primary', hold: 'bg-muted-foreground', SPY: 'bg-undervalued', QQQ: 'bg-overvalued' }
+
+function Tile({ name, s, lead, note, swatch }: { name: string; s: Stats; lead?: boolean; note?: string; swatch: string }) {
+  return (
+    <div className={`rounded-lg border p-3 ${lead ? 'border-primary bg-primary/5' : ''}`}>
+      <div className="flex items-center gap-1.5 text-[.78rem] text-muted-foreground"><span className={`h-1 w-4 rounded-full ${SWATCH[swatch]}`} aria-hidden />{name}</div>
+      <div className={`text-2xl font-semibold tabular-nums ${sign(s.total_return)}`}>{fmtSignedPct(s.total_return, 0)}</div>
+      <div className="mt-0.5 text-[.78rem] tabular-nums text-muted-foreground">{fmtSignedPct(s.annualised, 1)} a year · worst drop {fmtSignedPct(s.max_drawdown, 0)}</div>
+      {note && <div className="text-[.72rem] text-muted-foreground">{note}</div>}
+    </div>
+  )
+}
+
+/** Rule, the same companies held, and each index over the same days, with a one-line verdict. */
+export function Summary({ h, invert }: { h: H; invert: boolean }) {
+  const idx = Object.entries(h.indices)
+  const beats = (s: Stats) => h.portfolio.total_return - s.total_return
+  const lines = [['the same companies held', h.benchmark], ...idx.map(([k, v]) => [INDEX_NAMES[k] ?? k, v] as const)] as const
+  const short = (Date.parse(h.portfolio.equity.at(-1)![0]) - Date.parse(h.start)) / 3.156e10 < h.years - 0.3
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <Tile swatch="rule" name={ruleName(invert)} s={h.portfolio} lead note={`${h.portfolio.trades.length} trades · in stocks ${Math.round(h.portfolio.pct_invested * 100)}% of days`} />
+        <Tile swatch="hold" name="Same companies, held" s={h.benchmark} />
+        {idx.map(([k, v]) => <Tile key={k} swatch={k} name={INDEX_NAMES[k] ?? k} s={v} />)}
+      </div>
+      <p className="text-sm">
+        Over {h.years} years the rule {lines.map(([n, s], i) => <span key={n}>{i ? (i === lines.length - 1 ? ' and ' : ', ') : ''}{beats(s) >= 0 ? 'beat' : 'trailed'} {n} by <b className={sign(beats(s))}>{Math.abs(beats(s) * 100).toFixed(0)} points</b></span>)}.
+        {short && <span className="text-muted-foreground"> Only {((Date.parse(h.portfolio.equity.at(-1)![0]) - Date.parse(h.start)) / 3.156e10).toFixed(1)} years of data exist for these companies.</span>}
+      </p>
+    </div>
+  )
+}

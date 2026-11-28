@@ -22,11 +22,19 @@ SWEEP_SLOTS = (5, 10, 20)
 SWEEP_RANKS = (0.0, 1.0)
 TRAIN_SHARE = 0.6
 UNIVERSE_FILE = Path(__file__).resolve().parents[1] / "backtest" / "market_universe.csv"
+MEMBERS_FILE = UNIVERSE_FILE.with_name("index_members.csv")
+SCOPES = ("all", "sp500", "nasdaq100", "both")  # both = in either index
 
 
 def load_universe(path: Path = UNIVERSE_FILE) -> dict[str, str]:
     with open(path, newline="") as f:
         return {r["ticker"]: r["sector"] for r in csv.DictReader(f)}
+
+
+def load_members(path: Path = MEMBERS_FILE) -> dict[str, tuple[bool, bool]]:
+    """ticker -> (in the S&P 500, in the Nasdaq-100), today's membership (scripts/make_index_members.py)."""
+    with open(path, newline="") as f:
+        return {r["ticker"]: (r["sp500"] == "1", r["nasdaq100"] == "1") for r in csv.DictReader(f)}
 
 
 @dataclass(frozen=True)
@@ -45,24 +53,7 @@ class PortfolioBacktest:
     pending: list[str]
     horizons: list[HorizonResult] = field(default_factory=list)
     sectors: dict[str, str] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class Cell:
-    buy_below: float
-    sell_above: float
-    result: Result
-
-
-@dataclass(frozen=True)
-class Optimised:
-    years: int
-    cells: list[Cell]  # whole window, in-sample
-    benchmark: Result
-    best: Cell
-    split: date  # the first 60% of the window picks `train_best`, the rest is the held-out test
-    train_best: Cell
-    test: HorizonResult
+    scopes: dict[str, int] = field(default_factory=dict)  # companies in the market list per scope
 
 
 @dataclass(frozen=True)
@@ -86,10 +77,11 @@ class Sweep:
 
 class PortfolioBacktestService:
     def __init__(self, history: ValueHistoryService, market: MarketData, *, universe: dict[str, str] | None = None,
-                 today=date.today, background: bool = True):
+                 today=date.today, background: bool = True, members: dict[str, tuple[bool, bool]] | None = None):
         self._history, self._market, self._today = history, market, today
         self._universe = load_universe() if universe is None else universe
         self._background = background
+        self._members = load_members() if members is None else members
         self._stocks: dict[str, Stock] = {}
         self._skipped: dict[str, str] = {}
         self._queued: set[str] = set()
@@ -121,11 +113,18 @@ class PortfolioBacktestService:
             self._pool = ThreadPoolExecutor(max_workers=2)  # ponytail: two workers keep us under the SEC and Yahoo rate limits
         self._pool.submit(self._build, t)
 
-    def _stocks_for(self, tickers: list[str] | None) -> tuple[list[Stock], dict[str, str], list[str]]:
+    def _in_scope(self, t: str, scope: str) -> bool:
+        sp, nq = self._members.get(t, (False, False))
+        return {"all": True, "sp500": sp, "nasdaq100": nq, "both": sp or nq}[scope]
+
+    def scope_sizes(self) -> dict[str, int]:
+        return {k: sum(self._in_scope(t, k) for t in self._universe) for k in SCOPES}
+
+    def _stocks_for(self, tickers: list[str] | None, scope: str = "all") -> tuple[list[Stock], dict[str, str], list[str]]:
         if self._today() != self._day:  # a new day: histories and prices are stale
             self._stocks.clear(), self._skipped.clear(), self._index_days.clear(), self._sweeps.clear()
             self._day = self._today()
-        names = [t.upper() for t in tickers] if tickers else list(self._universe)
+        names = [t.upper() for t in tickers] if tickers else [t for t in self._universe if self._in_scope(t, scope)]
         for t in names:
             if t not in self._stocks and t not in self._skipped:
                 if self._background:
@@ -149,10 +148,10 @@ class PortfolioBacktestService:
                 return None
         return self._index_days[symbol]
 
-    def get(self, tickers: list[str] | None, policy: Policy) -> PortfolioBacktest:
-        stocks, skipped, pending = self._stocks_for(tickers)
+    def get(self, tickers: list[str] | None, policy: Policy, scope: str = "all") -> PortfolioBacktest:
+        stocks, skipped, pending = self._stocks_for(tickers, scope)
         if not stocks:
-            return PortfolioBacktest([], skipped, pending)
+            return PortfolioBacktest([], skipped, pending, scopes=self.scope_sizes())
         m = Market(stocks)
         out = []
         for y in HORIZONS:
@@ -161,37 +160,14 @@ class PortfolioBacktestService:
             if p.equity:
                 idx = {k: hold_one(d, p.equity[0][0], p.equity[-1][0]) for k in INDICES if (d := self._index(k))}
                 out.append(HorizonResult(y, p.equity[0][0], p, b, idx))
-        return PortfolioBacktest([s.ticker for s in stocks], skipped, pending, out, {s.ticker: s.sector for s in stocks})
+        return PortfolioBacktest([s.ticker for s in stocks], skipped, pending, out, {s.ticker: s.sector for s in stocks}, self.scope_sizes())
 
-    def optimise(self, tickers: list[str] | None, policy: Policy, years: int) -> Optimised | None:
-        stocks, _, _ = self._stocks_for(tickers)
-        if not stocks:
-            return None
-        m = Market(stocks)
-        start = self._start(years)
-        days = m.window(start, None)
-        if len(days) < 10:
-            return None
-        split = days[int(len(days) * TRAIN_SHARE)]
-
-        def grid(end: date | None) -> list[Cell]:
-            return [Cell(b, s, simulate(m, replace(policy, buy_below=b, sell_above=s), start=start, end=end)) for b in LEVELS for s in LEVELS]
-
-        cells, train = grid(None), grid(split)
-        train_best = max(train, key=lambda c: c.result.total_return)
-        test_policy = replace(policy, buy_below=train_best.buy_below, sell_above=train_best.sell_above)
-        test_days = [d for d in days if d > split]
-        ts = test_days[0] if test_days else split
-        test = HorizonResult(years, ts, simulate(m, test_policy, start=ts), equal_weight_hold(m, start=ts))
-        best = max(cells, key=lambda c: c.result.total_return)
-        return Optimised(years, cells, equal_weight_hold(m, start=start), best, split, train_best, test)
-
-    def sweep(self, tickers: list[str] | None, policy: Policy, years: int) -> Sweep | None:
+    def sweep(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all") -> Sweep | None:
         """Every combination of slots, ranking and thresholds over the window, each also run on its first 60% and last 40%."""
-        stocks, _, pending = self._stocks_for(tickers)
+        stocks, _, pending = self._stocks_for(tickers, scope)
         if not stocks:
             return None
-        key = (tuple(s.ticker for s in stocks), years, policy.sector_cap)
+        key = (tuple(s.ticker for s in stocks), years, policy.sector_cap, policy.invert)
         if key in self._sweeps:
             return self._sweeps[key]
         m = Market(stocks)

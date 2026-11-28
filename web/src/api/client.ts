@@ -495,7 +495,7 @@ export async function getValueBacktest(ticker: string, buy: number, sell: number
 }
 
 export type Scope = 'all' | 'sp500' | 'nasdaq100' | 'both'
-export type Universe = 'unfiltered' | 'filtered' | 'preregistered'
+export type Universe = 'unfiltered' | 'filtered' | 'preregistered' | 'sp500_all'
 export interface PortfolioParams { tickers: string; scope: Scope; universe: Universe; invert: boolean; slots: number; buy: number; sell: number; conviction: number; sectorCap: number | null; cost: number; maxDrift: number | null }
 const portfolioQuery = (p: PortfolioParams) => {
   const q = new URLSearchParams({ slots: String(p.slots), buy_below: String(p.buy), sell_above: String(p.sell), w_conviction: String(p.conviction) })
@@ -514,11 +514,12 @@ export async function getPortfolioBacktest(p: PortfolioParams, signal?: AbortSig
   return req(`/api/portfolio-backtest?${portfolioQuery(p)}`, S.portfolioBacktestResponse, { signal })
 }
 
-export async function getIcBacktest(p: Pick<PortfolioParams, 'tickers' | 'scope'>, signal?: AbortSignal): Promise<IcBacktest> {
+export async function getIcBacktest(p: Pick<PortfolioParams, 'tickers' | 'scope' | 'universe'>, signal?: AbortSignal): Promise<IcBacktest> {
   if (FIX) return check(S.IcBacktestOut, (await import('../fixtures/ic-backtest.json')).default, 'fixture ic-backtest.json')
   const q = new URLSearchParams()
   if (p.tickers.trim()) q.set('tickers', p.tickers.replace(/\s+/g, ''))
   else if (p.scope !== 'all') q.set('scope', p.scope)
+  if (p.universe !== 'unfiltered') q.set('universe', p.universe)
   return req(`/api/ic-backtest?${q}`, S.icBacktestResponse, { signal })
 }
 

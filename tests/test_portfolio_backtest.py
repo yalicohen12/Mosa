@@ -272,7 +272,7 @@ def test_today_picks_qualifying_by_score_with_sector_cap_and_misses():
 def test_universe_modes_and_removal_counts():
     from app.services.portfolio_backtest import UNIVERSES, load_universes
     u = load_universes()
-    assert set(u) == set(UNIVERSES) and set(u["filtered"]) <= set(u["unfiltered"])  # the pit_over_live filter only removes names
+    assert set(u) == set(UNIVERSES) - {"sp500_all"} and set(u["filtered"]) <= set(u["unfiltered"])  # the pit_over_live filter only removes names
     r = svc().get(None, Policy(slots=1), "sp500", "unfiltered")  # injected universe: CHEAP, FLAT, NOVAL; S&P members CHEAP, NOVAL
     assert r.universe["mode"] == "unfiltered" and r.universe["size"] == 3 and r.universe["removed_by_scope"] == 1
     real = PortfolioBacktestService(Hist(), Mkt(), today=lambda: TODAY, background=False, members={})
@@ -310,3 +310,63 @@ def test_sweep_reports_how_many_settings_were_tried():
     assert SWEEP_SIZE == 96
     o = SweepOut(years=5, split=TODAY, benchmark_return=0, benchmark_first=0, benchmark_last=0, rows=[])
     assert o.settings_tested == 96 and o.expected_both_by_chance == 24
+
+
+# --- sp500_all: every current S&P 500 member, no reliability filter ----------------------------------------------------
+
+class HistSp(Hist):
+    """Per-ticker outcomes: REIT/BANK are unsupported models, ODD has only some usable quarters (kept), NOPOINTS has none."""
+
+    def _h(self, t):
+        reasons = {"REIT": "model unsupported", "BANK": "model residual_income", "NOPOINTS": "no fiscal year reported in the prior 13 months"}
+        if t in reasons:
+            return ValueHistory(t, [], reasons[t])
+        return ValueHistory(t, POINTS[:2] if t == "ODD" else POINTS, None, "Energy")
+
+
+SP_MEMBERS = {t: (True, False) for t in ("CHEAP", "FLAT", "ODD", "REIT", "BANK", "NOPOINTS")} | {"NDQ": (False, True)}
+
+
+def sp_svc():
+    return PortfolioBacktestService(HistSp(), Mkt(), universe={"CHEAP": "Tech"}, today=lambda: TODAY, background=False, members=SP_MEMBERS)
+
+
+def test_sp500_all_is_every_sp500_member_not_the_injected_list_and_unfiltered():
+    s = sp_svc()
+    u = s.universe_info("sp500_all")
+    assert u["size"] == 6 and u["reliability_filter"] is False and "not point-in-time" in u["note"]  # NDQ is not an S&P member; the 1-name test list is ignored
+    assert s.scope_sizes("sp500_all")["sp500"] == 6 and "removed_not_reliable_fcff" not in u
+    assert s.universe_info("unfiltered")["size"] == 1  # the other modes are unchanged
+
+
+def test_sp500_all_keeps_partial_names_and_counts_skips_by_reason():
+    r = sp_svc().get(None, Policy(slots=2), "all", "sp500_all")
+    assert r.used == ["CHEAP", "FLAT", "ODD"]  # ODD has unusable quarters but is kept: no name-level reliability exclusion
+    u = r.universe
+    assert (u["requested"], u["built"], u["pending"]) == (6, 3, 0)
+    assert sum(u["skipped_by_reason"].values()) == 3 and len(u["skipped_by_reason"]) == 3
+    assert any("REIT or insurer" in k for k in u["skipped_by_reason"]) and any("bank/broker" in k for k in u["skipped_by_reason"])
+    assert r.sectors["ODD"] == "Energy" and r.sectors["CHEAP"] == "Tech"  # a known sector wins; otherwise the history's own
+    assert r.missing[1] == 503  # survivorship note exists for the mode
+
+
+def test_sp500_all_param_accepted_by_both_endpoints():
+    from fastapi.testclient import TestClient
+
+    from app.container import build_container, get_container
+    from app.main import app
+    from app.services.ic_backtest import IcBacktestService
+
+    c = build_container()
+    c.portfolio = sp_svc()
+    c.ic = IcBacktestService(c.portfolio)
+    app.dependency_overrides[get_container] = lambda: c
+    try:
+        cl = TestClient(app)
+        r = cl.get("/api/portfolio-backtest?universe=sp500_all&slots=2").json()
+        assert r["universe"]["mode"] == "sp500_all" and r["universe"]["built"] == 3 and "sp500_all" in r["method"]
+        ic = cl.get("/api/ic-backtest?universe=sp500_all")
+        assert ic.status_code == 200 and ic.json()["universe"]["mode"] == "sp500_all"
+        assert cl.get("/api/portfolio-backtest?universe=bogus").status_code == 422
+    finally:
+        app.dependency_overrides.pop(get_container, None)

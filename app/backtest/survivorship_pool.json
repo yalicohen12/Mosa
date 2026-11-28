@@ -1,3 +1,4 @@
 {"preregistered": {"missing": 27, "pool": 150, "note": "top 150 non-financial filers by FY2015 revenue (scripts/make_preregistered_universe.py): 27 have no current ticker"},
  "unfiltered": {"missing": 79, "pool": 267, "note": "earlier candidate sample: 79 of 267 dropped for lacking a current ticker (not re-derivable from files on disk)"},
+ "sp500_all": {"missing": 0, "pool": 503, "note": "today's S&P 500 members: names that left the index (delisted, acquired, demoted) are not in the pool and are not counted, so this bound is 0 by construction and understates survivorship bias (point-in-time membership is a separate effort)"},
  "filtered": {"missing": 79, "pool": 267, "note": "same pool as unfiltered"}}

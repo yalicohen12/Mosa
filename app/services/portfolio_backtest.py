@@ -6,6 +6,8 @@ poll. "Market" is the reliable-ticker universe file (app/backtest/market_univers
 """
 import csv
 import json
+import re
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -34,7 +36,9 @@ META_FILE = UNIVERSE_FILE.with_name("market_universe_meta.json")
 POOL_FILE = UNIVERSE_FILE.with_name("survivorship_pool.json")
 # filtered: reliable today AND pit_over_live within 0.5x-2x (a hindsight filter); unfiltered: reliable today, no value-vs-live filter;
 # preregistered: largest by revenue in a fixed year before the window, no reliability filter (still only tickers that exist today, see scripts/make_preregistered_universe.py)
-UNIVERSES = ("unfiltered", "filtered", "preregistered")
+# sp500_all: every current S&P 500 member (index_members.csv), no reliability filter; a name is kept even if some quarters are unusable (those points are skipped, the staleness cap covers the gap)
+BASE_UNIVERSES = ("unfiltered", "filtered", "preregistered")
+UNIVERSES = BASE_UNIVERSES + ("sp500_all",)
 DEFAULT_UNIVERSE = "unfiltered"
 SCOPES = ("all", "sp500", "nasdaq100", "both")  # both = in either index
 
@@ -45,9 +49,9 @@ def load_universe(path: Path = UNIVERSE_FILE) -> dict[str, str]:
 
 
 def load_universes(universe: dict[str, str] | None = None) -> dict[str, dict[str, str]]:
-    """mode -> {ticker: sector}. An injected universe stands in for every mode (tests)."""
+    """mode -> {ticker: sector} for the file-based modes (sp500_all is derived from the members in the service). An injected universe stands in for every one (tests)."""
     if universe is not None:
-        return {m: universe for m in UNIVERSES}
+        return {m: universe for m in BASE_UNIVERSES}
     return {"filtered": load_universe(), "unfiltered": load_universe(UNFILTERED_FILE), "preregistered": load_universe(PREREG_FILE)}
 
 
@@ -61,6 +65,28 @@ def missing_pool(mode: str) -> tuple[int, int, str]:
     """(names with no current ticker, pool they were counted in, note) for a universe: the survivorship gap that is measured, not fixed."""
     d = json.loads(POOL_FILE.read_text())[mode]
     return d["missing"], d["pool"], d["note"]
+
+
+def skip_category(reason: str) -> str:
+    """A skip reason (the history's last unusable-quarter reason, or an exception) as a short, countable label."""
+    r = reason.lower()
+    if r.startswith("model unsupported"):
+        return "unsupported: REIT or insurer (no model built)"
+    if r.startswith("model residual_income"):
+        return "unsupported: bank/broker (residual-income model, history builder is fcff-only)"
+    if "no us-gaap" in r or "ifrs" in r:
+        return "foreign filer (IFRS / no US-GAAP facts)"
+    if "share count" in r:
+        return "missing or unreliable share count"
+    if "no fiscal year reported" in r:
+        return "no recent annual filing"
+    if "value not positive" in r:
+        return "value never positive"
+    if "no price" in r:
+        return "no price history"
+    if re.match(r"\w*(error|exception)\w*:", r, re.I) or "no value history" in r:
+        return "data error / no value history"
+    return "other: " + reason[:60]
 
 
 @dataclass(frozen=True)
@@ -140,6 +166,8 @@ class PortfolioBacktestService:
         self._sectors = {t: sec for u in self._universes.values() for t, sec in u.items()}
         self._background = background
         self._members = load_members() if members is None else members
+        self._universes["sp500_all"] = {t: self._sectors.get(t, "Unknown") for t, (sp, _) in sorted(self._members.items()) if sp}
+        self._sectors = self._universes["sp500_all"] | self._sectors  # known sectors win; the rest are filled from the history (runner.sector)
         self._stocks: dict[str, Stock] = {}
         self._skipped: dict[str, str] = {}
         self._queued: set[str] = set()
@@ -157,6 +185,8 @@ class PortfolioBacktestService:
                 self._skipped[t] = h.reason or "no value history"
                 return
             bars = self._market.prices(t).bars
+            if self._sectors.get(t, "Unknown") == "Unknown" and h.sector:
+                self._sectors[t] = h.sector
             self._stocks[t] = Stock(t, self._sectors.get(t, "Unknown"), [(b.date, b.close, b.adj_close) for b in bars],
                                     [(p.asof, p.bear, p.blended, p.bull) for p in h.points])
         except Exception as e:  # one broken ticker must not stop the rest (DataError, network)
@@ -182,10 +212,20 @@ class PortfolioBacktestService:
             meta = json.loads(META_FILE.read_text())
         except (OSError, ValueError):
             meta = {}
+        if mode == "sp500_all":
+            info.update(reliability_filter=False, note="today's S&P 500 members only: names that left the index are absent and membership is not point-in-time; no reliability filter")
         if mode in ("filtered", "unfiltered") and meta:  # counts from the report the lists were built from
             info.update(candidates=meta["candidates"], removed_not_reliable_fcff=meta["removed_not_reliable_fcff"])
             if mode == "filtered":
                 info["removed_pit_over_live"] = meta["removed_pit_over_live"]
+        return info
+
+    def funnel(self, universe: str, scope: str, tickers, stocks, skipped, pending) -> dict:
+        """universe_info plus requested -> built, with skips counted by reason (never silently dropped); market lists only."""
+        info = self.universe_info(universe, scope)
+        if not tickers:
+            info.update(requested=len(stocks) + len(skipped) + len(pending), built=len(stocks), pending=len(pending),
+                        skipped_by_reason=dict(Counter(skip_category(r) for r in skipped.values()).most_common()))
         return info
 
     def _in_scope(self, t: str, scope: str) -> bool:
@@ -225,7 +265,7 @@ class PortfolioBacktestService:
 
     def get(self, tickers: list[str] | None, policy: Policy, scope: str = "all", universe: str = DEFAULT_UNIVERSE) -> PortfolioBacktest:
         stocks, skipped, pending = self._stocks_for(tickers, scope, universe)
-        info = self.universe_info(universe, scope)
+        info = self.funnel(universe, scope, tickers, stocks, skipped, pending)
         if not stocks:
             return PortfolioBacktest([], skipped, pending, scopes=self.scope_sizes(universe), universe=info)
         m = Market(stocks)

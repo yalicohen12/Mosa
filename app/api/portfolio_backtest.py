@@ -9,6 +9,7 @@ from app.api.deps import ContainerDep
 from app.api.params import Ticker
 from app.backtest.portfolio import Policy, Result
 from app.backtest.pit import DELIST_GAP_DAYS, DELIST_RETURN
+from app.backtest.valuewalk import MAX_VALUE_AGE_DAYS
 from app.services.portfolio_backtest import DEFAULT_UNIVERSE, HORIZONS, SWEEP_SIZE, HorizonResult, PortfolioBacktestService
 
 router = APIRouter(prefix="/api", tags=["portfolio-backtest"])
@@ -18,7 +19,10 @@ METHOD = ("Historical and in-sample. Equal-weight slots; buys a stock when its p
           "The company list is chosen with hindsight (survivorship bias), in three steps you can see and switch: (1) only companies that "
           "exist and trade today, so failed, acquired and delisted companies are absent; (2) only companies Mosa rates reliable today; "
           "(3) optionally only those whose latest history value is within 0.5x-2x of today's live value (the 'pit_over_live' filter), "
-          "which removes names where the model and the price later diverged. 'sp500' and 'nasdaq100' scopes use today's index members. "
+          "which removes names where the model and the price later diverged. The 'sp500_all' list instead takes every current S&P 500 member with no "
+          "reliability filter: a company stays in even if some quarters cannot be valued (only those points are skipped; a value older than "
+          f"{MAX_VALUE_AGE_DAYS} days is not used), and names the models do not cover (REITs, insurers, banks and brokers, foreign IFRS filers) are counted "
+          "by reason, not hidden. It uses today's membership, so companies that left the index are absent and it is not point-in-time. 'sp500' and 'nasdaq100' scopes use today's index members. "
           f"A stock that stops trading is treated as a {DELIST_RETURN:.0%} terminal loss (assumption, no delisting-return data) once its last bar is "
           f"over {DELIST_GAP_DAYS} days before the newest bar. No costs or taxes unless set. The settings comparison tries {SWEEP_SIZE} settings "
           "on the same data, so its best row is optimistic: splitting the period in two does not make it out-of-sample. "
@@ -31,7 +35,7 @@ Level = Annotated[float, Query(ge=0, le=1)]
 Drift = Annotated[float | None, Query(ge=0, le=5)]  # buy only stocks whose value moved less than this over the last year
 Cost = Annotated[float, Query(ge=0, le=0.05)]  # per trade, each side
 Scope = Literal["all", "sp500", "nasdaq100", "both"]
-UniverseQ = Literal["unfiltered", "filtered", "preregistered"]  # which company list: see PortfolioBacktestService.universe_info
+UniverseQ = Literal["unfiltered", "filtered", "preregistered", "sp500_all"]  # which company list: see PortfolioBacktestService.universe_info
 
 
 class TradeOut(BaseModel):

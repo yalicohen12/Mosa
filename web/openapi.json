@@ -2304,6 +2304,12 @@
             "title": "Stocks",
             "type": "array"
           },
+          "universe": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Universe",
+            "type": "object"
+          },
           "used": {
             "items": {
               "type": "string"
@@ -4157,7 +4163,7 @@
             "type": "array"
           },
           "method": {
-            "default": "Historical and in-sample. Equal-weight slots; buys a stock when its price is below Mosa's blended value by the buy threshold and sells above it by the sell threshold, checked daily against the value as of the latest quarter-end. The company list is chosen with hindsight (survivorship bias), in three steps you can see and switch: (1) only companies that exist and trade today, so failed, acquired and delisted companies are absent; (2) only companies Mosa rates reliable today; (3) optionally only those whose latest history value is within 0.5x-2x of today's live value (the 'pit_over_live' filter), which removes names where the model and the price later diverged. 'sp500' and 'nasdaq100' scopes use today's index members. A stock that stops trading is treated as a -100% terminal loss (assumption, no delisting-return data) once its last bar is over 30 days before the newest bar. No costs or taxes unless set. The settings comparison tries 96 settings on the same data, so its best row is optimistic: splitting the period in two does not make it out-of-sample. Survivorship bound (crude): names with no current ticker cannot be priced; the 'if the missing names returned R' table blends (1-f)*result + f*R into the benchmark and the rule (buy-and-hold blend over the horizon, same R for every missing name; the rule is shown holding them at the benchmark's weight, and at twice it). A sensitivity bound, not a correction.",
+            "default": "Historical and in-sample. Equal-weight slots; buys a stock when its price is below Mosa's blended value by the buy threshold and sells above it by the sell threshold, checked daily against the value as of the latest quarter-end. The company list is chosen with hindsight (survivorship bias), in three steps you can see and switch: (1) only companies that exist and trade today, so failed, acquired and delisted companies are absent; (2) only companies Mosa rates reliable today; (3) optionally only those whose latest history value is within 0.5x-2x of today's live value (the 'pit_over_live' filter), which removes names where the model and the price later diverged. The 'sp500_all' list instead takes every current S&P 500 member with no reliability filter: a company stays in even if some quarters cannot be valued (only those points are skipped; a value older than 135 days is not used), and names the models do not cover (REITs, insurers, banks and brokers, foreign IFRS filers) are counted by reason, not hidden. It uses today's membership, so companies that left the index are absent and it is not point-in-time. 'sp500' and 'nasdaq100' scopes use today's index members. A stock that stops trading is treated as a -100% terminal loss (assumption, no delisting-return data) once its last bar is over 30 days before the newest bar. No costs or taxes unless set. The settings comparison tries 96 settings on the same data, so its best row is optimistic: splitting the period in two does not make it out-of-sample. Survivorship bound (crude): names with no current ticker cannot be priced; the 'if the missing names returned R' table blends (1-f)*result + f*R into the benchmark and the rule (buy-and-hold blend over the horizon, same R for every missing name; the rule is shown holding them at the benchmark's weight, and at twice it). A sensitivity bound, not a correction.",
             "title": "Method",
             "type": "string"
           },
@@ -10067,6 +10073,22 @@
               "title": "Scope",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "universe",
+            "required": false,
+            "schema": {
+              "default": "unfiltered",
+              "enum": [
+                "unfiltered",
+                "filtered",
+                "preregistered",
+                "sp500_all"
+              ],
+              "title": "Universe",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10451,7 +10473,8 @@
               "enum": [
                 "unfiltered",
                 "filtered",
-                "preregistered"
+                "preregistered",
+                "sp500_all"
               ],
               "title": "Universe",
               "type": "string"
@@ -10648,7 +10671,8 @@
               "enum": [
                 "unfiltered",
                 "filtered",
-                "preregistered"
+                "preregistered",
+                "sp500_all"
               ],
               "title": "Universe",
               "type": "string"
@@ -10805,7 +10829,8 @@
               "enum": [
                 "unfiltered",
                 "filtered",
-                "preregistered"
+                "preregistered",
+                "sp500_all"
               ],
               "title": "Universe",
               "type": "string"

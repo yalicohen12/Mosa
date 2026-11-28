@@ -13,7 +13,7 @@ describe('SignalQuality renders the fixture', () => {
     expect(screen.getByTestId('ic-cards').textContent).toMatch(/Newey-West/)
     const sectors = screen.getByTestId('ic-sectors')
     expect(sectors.querySelectorAll('tbody tr')).toHaveLength(fixture.sectors.length)
-    expect(screen.getByText(/Survivorship bias/)).toBeTruthy()
+    expect(screen.getAllByText(/Survivorship bias/).length).toBeGreaterThan(0)
     expect(screen.getByTestId('ic-bound').querySelectorAll('tbody tr')).toHaveLength(fixture.bound.filter((b) => b.months === 12).length)
   })
 })

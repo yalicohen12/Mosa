@@ -2373,5 +2373,6 @@
    }
   }
  ],
- "missing_note": "27 of 150: top 150 by FY2015 revenue, no current ticker"
+ "missing_note": "27 of 150: top 150 by FY2015 revenue, no current ticker",
+ "universe": {"mode": "unfiltered", "size": 100, "requested": 100, "built": 100, "pending": 0, "skipped_by_reason": {}}
 }

@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
-from app.backtest.runner import Skip, evaluate
+from app.backtest.runner import Skip, evaluate, sector
 from app.engine.defaults import DEFAULTS_VERSION
 from app.repositories.history import HistoryData
 
@@ -33,6 +33,7 @@ class ValueHistory:
     ticker: str
     points: list[ValuePoint] = field(default_factory=list)
     reason: str | None = None  # why there are no points (e.g. financials use a different model), else None
+    sector: str | None = None  # coarse sector from SIC (runner.sector), for names not in a sector-labelled list
 
 
 def quarter_ends(today: date, years: int = YEARS) -> list[date]:
@@ -62,7 +63,7 @@ class ValueHistoryService:
             d = json.loads(f.read_text()) if f and f.exists() else None
             if not d or d["computed"] != self._today().isoformat() or d.get("model") != DEFAULTS_VERSION:  # a rule change invalidates saved histories
                 return None
-            return ValueHistory(ticker, [ValuePoint(date.fromisoformat(p[0]), *p[1:]) for p in d["points"]], d["reason"])
+            return ValueHistory(ticker, [ValuePoint(date.fromisoformat(p[0]), *p[1:]) for p in d["points"]], d["reason"], d.get("sector"))
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
@@ -94,12 +95,12 @@ class ValueHistoryService:
                 reasons.append("value not positive")
                 continue
             points.append(ValuePoint(asof=d, price=r["price"], bear=r["bear"], base=r["base"], bull=r["bull"], blended=r["blended"]))
-        result = ValueHistory(ticker, points, None if points else (reasons[-1] if reasons else "no dates to evaluate"))
+        result = ValueHistory(ticker, points, None if points else (reasons[-1] if reasons else "no dates to evaluate"), sector(getattr(company, "sic", None)))
         self._cache[key] = (time.time(), result)
         if f := self._file(ticker, years):
             try:
                 f.parent.mkdir(parents=True, exist_ok=True)
-                f.write_text(json.dumps({"computed": self._today().isoformat(), "model": DEFAULTS_VERSION, "reason": result.reason,
+                f.write_text(json.dumps({"computed": self._today().isoformat(), "model": DEFAULTS_VERSION, "reason": result.reason, "sector": result.sector,
                                          "points": [[p.asof.isoformat(), p.price, p.bear, p.base, p.bull, p.blended] for p in points]}))
             except OSError:
                 pass  # the store is a speed-up, never a requirement

@@ -1,0 +1,8 @@
+{"as_of":"2026-11-27","value_source":"Latest point-in-time value row (quarter-end) from the same history the backtest uses; reliable companies only.",
+ "picks":[
+  {"ticker":"KO","sector":"Consumer Staples","price":58.2,"price_date":"2026-11-27","value_asof":"2026-09-30","bear":52,"value":78,"bull":96,"discount":0.254,"upside":0.34,"score":0.254,"weight":0.1,"sell_target":93.6},
+  {"ticker":"XOM","sector":"Energy","price":96.1,"price_date":"2026-11-27","value_asof":"2026-09-30","bear":88,"value":126,"bull":150,"discount":0.237,"upside":0.31,"score":0.237,"weight":0.1,"sell_target":151.2}],
+ "near_misses":[{"ticker":"PEP","sector":"Consumer Staples","price":140,"value":170,"discount":0.176,"reason":"price is 2.4% short of the buy line"}],
+ "candidates":120,"qualified":9,"slots":10,"cash_weight":0.8,"sector_mix":{"Consumer Staples":0.1,"Energy":0.1},"skipped":{},"pending":[],
+ "scopes":{"all":120,"sp500":100,"nasdaq100":30,"both":110},
+ "caution":"Not investment advice. This applies the Backtest rule to today's prices and to the latest value Mosa computed at the most recent quarter-end. The Backtest tab shows the rule is in-sample and unproven."}

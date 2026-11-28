@@ -181,3 +181,71 @@ def walk(svc: Svc, ticker: Ticker, years: Annotated[int, Query()] = 5) -> WalkOu
     pts = [WalkPointOut(date=d, close=c, bear=b, value=v, bull=u) for d, c, b, v, u in svc.stock_walk(ticker, years if years in HORIZONS else 5)]
     step = max(-(-len(pts) // MAX_POINTS), 1)
     return WalkOut(ticker=ticker.upper(), points=pts[::step] + ([pts[-1]] if pts and (len(pts) - 1) % step else []))
+
+
+TODAY_CAUTION = ("Not investment advice. This applies the Backtest rule to today's prices and to the latest value Mosa computed at the most recent "
+                 "quarter-end, so the value can be up to three months older than the price and is not a fresh valuation. The Backtest tab shows "
+                 "the rule is in-sample and unproven: it is tested only on today's survivors. A list of cheap stocks is also a list of stocks "
+                 "the market currently doubts. Equal weight, no costs or taxes.")
+VALUE_SOURCE = "Latest point-in-time value row (quarter-end) from the same history the backtest uses; reliable companies only."
+
+
+class PickOut(BaseModel):
+    ticker: str
+    sector: str
+    price: float
+    price_date: date
+    value_asof: date
+    bear: float
+    value: float
+    bull: float
+    discount: float  # 1 - price/value
+    upside: float  # value/price - 1
+    score: float
+    weight: float
+    sell_target: float
+
+
+class MissOut(BaseModel):
+    ticker: str
+    sector: str
+    price: float
+    value: float
+    discount: float
+    reason: str
+
+
+class TodayOut(BaseModel):
+    as_of: date | None
+    value_source: str = VALUE_SOURCE
+    picks: list[PickOut]
+    near_misses: list[MissOut]
+    candidates: int
+    qualified: int
+    slots: int
+    cash_weight: float
+    sector_mix: dict[str, float]
+    skipped: dict[str, str]
+    pending: list[str]
+    scopes: dict[str, int]
+    caution: str = TODAY_CAUTION
+
+
+@router.get("/portfolio/today", response_model=TodayOut)
+def portfolio_today(svc: Svc, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10, buy_below: Level = 0.2, sell_above: Level = 0.2,
+                    w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0, sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None,
+                    scope: Scope = "all", max_drift: Drift = None) -> TodayOut:
+    """What the backtest rule would hold if it started today: qualifying stocks ranked by the policy score, filled up to `slots`
+    under the sector cap, equal weight (unfilled slots stay cash). Tickers still being prepared come back as `pending`."""
+    p = _policy(slots, buy_below, sell_above, w_conviction, sector_cap, max_drift=max_drift)
+    r = svc.today(_tickers(tickers), p, scope)
+    w = 1 / slots
+    picks = [PickOut(ticker=c.ticker, sector=c.sector, price=c.price, price_date=c.price_date, value_asof=c.value_asof, bear=c.bear,
+                     value=c.value, bull=c.bull, discount=1 - c.price / c.value, upside=c.value / c.price - 1, score=c.score,
+                     weight=w, sell_target=c.value * (1 + sell_above)) for c in r.picks]
+    mix: dict[str, float] = {}
+    for c in picks:
+        mix[c.sector] = mix.get(c.sector, 0) + w
+    return TodayOut(as_of=r.as_of, picks=picks, near_misses=[MissOut(ticker=c.ticker, sector=c.sector, price=c.price, value=c.value, discount=1 - c.price / c.value, reason=why) for c, why in r.near_misses],
+                    candidates=r.candidates, qualified=r.qualified, slots=slots, cash_weight=max(0.0, 1 - w * len(picks)), sector_mix=mix,
+                    skipped=r.skipped, pending=r.pending, scopes=r.scopes)

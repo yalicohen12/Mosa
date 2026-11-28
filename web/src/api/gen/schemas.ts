@@ -139,6 +139,8 @@ export const RatePointOut = z.object({ "value": z.number(), "as_of": z.string(),
 export type RatePointOut = z.infer<typeof RatePointOut>
 export const MarketRates = z.object({ "curve": z.record(z.string(), RatePointOut), "breakeven_10y": z.nullable(RatePointOut), "baa_spread": z.nullable(RatePointOut), "notes": z.array(z.string()) })
 export type MarketRates = z.infer<typeof MarketRates>
+export const MissOut = z.object({ "ticker": z.string(), "sector": z.string(), "price": z.number(), "value": z.number(), "discount": z.number(), "reason": z.string() })
+export type MissOut = z.infer<typeof MissOut>
 export const SeriesPoint = z.object({ "date": z.string(), "pe": z.optional(z.nullable(z.number())), "pb": z.optional(z.nullable(z.number())), "ptbv": z.optional(z.nullable(z.number())), "ps": z.optional(z.nullable(z.number())), "ev_sales": z.optional(z.nullable(z.number())), "ev_ebitda": z.optional(z.nullable(z.number())), "ev_ebit": z.optional(z.nullable(z.number())), "ev_fcf": z.optional(z.nullable(z.number())) })
 export type SeriesPoint = z.infer<typeof SeriesPoint>
 export const MultipleHistory = z.object({ "series": z.array(SeriesPoint), "stats": z.record(z.string(), z.nullable(HistoryStats)) })
@@ -169,6 +171,8 @@ export const PeersPutResult = z.object({ "source": z.enum(["default", "custom"])
 export type PeersPutResult = z.infer<typeof PeersPutResult>
 export const PeersView = z.object({ "source": z.enum(["default", "custom"]), "tickers": z.array(z.string()), "skipped": z.array(SkippedPeer), "override": z.nullable(z.array(z.string())) })
 export type PeersView = z.infer<typeof PeersView>
+export const PickOut = z.object({ "ticker": z.string(), "sector": z.string(), "price": z.number(), "price_date": z.string(), "value_asof": z.string(), "bear": z.number(), "value": z.number(), "bull": z.number(), "discount": z.number(), "upside": z.number(), "score": z.number(), "weight": z.number(), "sell_target": z.number() })
+export type PickOut = z.infer<typeof PickOut>
 export const PlaceboOut = z.object({ "years": z.int(), "rule_return": z.number(), "placebo_median": z.number(), "placebo_p10": z.number(), "placebo_p90": z.number(), "beats": z.int(), "runs": z.int() })
 export type PlaceboOut = z.infer<typeof PlaceboOut>
 export const PortfolioBacktestOut = z.object({ "used": z.array(z.string()), "skipped": z.record(z.string(), z.string()), "pending": z.array(z.string()), "horizons": z.array(HorizonOut), "sectors": z.record(z.string(), z.string()), "scopes": z.record(z.string(), z.int()), "method": z.string() })
@@ -247,6 +251,8 @@ export const SystemStatus = z.object({ "normalizer_version": z.int(), "caches": 
 export type SystemStatus = z.infer<typeof SystemStatus>
 export const TickerHit = z.object({ "ticker": z.string(), "name": z.string() })
 export type TickerHit = z.infer<typeof TickerHit>
+export const TodayOut = z.object({ "as_of": z.nullable(z.string()), "value_source": z.string(), "picks": z.array(PickOut), "near_misses": z.array(MissOut), "candidates": z.int(), "qualified": z.int(), "slots": z.int(), "cash_weight": z.number(), "sector_mix": z.record(z.string(), z.number()), "skipped": z.record(z.string(), z.string()), "pending": z.array(z.string()), "scopes": z.record(z.string(), z.int()), "caution": z.string() })
+export type TodayOut = z.infer<typeof TodayOut>
 export const ValuationFileExport = z.object({ "assumptions": z.union([Assumptions, RIAssumptions]), "montecarlo": z.optional(z.nullable(FileMonteCarlo)), "note": z.optional(z.nullable(z.string())) })
 export type ValuationFileExport = z.infer<typeof ValuationFileExport>
 export const ValuationRequest = z.object({ "assumptions": z.union([Assumptions, RIAssumptions]) })
@@ -381,6 +387,9 @@ export type SweepResponse = z.infer<typeof sweepResponse>
 /** GET /api/portfolio-backtest/walk/{ticker} */
 export const walkResponse = WalkOut
 export type WalkResponse = z.infer<typeof walkResponse>
+/** GET /api/portfolio/today */
+export const portfolioTodayResponse = TodayOut
+export type PortfolioTodayResponse = z.infer<typeof portfolioTodayResponse>
 /** GET /api/ready */
 export const readyResponse = Readiness
 export type ReadyResponse = z.infer<typeof readyResponse>

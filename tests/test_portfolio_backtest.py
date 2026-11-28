@@ -220,3 +220,22 @@ def test_placebo_endpoint_reports_the_rule_against_shuffled_runs():
     r = svc().placebo(["CHEAP", "FLAT"], Policy(slots=2), 1)
     real, runs = r
     assert len(runs) == 30 and runs == sorted(runs) and isinstance(real, float)
+
+
+def test_today_picks_qualifying_by_score_with_sector_cap_and_misses():
+    class H(Hist):
+        def _h(self, t):
+            return ValueHistory(t, [ValuePoint(START, 100, 80, 100, 120, 100)])
+
+    class M:
+        def prices(self, t):
+            px = {"A": 60, "B": 70, "C": 75, "D": 85, "E": 95}[t]  # discount 40/30/25/15/5%
+            return SimpleNamespace(bars=[SimpleNamespace(date=START + timedelta(days=i), close=px, adj_close=px) for i in range(400)])
+
+    uni = {"A": "Tech", "B": "Tech", "C": "Fin", "D": "Fin", "E": "Fin"}
+    s = PortfolioBacktestService(H(), M(), universe=uni, today=lambda: TODAY, background=False, members={})
+    r = s.today(None, Policy(slots=2, buy_below=0.2, sector_cap=1))
+    assert [c.ticker for c in r.picks] == ["A", "C"] and r.qualified == 3 and r.candidates == 5
+    reasons = dict((c.ticker, why) for c, why in r.near_misses)
+    assert "sector cap" in reasons["B"] and "short of the buy line" in reasons["D"] and "E" not in reasons
+    assert r.as_of == START + timedelta(days=399)

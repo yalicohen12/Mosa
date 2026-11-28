@@ -58,6 +58,33 @@ class PortfolioBacktest:
 
 
 @dataclass(frozen=True)
+class Candidate:
+    ticker: str
+    sector: str
+    price: float
+    price_date: date
+    value_asof: date
+    bear: float
+    value: float
+    bull: float
+    score: float
+    drift: float | None
+
+
+@dataclass(frozen=True)
+class TodayPortfolio:
+    as_of: date | None
+    picks: list[Candidate]
+    near_misses: list[tuple[Candidate, str]]  # qualified but not chosen, or just short of the buy line, with why
+    candidates: int  # companies with a value and a price
+    qualified: int
+    skipped: dict[str, str]
+    pending: list[str]
+    sectors: dict[str, str]
+    scopes: dict[str, int]
+
+
+@dataclass(frozen=True)
 class SweepRow:
     slots: int
     w_conviction: float
@@ -163,6 +190,41 @@ class PortfolioBacktestService:
                 idx = {k: hold_one(d, p.equity[0][0], p.equity[-1][0]) for k in INDICES if (d := self._index(k))}
                 out.append(HorizonResult(y, p.equity[0][0], p, b, idx))
         return PortfolioBacktest([s.ticker for s in stocks], skipped, pending, out, {s.ticker: s.sector for s in stocks}, self.scope_sizes())
+
+    def today(self, tickers: list[str] | None, p: Policy, scope: str = "all", near: float = 0.05, max_near: int = 10) -> TodayPortfolio:
+        """Day one: the backtest's entry rule applied to each stock's latest close and latest point-in-time value row
+        (not a live re-valuation). Qualify: close <= value*(1-buy_below) and, if set, the value moved <= max_drift in a year."""
+        stocks, skipped, pending = self._stocks_for(tickers, scope)
+        cands, almost, as_of = [], [], None
+        for s in stocks:
+            if not s.days or not s.values or s.values[-1][2] <= 0:
+                continue
+            d, close, _ = s.days[-1]
+            as_of = max(as_of or d, d)
+            asof, bear, value, bull = s.values[-1]
+            dr = s.drift.get(d)
+            c = Candidate(s.ticker, s.sector, close, d, asof, bear, value, bull,
+                          p.w_discount * (1 - close / value) + p.w_conviction * (bear / close - 1) + p.w_quality * s.quality, dr)
+            if close <= value * (1 - p.buy_below):
+                if p.max_drift is None or (dr is not None and abs(dr) <= p.max_drift):
+                    cands.append(c)
+                else:
+                    almost.append((c, "value moved too much over the last year" if dr is not None else "less than a year of value history"))
+            elif close <= value * (1 - p.buy_below + near):
+                almost.append((c, f"price is {close / value - 1 + p.buy_below:.1%} short of the buy line"))
+        picks, n_sec, misses = [], {}, []
+        for c in sorted(cands, key=lambda c: -c.score):
+            if len(picks) >= p.slots:
+                misses.append((c, f"ranked below the {p.slots} slots"))
+            elif p.sector_cap is not None and n_sec.get(c.sector, 0) >= p.sector_cap:
+                misses.append((c, f"sector cap ({p.sector_cap} in {c.sector})"))
+            else:
+                picks.append(c)
+                n_sec[c.sector] = n_sec.get(c.sector, 0) + 1
+        almost.sort(key=lambda x: -x[0].score)
+        return TodayPortfolio(as_of, picks,
+                              (misses + almost)[:max_near], sum(1 for s in stocks if s.values and s.days), len(cands), skipped, pending,
+                              {s.ticker: s.sector for s in stocks}, self.scope_sizes())
 
     def sweep(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all") -> Sweep | None:
         """Every combination of slots, ranking and thresholds over the window, each also run on its first 60% and last 40%."""

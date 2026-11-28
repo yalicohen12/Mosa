@@ -104,6 +104,7 @@ export type ValuePoint = G.ValuePointOut
 /** Value-vs-price backtest (GET /api/companies/{t}/value-backtest). */
 export type ValueBacktest = G.ValueBacktestOut
 export type PortfolioBacktest = G.PortfolioBacktestOut
+export type PortfolioToday = G.TodayOut
 export type Sweep = G.SweepOut
 export type Placebo = G.PlaceboOut
 export type TradeWalk = G.WalkOut

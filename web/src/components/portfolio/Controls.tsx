@@ -21,7 +21,7 @@ const small = 'h-8 w-[4.5rem] text-right'
 /** What to test (market or tickers) and the rule. Edits stay a draft until Run, so nothing recomputes mid-typing. */
 const SCOPES: [Scope, string][] = [['all', 'Whole list'], ['sp500', 'S&P 500 only'], ['nasdaq100', 'Nasdaq 100 only'], ['both', 'S&P 500 or Nasdaq 100']]
 
-export function Controls({ p, scopes, onChange }: { p: PortfolioParams; scopes?: Record<string, number>; onChange: (p: PortfolioParams) => void }) {
+export function Controls({ p, scopes, onChange, today }: { p: PortfolioParams; scopes?: Record<string, number>; onChange: (p: PortfolioParams) => void; today?: boolean }) {
   const [d, setD] = useState(p)
   useEffect(() => setD(p), [p]) // a result clicked in "Compare settings" fills the form
   const set = (patch: Partial<PortfolioParams>) => setD((x) => ({ ...x, ...patch }))
@@ -39,21 +39,21 @@ export function Controls({ p, scopes, onChange }: { p: PortfolioParams; scopes?:
       </div>
       <div className="flex flex-col gap-2.5">
         <h3 className="text-[.72rem] font-medium uppercase tracking-wide text-muted-foreground">Rule</h3>
-        <label className="flex flex-col gap-1 text-sm">Strategy
+        {!today && <label className="flex flex-col gap-1 text-sm">Strategy
           <select aria-label="Strategy" className="h-8 rounded-md border bg-background px-2 text-sm" value={d.invert ? 'inverse' : 'normal'} onChange={(e) => set({ invert: e.currentTarget.value === 'inverse' })}>
             <option value="normal">Buy cheap, sell expensive</option>
             <option value="inverse">The opposite: buy expensive, sell cheap (a check)</option>
           </select>
-        </label>
+        </label>}
         <Row label="Buy when price is" hint={d.invert ? 'above value by' : 'below value by'}><Input aria-label="Buy below percent" type="number" min={0} max={100} step={5} className={small} value={pctBox(d.buy)} onChange={(e) => { const v = num(e); if (Number.isFinite(v)) set({ buy: clampPct(v) }) }} />%</Row>
-        <Row label="Sell when price is" hint={d.invert ? 'below value by' : 'above value by'}><Input aria-label="Sell above percent" type="number" min={0} max={100} step={5} className={small} value={pctBox(d.sell)} onChange={(e) => { const v = num(e); if (Number.isFinite(v)) set({ sell: clampPct(v) }) }} />%</Row>
+        <Row label={today ? 'Exit target' : 'Sell when price is'} hint={today ? 'above value by (shown per pick)' : d.invert ? 'below value by' : 'above value by'}><Input aria-label="Sell above percent" type="number" min={0} max={100} step={5} className={small} value={pctBox(d.sell)} onChange={(e) => { const v = num(e); if (Number.isFinite(v)) set({ sell: clampPct(v) }) }} />%</Row>
       </div>
       <div className="flex flex-col gap-2.5">
         <h3 className="text-[.72rem] font-medium uppercase tracking-wide text-muted-foreground">Portfolio</h3>
         <Row label="Hold at most" hint="equal-sized positions"><Input aria-label="Slots" type="number" min={1} max={50} className={small} value={d.slots} onChange={(e) => { const v = num(e); if (Number.isFinite(v)) set({ slots: Math.min(50, Math.max(1, Math.round(v))) }) }} /></Row>
         <Row label="Per sector, at most" hint="blank = no limit"><Input aria-label="Sector cap" type="number" min={1} max={50} className={small} placeholder="any" value={d.sectorCap ?? ''} onChange={(e) => { const v = num(e); set({ sectorCap: Number.isFinite(v) && v >= 1 ? Math.round(v) : null }) }} /></Row>
         <Row label="Value moved less than" hint="over the past year, to buy (blank = any)"><Input aria-label="Stable value percent" type="number" min={0} max={500} step={10} className={small} placeholder="any" value={d.maxDrift == null ? '' : Math.round(d.maxDrift * 100)} onChange={(e) => { const v = num(e); set({ maxDrift: Number.isFinite(v) && v >= 0 ? v / 100 : null }) }} />%</Row>
-        <Row label="Cost per trade" hint="each buy and each sell"><Input aria-label="Cost per trade percent" type="number" min={0} max={5} step={0.1} className={small} value={Math.round(d.cost * 1000) / 10} onChange={(e) => { const v = num(e); if (Number.isFinite(v)) set({ cost: Math.min(5, Math.max(0, v)) / 100 }) }} />%</Row>
+        {!today && <Row label="Cost per trade" hint="each buy and each sell"><Input aria-label="Cost per trade percent" type="number" min={0} max={5} step={0.1} className={small} value={Math.round(d.cost * 1000) / 10} onChange={(e) => { const v = num(e); if (Number.isFinite(v)) set({ cost: Math.min(5, Math.max(0, v)) / 100 }) }} />%</Row>}
         <label className="flex flex-col gap-1 text-sm">When many are cheap, prefer
           <select aria-label="Ranking" className="h-8 rounded-md border bg-background px-2 text-sm" value={d.conviction} onChange={(e) => set({ conviction: Number(e.currentTarget.value) })}>
             <option value={0}>the deepest discount</option>
@@ -63,7 +63,7 @@ export function Controls({ p, scopes, onChange }: { p: PortfolioParams; scopes?:
         </label>
       </div>
       <div className="flex flex-col gap-1">
-        <Button type="submit" size="sm">Run backtest</Button>
+        <Button type="submit" size="sm">{today ? 'Update portfolio' : 'Run backtest'}</Button>
         <p className="min-h-4 text-[.72rem] text-muted-foreground" aria-live="polite">{dirty ? 'Settings changed: press Run to apply.' : ''}</p>
       </div>
     </form>

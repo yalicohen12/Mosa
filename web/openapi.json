@@ -3022,6 +3022,44 @@
         "title": "MarketRates",
         "type": "object"
       },
+      "MissOut": {
+        "properties": {
+          "discount": {
+            "title": "Discount",
+            "type": "number"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "sector": {
+            "title": "Sector",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ticker",
+          "sector",
+          "price",
+          "value",
+          "discount",
+          "reason"
+        ],
+        "title": "MissOut",
+        "type": "object"
+      },
       "MosaValuationFile": {
         "additionalProperties": false,
         "description": "A portable valuation. JSON Schema: docs/schemas/mosa.valuation-1.schema.json.",
@@ -3665,6 +3703,81 @@
           "override"
         ],
         "title": "PeersView",
+        "type": "object"
+      },
+      "PickOut": {
+        "properties": {
+          "bear": {
+            "title": "Bear",
+            "type": "number"
+          },
+          "bull": {
+            "title": "Bull",
+            "type": "number"
+          },
+          "discount": {
+            "title": "Discount",
+            "type": "number"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          },
+          "price_date": {
+            "format": "date",
+            "title": "Price Date",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "sector": {
+            "title": "Sector",
+            "type": "string"
+          },
+          "sell_target": {
+            "title": "Sell Target",
+            "type": "number"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "upside": {
+            "title": "Upside",
+            "type": "number"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "value_asof": {
+            "format": "date",
+            "title": "Value Asof",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ticker",
+          "sector",
+          "price",
+          "price_date",
+          "value_asof",
+          "bear",
+          "value",
+          "bull",
+          "discount",
+          "upside",
+          "score",
+          "weight",
+          "sell_target"
+        ],
+        "title": "PickOut",
         "type": "object"
       },
       "PlaceboOut": {
@@ -6771,6 +6884,105 @@
           "name"
         ],
         "title": "TickerHit",
+        "type": "object"
+      },
+      "TodayOut": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "candidates": {
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "cash_weight": {
+            "title": "Cash Weight",
+            "type": "number"
+          },
+          "caution": {
+            "default": "Not investment advice. This applies the Backtest rule to today's prices and to the latest value Mosa computed at the most recent quarter-end, so the value can be up to three months older than the price and is not a fresh valuation. The Backtest tab shows the rule is in-sample and unproven: it is tested only on today's survivors. A list of cheap stocks is also a list of stocks the market currently doubts. Equal weight, no costs or taxes.",
+            "title": "Caution",
+            "type": "string"
+          },
+          "near_misses": {
+            "items": {
+              "$ref": "#/components/schemas/MissOut"
+            },
+            "title": "Near Misses",
+            "type": "array"
+          },
+          "pending": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "picks": {
+            "items": {
+              "$ref": "#/components/schemas/PickOut"
+            },
+            "title": "Picks",
+            "type": "array"
+          },
+          "qualified": {
+            "title": "Qualified",
+            "type": "integer"
+          },
+          "scopes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Scopes",
+            "type": "object"
+          },
+          "sector_mix": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Sector Mix",
+            "type": "object"
+          },
+          "skipped": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "object"
+          },
+          "slots": {
+            "title": "Slots",
+            "type": "integer"
+          },
+          "value_source": {
+            "default": "Latest point-in-time value row (quarter-end) from the same history the backtest uses; reliable companies only.",
+            "title": "Value Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "picks",
+          "near_misses",
+          "candidates",
+          "qualified",
+          "slots",
+          "cash_weight",
+          "sector_mix",
+          "skipped",
+          "pending",
+          "scopes"
+        ],
+        "title": "TodayOut",
         "type": "object"
       },
       "ValidationError": {
@@ -9890,6 +10102,156 @@
           }
         },
         "summary": "Walk",
+        "tags": [
+          "portfolio-backtest"
+        ]
+      }
+    },
+    "/api/portfolio/today": {
+      "get": {
+        "description": "What the backtest rule would hold if it started today: qualifying stocks ranked by the policy score, filled up to `slots`\nunder the sector cap, equal weight (unfilled slots stay cash). Tickers still being prepared come back as `pending`.",
+        "operationId": "portfolio_today",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tickers",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tickers"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slots",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Slots",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "buy_below",
+            "required": false,
+            "schema": {
+              "default": 0.2,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Buy Below",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sell_above",
+            "required": false,
+            "schema": {
+              "default": 0.2,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Sell Above",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "w_conviction",
+            "required": false,
+            "schema": {
+              "default": 0.0,
+              "maximum": 5,
+              "minimum": 0,
+              "title": "W Conviction",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sector_cap",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sector Cap"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "sp500",
+                "nasdaq100",
+                "both"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_drift",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Drift"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Portfolio Today",
         "tags": [
           "portfolio-backtest"
         ]

@@ -46,16 +46,17 @@ def quarter_ends(today: date, years: int = YEARS) -> list[date]:
 class ValueHistoryService:
     def __init__(self, data: HistoryData, *, evaluate_fn: Callable = evaluate, today: Callable[[], date] = date.today):
         self._data, self._evaluate, self._today = data, evaluate_fn, today
-        self._cache: dict[str, tuple[float, ValueHistory]] = {}  # ponytail: in-process (ADR 021: one worker); 1 h
+        self._cache: dict[tuple[str, int], tuple[float, ValueHistory]] = {}  # ponytail: in-process (ADR 021: one worker); 1 h
 
-    def get(self, ticker: str) -> ValueHistory:
+    def get(self, ticker: str, years: int = YEARS) -> ValueHistory:
         ticker = ticker.upper()
-        hit = self._cache.get(ticker)
+        key = (ticker, years)
+        hit = self._cache.get(key)
         if hit and time.time() - hit[0] < TTL_SECONDS:
             return hit[1]
         company, market = self._data.load(ticker)
         points, reasons = [], []
-        for d in quarter_ends(self._today()):
+        for d in quarter_ends(self._today(), years):
             try:
                 r = self._evaluate(company, market, d, horizons=(), mc_n=0)
             except Skip as e:
@@ -66,5 +67,5 @@ class ValueHistoryService:
                 continue
             points.append(ValuePoint(asof=d, price=r["price"], bear=r["bear"], base=r["base"], bull=r["bull"], blended=r["blended"]))
         result = ValueHistory(ticker, points, None if points else (reasons[-1] if reasons else "no dates to evaluate"))
-        self._cache[ticker] = (time.time(), result)
+        self._cache[key] = (time.time(), result)
         return result

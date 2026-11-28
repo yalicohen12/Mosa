@@ -77,3 +77,11 @@ def test_non_positive_values_are_skipped_not_charted():
         return {"price": 100.0, "bear": 80.0, "base": 120.0, "bull": 160.0, "blended": blended}
     h = ValueHistoryService(Data(), evaluate_fn=ev, today=lambda: date(2026, 11, 21)).get("INTC")
     assert h.points[0].asof == date(2023, 3, 31) and all(p.blended > 0 for p in h.points)
+
+
+def test_years_is_a_parameter_and_each_window_is_cached_separately():
+    s = svc()
+    assert len(s.get("AAPL").points) == 20 and len(s.get("AAPL", years=10).points) == 40
+    assert s.get("AAPL", years=10).points[0].asof == date(2016, 12, 31)
+    s.get("AAPL", years=10)
+    assert s._data.loads == 2  # one load per window, repeat calls hit the cache

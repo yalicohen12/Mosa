@@ -14,7 +14,7 @@ export const INDEX_NAMES: Record<string, string> = { SPY: 'S&P 500', RSP: 'S&P 5
 const INDEX_COLOR: Record<string, (t: ChartTheme) => string> = { SPY: (t) => t.under, RSP: (t) => t.warn, QQQ: (t) => t.over }
 
 /** Growth since the start, as percent: the rule against holding the same companies, the S&P 500 and the Nasdaq 100. */
-export const ruleName = (invert: boolean) => (invert ? 'Buy high, sell low' : 'Buy low, sell high')
+export const ruleName = (invert: boolean) => (invert ? 'Mosa value rule (mirror)' : 'Mosa value rule')
 
 export function equityOption({ t, h, invert = false, compact }: { t: ChartTheme; h: H; invert?: boolean; compact: boolean }) {
   const line = (name: string, eq: [string, number][], color: string, width: number, type: 'solid' | 'dashed' | 'dotted') => ({

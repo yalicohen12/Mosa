@@ -55,6 +55,29 @@ export function sweepHeatmapOption({ t, rows, benchmark, compact }: { t: ChartTh
 
 export const tradeId = (r: Pick<TradeRow, 'ticker' | 'buy'>) => `${r.ticker} ${r.buy}`
 
+interface TipParam { seriesType: string; seriesName?: string; value?: unknown; axisValue?: number | string }
+const ms = (d: unknown) => (typeof d === 'number' ? d : Date.parse(String(d)))
+
+/** Tooltip body for the trades chart. Hovering a marker describes that trade; otherwise the walk point at or just
+ *  before the hovered date (found by date, not dataIndex: scatter indexes and the thinned walk's indexes differ). */
+export function stockTradeTip(p: TipParam[], walk: TradeWalk['points'], rows: TradeRow[]): string {
+  const mk = p.find((x) => x.seriesType === 'scatter' && Array.isArray(x.value))
+  if (mk) {
+    const [d, price] = mk.value as [string, number], sold = mk.seriesName === 'Sold'
+    const r = rows.find((x) => (sold ? x.sell : x.buy) === d && (sold ? x.sellPrice : x.buyPrice) === price) ?? rows.find((x) => (sold ? x.sell : x.buy) === d)
+    if (r) {
+      const ret = r.ret == null ? '' : `, ${fmtSignedPct(r.ret, 1)}`
+      return sold ? `Sold ${d} @ ${fmtUsd(price)}${ret}, held ${r.days} days` : `Bought ${d} @ ${fmtUsd(price)}${r.open ? `${ret}, held ${r.days} days so far` : ''}`
+    }
+  }
+  const line = p.find((x) => x.seriesType === 'line')
+  const at = ms(Array.isArray(line?.value) ? line.value[0] : p[0]?.axisValue)
+  let w: TradeWalk['points'][number] | undefined
+  for (const x of walk) if (Date.parse(x.date) <= at) w = x
+  w ??= walk[0]
+  return w ? `${w.date}<br/>Price <b>${fmtUsd(w.close)}</b><br/>Mosa value ${fmtUsd(w.value, 0)} (price ${fmtSignedPct(w.close / w.value - 1, 0)})` : ''
+}
+
 /** One stock's price against Mosa's value, with each trade of it marked (▲ bought, ◆ sold) and its holding period shaded
  *  blue (won), orange (lost) or grey (still held). `mini` is the small-multiples version: no legend, lighter text. */
 export function stockTradesOption({ t, walk, rows, end, compact, mini = false }: { t: ChartTheme; walk: TradeWalk['points']; rows: TradeRow[]; end: string; compact: boolean; mini?: boolean }) {
@@ -66,7 +89,7 @@ export function stockTradesOption({ t, walk, rows, end, compact, mini = false }:
     animation: false, textStyle: { fontFamily: FONT },
     grid: { left: mini ? 40 : compact ? 44 : 52, right: 10, top: mini ? 6 : 28, bottom: 22 },
     legend: mini ? { show: false } : { top: 0, data: ['Price', 'Mosa value', 'Bought', 'Sold'], textStyle: axisText(t, 12), itemWidth: 16 },
-    tooltip: tooltip(t, { trigger: 'axis', axisPointer: { type: 'line' }, formatter: (p: { dataIndex: number; seriesType: string }[]) => { const w = walk[p.find((x) => x.seriesType === 'line')?.dataIndex ?? 0]; return w ? `${w.date}<br/>Price <b>${fmtUsd(w.close)}</b><br/>Mosa value ${fmtUsd(w.value, 0)} (price ${fmtSignedPct(w.close / w.value - 1, 0)})` : '' } }),
+    tooltip: tooltip(t, { trigger: 'axis', axisPointer: { type: 'line' }, formatter: (p: TipParam[]) => stockTradeTip(p, walk, rows) }),
     xAxis: { type: 'time', axisLabel: { ...axisText(t, mini ? 10 : 12), hideOverlap: true }, axisLine: { lineStyle: { color: t.border } }, splitLine: { show: false } },
     yAxis: valueAxis(t, fmtAxisUsd, { scale: true, min: (v: { min: number }) => Math.max(0, Math.floor(v.min * 0.85)), axisLabel: { ...axisText(t, mini ? 10 : 12), formatter: fmtAxisUsd } }),
     series: [

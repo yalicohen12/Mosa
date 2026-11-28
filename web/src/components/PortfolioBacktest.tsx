@@ -29,7 +29,7 @@ function Curve({ h, invert }: { h: H; invert: boolean }) {
 const tabClass = 'px-3 py-1 text-[.85rem]'
 
 export function PortfolioBacktest() {
-  const [p, setP] = useState<PortfolioParams>({ tickers: '', scope: 'all', invert: false, slots: 10, buy: 0.2, sell: 0.2, conviction: 0, sectorCap: null, cost: 0 })
+  const [p, setP] = useState<PortfolioParams>({ tickers: '', scope: 'all', invert: false, slots: 10, buy: 0.2, sell: 0.2, conviction: 0, sectorCap: null, cost: 0, maxDrift: null })
   const [years, setYears] = useState(5)
   const wide = useMediaQuery('(min-width: 1100px)')
   const q = usePortfolioBacktest(p)

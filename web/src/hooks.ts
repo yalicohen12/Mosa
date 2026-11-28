@@ -202,7 +202,7 @@ export const usePortfolioBacktest = (p: PortfolioParams) =>
 
 /** Every slots x ranking x threshold combination over one window; opt-in, since it runs the portfolio ~300 times. */
 export const useSweep = (p: PortfolioParams, years: number, enabled: boolean) =>
-  useQuery({ queryKey: ['portfolio-sweep', p.tickers, p.scope, p.invert, p.sectorCap, p.cost, years], queryFn: ({ signal }) => getSweep(p, years, signal), enabled, staleTime: 300e3, retry: false })
+  useQuery({ queryKey: ['portfolio-sweep', p.tickers, p.scope, p.invert, p.sectorCap, p.cost, p.maxDrift, years], queryFn: ({ signal }) => getSweep(p, years, signal), enabled, staleTime: 300e3, retry: false })
 
 /** Random-signal control for the selected horizon (30 shuffled runs, so slower than the main query). */
 export const usePlacebo = (p: PortfolioParams, years: number | undefined) =>

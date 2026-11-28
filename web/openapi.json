@@ -9461,6 +9461,24 @@
               "title": "Cost",
               "type": "number"
             }
+          },
+          {
+            "in": "query",
+            "name": "max_drift",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Drift"
+            }
           }
         ],
         "responses": {
@@ -9625,6 +9643,24 @@
               "title": "Cost",
               "type": "number"
             }
+          },
+          {
+            "in": "query",
+            "name": "max_drift",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Drift"
+            }
           }
         ],
         "responses": {
@@ -9748,6 +9784,24 @@
               "minimum": 0,
               "title": "Cost",
               "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_drift",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Drift"
             }
           }
         ],

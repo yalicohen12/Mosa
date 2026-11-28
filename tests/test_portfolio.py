@@ -174,3 +174,16 @@ def test_cost_is_charged_on_every_buy_and_sell():
     paid = simulate([s], Policy(slots=1, buy_below=0.2, sell_above=0.2, cost=0.01))
     assert free.total_return == pytest.approx(130 / 70 - 1)
     assert paid.total_return == pytest.approx((130 / 70) * 0.99 * 0.99 - 1)
+
+
+def test_stable_value_filter_skips_stocks_whose_value_swung_over_the_year():
+    d0 = date(2024, 1, 1)
+    days = [(d0 + timedelta(days=i), 50.0, 50.0) for i in range(600)]
+    q = lambda k, v: (d0 + timedelta(days=90 * k), v * 0.8, v, v * 1.2)  # noqa: E731
+    steady = Stock("S", "T", days, [q(k, 100) for k in range(6)])
+    wild = Stock("W", "T", days, [q(k, 100 if k < 4 else 300) for k in range(6)])  # value tripled within the year
+    free = simulate([steady, wild], Policy(slots=2))
+    assert {t.ticker for t in free.trades} == {"S", "W"}
+    f = simulate([steady, wild], Policy(slots=2, max_drift=0.5))
+    # before the fifth point nothing is eligible (no year of history); from then on W's drift is 200%, so only S is bought
+    assert {t.ticker for t in f.trades} == {"S"} and f.trades[0].buy_date >= d0 + timedelta(days=360)

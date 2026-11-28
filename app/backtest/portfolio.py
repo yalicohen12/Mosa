@@ -34,6 +34,18 @@ class Stock:
         return out
 
 
+    @cached_property
+    def drift(self) -> dict[date, float | None]:
+        """date -> how much the blended value changed over the last four quarterly points (about a year); None before there are five.
+        A value that swings by half in a year is not an anchor to buy against."""
+        asofs = [v[0] for v in self.values]
+        out = {}
+        for d in self.rows:
+            i = bisect_right(asofs, d) - 1
+            out[d] = self.values[i][2] / self.values[i - 4][2] - 1 if i >= 4 and self.values[i - 4][2] > 0 else None
+        return out
+
+
 @dataclass(frozen=True)
 class Policy:
     slots: int = 10
@@ -43,6 +55,7 @@ class Policy:
     w_conviction: float = 0.0  # bear/close - 1: above 0 means even the bear case is over the price
     w_quality: float = 0.0
     sector_cap: int | None = None
+    max_drift: float | None = None  # buy only stocks whose value moved by no more than this over the last year (either way); None = no filter
     cost: float = 0.0  # fraction of the traded amount lost on each buy and each sell (spread, fees)
     invert: bool = False  # the mirror rule, as a control: buy B above value, sell S below it; if value means anything this should do worse
 
@@ -129,6 +142,8 @@ def simulate(stocks: "list[Stock] | Market", p: Policy, start: date | None = Non
             cands = []
             for s, (close, adj, bear, value, _) in today:
                 if s.ticker in held or value <= 0:
+                    continue
+                if p.max_drift is not None and ((dr := s.drift[d]) is None or abs(dr) > p.max_drift):
                     continue
                 if p.invert:
                     if close >= value * (1 + p.buy_below):

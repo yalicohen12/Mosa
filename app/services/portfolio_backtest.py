@@ -169,7 +169,7 @@ class PortfolioBacktestService:
         stocks, _, pending = self._stocks_for(tickers, scope)
         if not stocks:
             return None
-        key = (tuple(s.ticker for s in stocks), years, policy.sector_cap, policy.invert, policy.cost)
+        key = (tuple(s.ticker for s in stocks), years, policy.sector_cap, policy.invert, policy.cost, policy.max_drift)
         if key in self._sweeps:
             return self._sweeps[key]
         m = Market(stocks)

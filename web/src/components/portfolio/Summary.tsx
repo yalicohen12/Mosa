@@ -32,6 +32,15 @@ function PlaceboLine({ p, years, rule }: { p: PortfolioParams; years: number; ru
   )
 }
 
+/** Always shown: the result is in-sample on today's survivors, so it is a look at how the model behaves, not evidence of an edge. */
+function Caution() {
+  return (
+    <p className="rounded-md border border-dashed px-3 py-2 text-[.82rem] text-muted-foreground" data-testid="caution">
+      <b className="text-foreground">Read with care.</b> The companies are today's survivors that Mosa can value reliably, and they beat an equal-weight index before any trading. Most of the return can come from a few open positions that kept rising, and sells are often triggered by Mosa's value being cut, not by the price rising. Treat this as a look at how the model behaves, not proof of an edge.
+    </p>
+  )
+}
+
 export function Summary({ h, invert, p }: { h: H; invert: boolean; p: PortfolioParams }) {
   const idx = Object.entries(h.indices)
   const beats = (s: Stats) => h.portfolio.total_return - s.total_return
@@ -48,6 +57,7 @@ export function Summary({ h, invert, p }: { h: H; invert: boolean; p: PortfolioP
         Over {h.years} years the rule {lines.map(([n, s], i) => <span key={n}>{i ? (i === lines.length - 1 ? ' and ' : ', ') : ''}{beats(s) >= 0 ? 'beat' : 'trailed'} {n} by <b className={sign(beats(s))}>{Math.abs(beats(s) * 100).toFixed(0)} points</b></span>)}.
         {short && <span className="text-muted-foreground"> Only {((Date.parse(h.portfolio.equity.at(-1)![0]) - Date.parse(h.start)) / 3.156e10).toFixed(1)} years of data exist for these companies.</span>}
       </p>
+      <Caution />
       <PlaceboLine p={p} years={h.years} rule={h.portfolio.total_return} />
     </div>
   )

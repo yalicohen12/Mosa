@@ -28,7 +28,13 @@ METHOD = ("Historical and in-sample. Equal-weight slots; buys a stock when its p
           "on the same data, so its best row is optimistic: splitting the period in two does not make it out-of-sample. "
           "Survivorship bound (crude): names with no current ticker cannot be priced; the 'if the missing names returned R' table blends "
           "(1-f)*result + f*R into the benchmark and the rule (buy-and-hold blend over the horizon, same R for every missing name; the rule "
-          "is shown holding them at the benchmark's weight, and at twice it). A sensitivity bound, not a correction.")
+          "is shown holding them at the benchmark's weight, and at twice it). A sensitivity bound, not a correction. "
+          "Point-in-time members (toggle, ignores the list/scope choice): the pool is every name that was ever in the S&P 500 in the window "
+          "(Wikipedia-reconstructed intervals, app/backtest/sp500_membership.csv; the 2016-12-31 snapshot members count from the start of the window); "
+          "a stock can only be BOUGHT on days it was a member, a held stock that leaves is kept until the usual sell rules; the 'same companies held' "
+          "benchmark is rebalanced daily to equal weight over the stocks that were members the day before (joiners enter, leavers drop out without a loss). "
+          "Names that cannot be priced, fail the recycled-ticker check (first price bar over 30 days after joining) or cannot be valued are counted by reason "
+          "in the universe note, not silently dropped; the remaining bias is stated there.")
 MAX_POINTS = 260
 
 Level = Annotated[float, Query(ge=0, le=1)]
@@ -178,10 +184,10 @@ def _policy(slots: int, buy_below: float, sell_above: float, w_conviction: float
 def portfolio_backtest(svc: Svc, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10,
                        buy_below: Level = 0.2, sell_above: Level = 0.2, w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0,
                        sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0, max_drift: Drift = None,
-                       universe: UniverseQ = DEFAULT_UNIVERSE) -> PortfolioBacktestOut:
+                       universe: UniverseQ = DEFAULT_UNIVERSE, pit_members: bool = False) -> PortfolioBacktestOut:
     """No tickers means the market (the reliable-ticker universe). Tickers still being prepared come back as `pending`.
     `invert` runs the mirror rule (buy above value, sell below it) as a control. `scope` narrows the market to an index."""
-    r = svc.get(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert, cost, max_drift), scope, universe)
+    r = svc.get(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert, cost, max_drift), scope, universe, pit_members)
     return PortfolioBacktestOut(used=r.used, skipped=r.skipped, pending=r.pending, horizons=[_horizon(h) for h in r.horizons], sectors=r.sectors, scopes=r.scopes,
                                 universe=r.universe, delisted=r.delisted,
                                 bound=[BoundRowOut(years=y, f=f, **sc.__dict__) for y, f, scs in r.bound for sc in scs],
@@ -191,9 +197,9 @@ def portfolio_backtest(svc: Svc, tickers: str | None = None, slots: Annotated[in
 @router.get("/portfolio-backtest/sweep", response_model=SweepOut | None)
 def sweep(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = None,
           sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0, max_drift: Drift = None,
-          universe: UniverseQ = DEFAULT_UNIVERSE) -> SweepOut | None:
+          universe: UniverseQ = DEFAULT_UNIVERSE, pit_members: bool = False) -> SweepOut | None:
     """Slots x ranking x buy x sell: what each combination would have returned, over the window and in its two parts."""
-    o = svc.sweep(_tickers(tickers), _policy(10, 0.2, 0.2, 0.0, sector_cap, invert, cost, max_drift), years if years in HORIZONS else 5, scope, universe)
+    o = svc.sweep(_tickers(tickers), _policy(10, 0.2, 0.2, 0.0, sector_cap, invert, cost, max_drift), years if years in HORIZONS else 5, scope, universe, pit_members)
     if o is None:
         return None
     rows = [SweepRowOut(slots=r.slots, w_conviction=r.w_conviction, buy_below=r.buy_below, sell_above=r.sell_above, total_return=r.full.total_return,
@@ -206,10 +212,10 @@ def sweep(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = No
 def placebo(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10,
             buy_below: Level = 0.2, sell_above: Level = 0.2, w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0,
             sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0, max_drift: Drift = None,
-            universe: UniverseQ = DEFAULT_UNIVERSE) -> PlaceboOut | None:
+            universe: UniverseQ = DEFAULT_UNIVERSE, pit_members: bool = False) -> PlaceboOut | None:
     """The same rule on the same companies with the value/price ratio shuffled between them (each stock keeps its own price path
     driving the signal), plus a dip-buying control with no model information: what luck, the company list and buying dips give."""
-    o = svc.placebo(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert, cost, max_drift), years if years in HORIZONS else 5, scope, universe)
+    o = svc.placebo(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert, cost, max_drift), years if years in HORIZONS else 5, scope, universe, pit_members)
     if o is None:
         return None
     real, runs, dip = o

@@ -41,6 +41,7 @@ export function Controls({ p, scopes, onChange, today }: { p: PortfolioParams; s
             {UNIVERSES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>
         </label>
+        {!today && <label className="flex items-start gap-2 text-sm"><input type="checkbox" aria-label="Only stocks that were in the S&P 500 at the time" className="mt-1" checked={!!d.pitMembers} disabled={!!d.tickers.trim()} onChange={(e) => set({ pitMembers: e.currentTarget.checked })} /><span>Only stocks that were in the S&P 500 at the time<span className="block text-[.72rem] text-muted-foreground">Buys only on days a stock was a member, with leavers included; ignores the list and scope above.</span></span></label>}
         <Input aria-label="Tickers" className="h-8" placeholder="or type tickers: AAPL, KO, XOM" value={d.tickers} onChange={(e) => set({ tickers: e.currentTarget.value })} />
       </div>
       <div className="flex flex-col gap-2.5">

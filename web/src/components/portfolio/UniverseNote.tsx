@@ -1,4 +1,5 @@
 import type { Universe } from '../../api/client'
+import { PitNote } from './PitNote'
 
 export const UNIVERSES: [Universe, string][] = [['unfiltered', 'Reliable today (no value filter)'], ['filtered', 'Reliable, value history within 0.5x-2x of today'], ['preregistered', 'Largest by 2015 revenue, chosen in advance'], ['sp500_all', 'All S&P 500 (no reliability filter)']]
 
@@ -7,6 +8,7 @@ const n = (v: unknown) => (typeof v === 'number' ? v : null)
 
 /** The company list is picked with hindsight; say how, and how many names each step removed or skipped. */
 export function UniverseNote({ u, used, delisted }: { u: Record<string, unknown>; used: number; delisted: string[] }) {
+  if (u.pit) return <PitNote pit={u.pit as Record<string, unknown>} />
   const cand = n(u.candidates), nr = n(u.removed_not_reliable_fcff), pit = n(u.removed_pit_over_live), sc = n(u.removed_by_scope)
   const req = n(u.requested), built = n(u.built), why = Object.entries((u.skipped_by_reason ?? {}) as Record<string, number>)
   const all = u.mode === 'sp500_all'

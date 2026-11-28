@@ -24,7 +24,11 @@ METHOD = ("Does the gap between Mosa's blended value and the price (ln value/clo
           "the value (betas, multiples) is today's too. In-sample, no costs. "
           "Survivorship bound: names with no current ticker cannot be priced, so the 'if the missing names returned R' table adds "
           "hypothetical names to every date's cross-section, all with return R. Their rank by gap is unknown: uniform, pessimistic "
-          "(all look cheapest and fail) or optimistic (all look dearest and fail). A bound, not a model; -100% is entered as -99% (log returns).")
+          "(all look cheapest and fail) or optimistic (all look dearest and fail). A bound, not a model; -100% is entered as -99% (log returns). "
+          "Point-in-time members (toggle): the pool is every name ever in the S&P 500 in the window and each quarter-end's cross-section keeps only "
+          "the names that were members that day (Wikipedia-reconstructed intervals). Names that cannot be priced (recycled-ticker check: first price bar "
+          "over 30 days after joining), or valued, are counted by reason in the universe note; they are mostly acquired names and some failures, so "
+          "survivorship is reduced, not removed.")
 
 
 def service(c: ContainerDep) -> IcBacktestService:
@@ -146,7 +150,7 @@ def _out(r: IcBacktest) -> IcBacktestOut:
 
 
 @router.get("/ic-backtest", response_model=IcBacktestOut)
-def ic_backtest(svc: Svc, tickers: str | None = None, scope: Scope = "all", universe: UniverseQ = DEFAULT_UNIVERSE) -> IcBacktestOut:
+def ic_backtest(svc: Svc, tickers: str | None = None, scope: Scope = "all", universe: UniverseQ = DEFAULT_UNIVERSE, pit_members: bool = False) -> IcBacktestOut:
     """How well the value gap predicted the price move that followed. No tickers means the market list; companies still being
     prepared come back as `pending` (poll until none) and the numbers use only the ones that are ready."""
-    return _out(svc.get(_tickers(tickers), scope, universe))
+    return _out(svc.get(_tickers(tickers), scope, universe, pit_members))

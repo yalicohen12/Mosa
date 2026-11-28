@@ -2267,7 +2267,7 @@
             "title": "Last"
           },
           "method": {
-            "default": "Does the gap between Mosa's blended value and the price (ln value/close at each quarter-end) predict the price move that follows? For each quarter-end, stocks are ranked by the gap and by the forward return of the adjusted close (3, 6, 12 and 36 months) and the rank correlation (IC) is taken across stocks; the ICs are then tested across dates (never pooled). Dates need at least 8 stocks. Forward windows overlap, so t-stats use Newey-West with h/3 - 1 quarterly lags; the non-overlapping line uses every (h/3)-th date. Sector-neutral demeans the gap and the return within sector first. Quintiles (terciles under 30 stocks) show the average return by gap bucket. The error-correction slope regresses each stock's forward return on its own gap (positive: price moved toward value); half-life only when the slope is between 0 and 1. Survivorship bias: the list is today's companies. Sectors are today's, not point-in-time; any industry benchmark inside the value (betas, multiples) is today's too. In-sample, no costs. Survivorship bound: names with no current ticker cannot be priced, so the 'if the missing names returned R' table adds hypothetical names to every date's cross-section, all with return R. Their rank by gap is unknown: uniform, pessimistic (all look cheapest and fail) or optimistic (all look dearest and fail). A bound, not a model; -100% is entered as -99% (log returns).",
+            "default": "Does the gap between Mosa's blended value and the price (ln value/close at each quarter-end) predict the price move that follows? For each quarter-end, stocks are ranked by the gap and by the forward return of the adjusted close (3, 6, 12 and 36 months) and the rank correlation (IC) is taken across stocks; the ICs are then tested across dates (never pooled). Dates need at least 8 stocks. Forward windows overlap, so t-stats use Newey-West with h/3 - 1 quarterly lags; the non-overlapping line uses every (h/3)-th date. Sector-neutral demeans the gap and the return within sector first. Quintiles (terciles under 30 stocks) show the average return by gap bucket. The error-correction slope regresses each stock's forward return on its own gap (positive: price moved toward value); half-life only when the slope is between 0 and 1. Survivorship bias: the list is today's companies. Sectors are today's, not point-in-time; any industry benchmark inside the value (betas, multiples) is today's too. In-sample, no costs. Survivorship bound: names with no current ticker cannot be priced, so the 'if the missing names returned R' table adds hypothetical names to every date's cross-section, all with return R. Their rank by gap is unknown: uniform, pessimistic (all look cheapest and fail) or optimistic (all look dearest and fail). A bound, not a model; -100% is entered as -99% (log returns). Point-in-time members (toggle): the pool is every name ever in the S&P 500 in the window and each quarter-end's cross-section keeps only the names that were members that day (Wikipedia-reconstructed intervals). Names that cannot be priced (recycled-ticker check: first price bar over 30 days after joining), or valued, are counted by reason in the universe note; they are mostly acquired names and some failures, so survivorship is reduced, not removed.",
             "title": "Method",
             "type": "string"
           },
@@ -4163,7 +4163,7 @@
             "type": "array"
           },
           "method": {
-            "default": "Historical and in-sample. Equal-weight slots; buys a stock when its price is below Mosa's blended value by the buy threshold and sells above it by the sell threshold, checked daily against the value as of the latest quarter-end. The company list is chosen with hindsight (survivorship bias), in three steps you can see and switch: (1) only companies that exist and trade today, so failed, acquired and delisted companies are absent; (2) only companies Mosa rates reliable today; (3) optionally only those whose latest history value is within 0.5x-2x of today's live value (the 'pit_over_live' filter), which removes names where the model and the price later diverged. The 'sp500_all' list instead takes every current S&P 500 member with no reliability filter: a company stays in even if some quarters cannot be valued (only those points are skipped; a value older than 135 days is not used), and names the models do not cover (REITs, insurers, banks and brokers, foreign IFRS filers) are counted by reason, not hidden. It uses today's membership, so companies that left the index are absent and it is not point-in-time. 'sp500' and 'nasdaq100' scopes use today's index members. A stock that stops trading is treated as a -100% terminal loss (assumption, no delisting-return data) once its last bar is over 30 days before the newest bar. No costs or taxes unless set. The settings comparison tries 96 settings on the same data, so its best row is optimistic: splitting the period in two does not make it out-of-sample. Survivorship bound (crude): names with no current ticker cannot be priced; the 'if the missing names returned R' table blends (1-f)*result + f*R into the benchmark and the rule (buy-and-hold blend over the horizon, same R for every missing name; the rule is shown holding them at the benchmark's weight, and at twice it). A sensitivity bound, not a correction.",
+            "default": "Historical and in-sample. Equal-weight slots; buys a stock when its price is below Mosa's blended value by the buy threshold and sells above it by the sell threshold, checked daily against the value as of the latest quarter-end. The company list is chosen with hindsight (survivorship bias), in three steps you can see and switch: (1) only companies that exist and trade today, so failed, acquired and delisted companies are absent; (2) only companies Mosa rates reliable today; (3) optionally only those whose latest history value is within 0.5x-2x of today's live value (the 'pit_over_live' filter), which removes names where the model and the price later diverged. The 'sp500_all' list instead takes every current S&P 500 member with no reliability filter: a company stays in even if some quarters cannot be valued (only those points are skipped; a value older than 135 days is not used), and names the models do not cover (REITs, insurers, banks and brokers, foreign IFRS filers) are counted by reason, not hidden. It uses today's membership, so companies that left the index are absent and it is not point-in-time. 'sp500' and 'nasdaq100' scopes use today's index members. A stock that stops trading is treated as a -100% terminal loss (assumption, no delisting-return data) once its last bar is over 30 days before the newest bar. No costs or taxes unless set. The settings comparison tries 96 settings on the same data, so its best row is optimistic: splitting the period in two does not make it out-of-sample. Survivorship bound (crude): names with no current ticker cannot be priced; the 'if the missing names returned R' table blends (1-f)*result + f*R into the benchmark and the rule (buy-and-hold blend over the horizon, same R for every missing name; the rule is shown holding them at the benchmark's weight, and at twice it). A sensitivity bound, not a correction. Point-in-time members (toggle, ignores the list/scope choice): the pool is every name that was ever in the S&P 500 in the window (Wikipedia-reconstructed intervals, app/backtest/sp500_membership.csv; the 2016-12-31 snapshot members count from the start of the window); a stock can only be BOUGHT on days it was a member, a held stock that leaves is kept until the usual sell rules; the 'same companies held' benchmark is rebalanced daily to equal weight over the stocks that were members the day before (joiners enter, leavers drop out without a loss). Names that cannot be priced, fail the recycled-ticker check (first price bar over 30 days after joining) or cannot be valued are counted by reason in the universe note, not silently dropped; the remaining bias is stated there.",
             "title": "Method",
             "type": "string"
           },
@@ -10089,6 +10089,16 @@
               "title": "Universe",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "pit_members",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Pit Members",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -10479,6 +10489,16 @@
               "title": "Universe",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "pit_members",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Pit Members",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -10677,6 +10697,16 @@
               "title": "Universe",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "pit_members",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Pit Members",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -10834,6 +10864,16 @@
               ],
               "title": "Universe",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pit_members",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Pit Members",
+              "type": "boolean"
             }
           }
         ],

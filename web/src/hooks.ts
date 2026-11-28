@@ -201,8 +201,8 @@ export const usePortfolioBacktest = (p: PortfolioParams) =>
     refetchInterval: (q) => (q.state.data?.pending.length ? 4000 : false) })
 
 /** Signal quality of the value gap over the same market list; polls while companies are still being prepared. */
-export const useIcBacktest = (p: Pick<PortfolioParams, 'tickers' | 'scope' | 'universe'>) =>
-  useQuery({ queryKey: ['ic-backtest', p.tickers, p.scope, p.universe], queryFn: ({ signal }) => getIcBacktest(p, signal), placeholderData: keepPreviousData, staleTime: 300e3, retry: false,
+export const useIcBacktest = (p: Pick<PortfolioParams, 'tickers' | 'scope' | 'universe' | 'pitMembers'>) =>
+  useQuery({ queryKey: ['ic-backtest', p.tickers, p.scope, p.universe, !!p.pitMembers], queryFn: ({ signal }) => getIcBacktest(p, signal), placeholderData: keepPreviousData, staleTime: 300e3, retry: false,
     refetchInterval: (q) => (q.state.data?.pending.length ? 4000 : false) })
 
 /** Today's portfolio under the backtest rule; polls while companies are still being prepared. */
@@ -212,7 +212,7 @@ export const usePortfolioToday = (p: PortfolioParams) =>
 
 /** Every slots x ranking x threshold combination over one window; opt-in, since it runs the portfolio ~300 times. */
 export const useSweep = (p: PortfolioParams, years: number, enabled: boolean) =>
-  useQuery({ queryKey: ['portfolio-sweep', p.tickers, p.scope, p.universe, p.invert, p.sectorCap, p.cost, p.maxDrift, years], queryFn: ({ signal }) => getSweep(p, years, signal), enabled, staleTime: 300e3, retry: false })
+  useQuery({ queryKey: ['portfolio-sweep', p.tickers, p.scope, p.universe, p.invert, p.sectorCap, p.cost, p.maxDrift, !!p.pitMembers, years], queryFn: ({ signal }) => getSweep(p, years, signal), enabled, staleTime: 300e3, retry: false })
 
 /** Random-signal control for the selected horizon (30 shuffled runs, so slower than the main query). */
 export const usePlacebo = (p: PortfolioParams, years: number | undefined) =>

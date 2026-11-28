@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 
 from app.backtest.portfolio import Day, Market, Policy, Result, Stock, dip_control, equal_weight_hold, hold_one, shuffled, simulate
-from app.backtest import survivorship
+from app.backtest import membership as membership_mod, survivorship
 from app.backtest.valuewalk import MAX_VALUE_AGE_DAYS
 from app.repositories.market_data import MarketData
 from app.services.value_history import ValueHistoryService
@@ -40,6 +40,10 @@ POOL_FILE = UNIVERSE_FILE.with_name("survivorship_pool.json")
 BASE_UNIVERSES = ("unfiltered", "filtered", "preregistered")
 UNIVERSES = BASE_UNIVERSES + ("sp500_all",)
 DEFAULT_UNIVERSE = "unfiltered"
+PIT_FIRST_BAR_DAYS = 30  # a series that starts later than this after the name joined the index is another company's (recycled ticker) or truncated: rejected
+PIT_BIAS = ("Names that cannot be priced or valued are left out, not guessed. They are mostly companies acquired at a premium (their exit return is missing, "
+            "which flatters neither side but removes some good outcomes) plus some failures (removing bad outcomes, flattering both rule and benchmark). "
+            "Survivorship is reduced, not removed. A held stock that stops trading is assumed to lose 100% (see METHOD), which is harsh for acquired names.")
 SCOPES = ("all", "sp500", "nasdaq100", "both")  # both = in either index
 
 
@@ -160,7 +164,7 @@ class Sweep:
 
 class PortfolioBacktestService:
     def __init__(self, history: ValueHistoryService, market: MarketData, *, universe: dict[str, str] | None = None,
-                 today=date.today, background: bool = True, members: dict[str, tuple[bool, bool]] | None = None):
+                 today=date.today, background: bool = True, members: dict[str, tuple[bool, bool]] | None = None, pit: membership_mod.Membership | None = None):
         self._history, self._market, self._today = history, market, today
         self._universes = load_universes(universe)
         self._sectors = {t: sec for u in self._universes.values() for t, sec in u.items()}
@@ -168,6 +172,8 @@ class PortfolioBacktestService:
         self._members = load_members() if members is None else members
         self._universes["sp500_all"] = {t: self._sectors.get(t, "Unknown") for t, (sp, _) in sorted(self._members.items()) if sp}
         self._sectors = self._universes["sp500_all"] | self._sectors  # known sectors win; the rest are filled from the history (runner.sector)
+        self._pit = membership_mod.load() if pit is None else pit
+        self._pit_skipped: dict[str, str] = {}  # point-in-time names whose prices failed the sanity check: ticker -> reason
         self._stocks: dict[str, Stock] = {}
         self._long: dict[str, Stock] = {}  # the same stocks with every price since the first value, for the signal test
         self._skipped: dict[str, str] = {}
@@ -179,8 +185,27 @@ class PortfolioBacktestService:
         self._placebos: dict[tuple, tuple[float, list[float], float]] = {}
 
     # -- loading -------------------------------------------------------------------------------------------------
-    def _build(self, t: str) -> None:
+    def _pit_reject(self, t: str) -> str | None:
+        """Why this ever-member's price series cannot be trusted (None = fine). Checked before the slow SEC history is built."""
         try:
+            bars = self._market.prices(membership_mod.DATA_ALIAS.get(t, t)).bars
+        except Exception as e:
+            return f"no prices: {type(e).__name__}"
+        if not bars:
+            return "no prices"
+        return self._late_start(t, bars[0].date)
+
+    def _late_start(self, t: str, first_bar: date) -> str | None:
+        join = self._pit.joined[t]
+        if (first_bar - join).days > PIT_FIRST_BAR_DAYS:
+            return f"recycled-ticker risk: first bar {first_bar} is over {PIT_FIRST_BAR_DAYS} days after joining the index ({join})"
+        return None
+
+    def _build(self, t: str, pit: bool = False) -> None:
+        try:
+            if pit and (why := self._pit_reject(t)):
+                self._pit_skipped[t] = why
+                return
             h = self._history.get(t, HISTORY_YEARS)
             if not h.points:
                 self._skipped[t] = h.reason or "no value history"
@@ -198,13 +223,13 @@ class PortfolioBacktestService:
         finally:
             self._queued.discard(t)
 
-    def _submit(self, t: str) -> None:
+    def _submit(self, t: str, pit: bool = False) -> None:
         if t in self._queued:
             return
         self._queued.add(t)
         if self._pool is None:
             self._pool = ThreadPoolExecutor(max_workers=2)  # ponytail: two workers keep us under the SEC and Yahoo rate limits
-        self._pool.submit(self._build, t)
+        self._pool.submit(self._build, t, pit)
 
     def universe_info(self, mode: str, scope: str = "all") -> dict:
         """The list in use and what the steps before it removed. Every step is a hindsight filter: today's tickers only,
@@ -239,20 +264,44 @@ class PortfolioBacktestService:
     def scope_sizes(self, mode: str = DEFAULT_UNIVERSE) -> dict[str, int]:
         return {k: sum(self._in_scope(t, k) for t in self._universes[mode]) for k in SCOPES}
 
-    def _stocks_for(self, tickers: list[str] | None, scope: str = "all", universe: str = DEFAULT_UNIVERSE) -> tuple[list[Stock], dict[str, str], list[str]]:
+    def member_fn(self, pit_members: bool):
+        """The eligibility test for simulate/equal_weight_hold/the IC panel, or None when the toggle is off."""
+        return self._pit.is_member if pit_members else None
+
+    def pit_info(self, used: list[str], skipped: dict[str, str], pending: list[str]) -> dict:
+        """What the point-in-time list could and could not price and value, with reasons (never silently dropped)."""
+        reasons: dict[str, int] = {}
+        for t, why in skipped.items():
+            k = why.split(":")[0] if why.startswith(("no prices", "recycled-ticker")) else ("unsupported model (financials etc.)" if why.startswith("model ") else "no SEC facts / unusable filings / no value history")
+            reasons[k] = reasons.get(k, 0) + 1
+        names = [*used, *skipped, *pending]
+        lv = [t for t in names if self._pit.leaver(t)]
+        return {"ever_members": len(names), "used": len(used), "pending": len(pending), "skipped": len(skipped), "skipped_reasons": reasons,
+                "leavers": len(lv), "leavers_used": sum(t in used for t in lv), "bias": PIT_BIAS}
+
+    def _stocks_for(self, tickers: list[str] | None, scope: str = "all", universe: str = DEFAULT_UNIVERSE, pit_members: bool = False) -> tuple[list[Stock], dict[str, str], list[str]]:
         if self._today() != self._day:  # a new day: histories and prices are stale
-            self._stocks.clear(), self._long.clear(), self._skipped.clear(), self._index_days.clear(), self._sweeps.clear(), self._placebos.clear()
+            self._pit_skipped.clear(), self._stocks.clear(), self._long.clear(), self._skipped.clear(), self._index_days.clear(), self._sweeps.clear(), self._placebos.clear()
             self._day = self._today()
-        names = [t.upper() for t in tickers] if tickers else [t for t in self._universes[universe] if self._in_scope(t, scope)]
+        if pit_members and not tickers:  # every name that was ever a member in the longest window; scope/universe do not apply
+            names = self._pit.ever(self._start(HISTORY_YEARS), self._today())
+        else:
+            names = [t.upper() for t in tickers] if tickers else [t for t in self._universes[universe] if self._in_scope(t, scope)]
+        pit = pit_members and not tickers
         for t in names:
-            if t not in self._stocks and t not in self._skipped:
+            if t not in self._stocks and t not in self._skipped and t not in self._pit_skipped:
                 if self._background:
-                    self._submit(t)
+                    self._submit(t, True) if pit else self._submit(t)  # (the plain call keeps tests that stub _submit(t) working)
                 else:
-                    self._build(t)
-        used = [self._stocks[t] for t in names if t in self._stocks]
+                    self._build(t, pit)
+        if pit:  # a stock built earlier by a non-point-in-time run gets the same check
+            for t in names:
+                if t in self._stocks and self._stocks[t].days and t not in self._pit_skipped and (why := self._late_start(t, self._stocks[t].days[0][0])):
+                    self._pit_skipped[t] = why
+        used = [self._stocks[t] for t in names if t in self._stocks and t not in self._pit_skipped]
         skipped = {t: self._skipped[t] for t in names if t in self._skipped}
-        pending = [t for t in names if t not in self._stocks and t not in self._skipped]
+        skipped |= {t: self._pit_skipped[t] for t in names if t in self._pit_skipped}
+        pending = [t for t in names if t not in self._stocks and t not in self._skipped and t not in self._pit_skipped]
         return used, skipped, pending
 
     def long_history(self, stocks: list[Stock]) -> list[Stock]:
@@ -271,21 +320,24 @@ class PortfolioBacktestService:
                 return None
         return self._index_days[symbol]
 
-    def get(self, tickers: list[str] | None, policy: Policy, scope: str = "all", universe: str = DEFAULT_UNIVERSE) -> PortfolioBacktest:
-        stocks, skipped, pending = self._stocks_for(tickers, scope, universe)
+    def get(self, tickers: list[str] | None, policy: Policy, scope: str = "all", universe: str = DEFAULT_UNIVERSE, pit_members: bool = False) -> PortfolioBacktest:
+        stocks, skipped, pending = self._stocks_for(tickers, scope, universe, pit_members)
         info = self.funnel(universe, scope, tickers, stocks, skipped, pending)
+        mem = self.member_fn(pit_members)
+        if pit_members and not tickers:
+            info["pit"] = self.pit_info([s.ticker for s in stocks], skipped, pending)
         if not stocks:
             return PortfolioBacktest([], skipped, pending, scopes=self.scope_sizes(universe), universe=info)
         m = Market(stocks)
         out = []
         for y in HORIZONS:
             s = self._start(y)
-            p, b = simulate(m, policy, start=s), equal_weight_hold(m, start=s)
+            p, b = simulate(m, policy, start=s, member=mem), equal_weight_hold(m, start=s, member=mem)
             if p.equity:
                 idx = {k: hold_one(d, p.equity[0][0], p.equity[-1][0]) for k in INDICES if (d := self._index(k))}
                 out.append(HorizonResult(y, p.equity[0][0], p, b, idx))
         miss, bound = missing_pool(universe), []
-        if not tickers:  # a hand-picked list has no missing count
+        if not tickers and not pit_members:  # a hand-picked list has no missing count; the point-in-time list reports its own (info["pit"])
             f = survivorship.missing_fraction(miss[0], miss[1] - miss[0])  # missing / pool, the same at every horizon
             bound = [(h.years, f, survivorship.adjust_portfolio(h.portfolio.total_return, h.benchmark.total_return, f)) for h in out]
         return PortfolioBacktest([s.ticker for s in stocks], skipped, pending, out, {s.ticker: s.sector for s in stocks}, self.scope_sizes(universe), info, m.delisted, bound, miss)
@@ -327,13 +379,14 @@ class PortfolioBacktestService:
                               (misses + almost)[:max_near], sum(1 for s in stocks if s.values and s.days), len(cands), skipped, pending,
                               {s.ticker: s.sector for s in stocks}, self.scope_sizes(universe))
 
-    def sweep(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all", universe: str = DEFAULT_UNIVERSE) -> Sweep | None:
+    def sweep(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all", universe: str = DEFAULT_UNIVERSE, pit_members: bool = False) -> Sweep | None:
         """Every combination of slots, ranking and thresholds over the window, each also run on its first 60% and last 40%.
         All SWEEP_SIZE settings are tried on the same data and ranked by whole-window result, so the top rows are partly luck."""
-        stocks, _, pending = self._stocks_for(tickers, scope, universe)
+        stocks, _, pending = self._stocks_for(tickers, scope, universe, pit_members)
         if not stocks:
             return None
-        key = (tuple(s.ticker for s in stocks), years, policy.sector_cap, policy.invert, policy.cost, policy.max_drift)
+        mem = self.member_fn(pit_members)
+        key = (tuple(s.ticker for s in stocks), years, policy.sector_cap, policy.invert, policy.cost, policy.max_drift, pit_members)
         if key in self._sweeps:
             return self._sweeps[key]
         m = Market(stocks)
@@ -349,28 +402,29 @@ class PortfolioBacktestService:
                 for b in LEVELS:
                     for s in LEVELS:
                         p = replace(policy, slots=n, w_conviction=w, buy_below=b, sell_above=s)
-                        rows.append(SweepRow(n, w, b, s, simulate(m, p, start=start), simulate(m, p, start=start, end=split), simulate(m, p, start=after)))
+                        rows.append(SweepRow(n, w, b, s, simulate(m, p, start=start, member=mem), simulate(m, p, start=start, end=split, member=mem), simulate(m, p, start=after, member=mem)))
         rows.sort(key=lambda r: -r.full.total_return)
-        bm = (equal_weight_hold(m, start=start).total_return, equal_weight_hold(m, start=start, end=split).total_return, equal_weight_hold(m, start=after).total_return)
+        bm = (equal_weight_hold(m, start=start, member=mem).total_return, equal_weight_hold(m, start=start, end=split, member=mem).total_return, equal_weight_hold(m, start=after, member=mem).total_return)
         out = Sweep(years, split, rows, bm)
         if not pending:  # a partial run would be cached as if it were complete
             self._sweeps[key] = out
         return out
 
-    def placebo(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all", universe: str = DEFAULT_UNIVERSE) -> tuple[float, list[float], float] | None:
+    def placebo(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all", universe: str = DEFAULT_UNIVERSE, pit_members: bool = False) -> tuple[float, list[float], float] | None:
         """(the rule's return, sorted returns of the same rule on PLACEBO_RUNS shuffled value signals, the dip-buying control's return).
         Shuffled: each company's value is another company's value/price ratio times its own price (see portfolio.shuffled), so
         only the information in the value is removed. Dip control: the company's own price three months earlier as its "value"."""
-        stocks, _, pending = self._stocks_for(tickers, scope, universe)
+        stocks, _, pending = self._stocks_for(tickers, scope, universe, pit_members)
         if len(stocks) < 2:
             return None
-        key = (tuple(s.ticker for s in stocks), years, policy)
+        mem = self.member_fn(pit_members)
+        key = (tuple(s.ticker for s in stocks), years, policy, pit_members)
         if key in self._placebos:
             return self._placebos[key]
         start = self._start(years)
-        real = simulate(Market(stocks), policy, start=start).total_return
-        runs = sorted(simulate(Market(shuffled(stocks, i)), policy, start=start).total_return for i in range(PLACEBO_RUNS))
-        dip = simulate(Market(dip_control(stocks)), policy, start=start).total_return
+        real = simulate(Market(stocks), policy, start=start, member=mem).total_return
+        runs = sorted(simulate(Market(shuffled(stocks, i)), policy, start=start, member=mem).total_return for i in range(PLACEBO_RUNS))
+        dip = simulate(Market(dip_control(stocks)), policy, start=start, member=mem).total_return
         if not pending:
             self._placebos[key] = (real, runs, dip)
         return real, runs, dip

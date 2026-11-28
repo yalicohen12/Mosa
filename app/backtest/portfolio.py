@@ -7,6 +7,7 @@ cap on positions per sector.
 """
 import random
 from bisect import bisect_right
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property
 from datetime import date, timedelta
@@ -141,7 +142,11 @@ def _market(x: "list[Stock] | Market") -> Market:
     return x if isinstance(x, Market) else Market(x)
 
 
-def simulate(stocks: "list[Stock] | Market", p: Policy, start: date | None = None, end: date | None = None) -> Result:
+Member = Callable[[str, date], bool]  # was this ticker in the index on this date (app.backtest.membership)
+
+
+def simulate(stocks: "list[Stock] | Market", p: Policy, start: date | None = None, end: date | None = None, member: Member | None = None) -> Result:
+    """`member`: a stock can only be BOUGHT on days it is a member; a held stock that leaves the index stays held (sold by the usual rules)."""
     m = _market(stocks)
     cash, held, trades = 1.0, {}, []
     equity, invested = [], []
@@ -165,7 +170,7 @@ def simulate(stocks: "list[Stock] | Market", p: Policy, start: date | None = Non
         if len(held) < p.slots:
             cands = []
             for s, (close, adj, bear, value, _, fresh) in today:
-                if s.ticker in held or value <= 0 or not fresh:
+                if s.ticker in held or value <= 0 or not fresh or (member and not member(s.ticker, d)):
                     continue
                 if p.max_drift is not None and ((dr := s.drift[d]) is None or abs(dr) > p.max_drift):
                     continue
@@ -199,16 +204,19 @@ def simulate(stocks: "list[Stock] | Market", p: Policy, start: date | None = Non
     return _summary(equity, invested, trades)
 
 
-def equal_weight_hold(stocks: "list[Stock] | Market", start: date | None = None, end: date | None = None) -> Result:
-    """Benchmark: each day, the average adj_close return of every stock that has a value and a bar on both days."""
+def equal_weight_hold(stocks: "list[Stock] | Market", start: date | None = None, end: date | None = None, member: Member | None = None) -> Result:
+    """Benchmark: each day, the average adj_close return of every stock that has a value and a bar on both days.
+    With `member`, only stocks that were members on the PREVIOUS day (the day the position is held from) count: the benchmark is
+    rebalanced daily to equal weight over the current members, so joiners enter and leavers drop out without being sold at a loss."""
     m = _market(stocks)
-    e, prev, equity = 1.0, {}, []
+    e, prev, equity, pd = 1.0, {}, [], None
     for d in m.window(start, end):
-        rets = [DELIST_RETURN for t in [t for t in prev if t in m.delisted and d > m.delisted[t]] if prev.pop(t)]  # terminal loss, once
+        rets = [DELIST_RETURN for t in [t for t in prev if t in m.delisted and d > m.delisted[t]] if prev.pop(t) and (not member or member(t, pd))]  # terminal loss, once (only if it was still a member)
         for s, row in m.by_date[d]:
-            if s.ticker in prev:
+            if s.ticker in prev and (not member or member(s.ticker, pd)):
                 rets.append(row[1] / prev[s.ticker] - 1)
             prev[s.ticker] = row[1]
+        pd = d
         if rets:
             e *= 1 + sum(rets) / len(rets)
         equity.append((d, e))

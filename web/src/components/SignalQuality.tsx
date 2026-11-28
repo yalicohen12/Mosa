@@ -127,7 +127,8 @@ function StockTable({ r, months }: { r: IcBacktest; months: number }) {
 export function SignalQuality() {
   const [months, setMonths] = useState(12)
   const [universe, setUniverse] = useState<Universe>('unfiltered')
-  const q = useIcBacktest({ tickers: '', scope: 'all', universe })
+  const [pitMembers, setPit] = useState(false)
+  const q = useIcBacktest({ tickers: '', scope: 'all', universe, pitMembers })
   const r = q.data
   const h = r?.horizons.find((x) => x.months === months) ?? r?.horizons.at(-1)
   const skipped = r ? Object.keys(r.skipped).length : 0
@@ -143,6 +144,7 @@ export function SignalQuality() {
           {UNIVERSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" aria-label="Only stocks that were in the S&P 500 at the time" checked={pitMembers} onChange={(e) => setPit(e.currentTarget.checked)} />Only stocks that were in the S&P 500 at the time <span className="text-[.76rem] text-muted-foreground">(each quarter-end ranks only that date's members; leavers included)</span></label>
       {r && <UniverseNote u={r.universe ?? {}} used={r.used.length} delisted={[]} />}
       {r && r.pending.length > 0 && <Warmup ready={r.used.length + skipped} total={r.used.length + r.pending.length + skipped} note="The first run builds 15 years of values per company and takes a few minutes." />}
       {q.isPending && <Skeleton className="h-64 w-full" />}

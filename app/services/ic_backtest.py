@@ -67,8 +67,11 @@ def _med(x: list[float]) -> float | None:
     return median(x) if x else None
 
 
-def analyse(stocks) -> tuple[int, date | None, date | None, list[HorizonIc], list[SectorRow], list[StockRow]]:
+def analyse(stocks, member=None) -> tuple[int, date | None, date | None, list[HorizonIc], list[SectorRow], list[StockRow]]:
+    """`member(ticker, date)`: keep only observations of stocks that were index members on that quarter-end (the date's cross-section)."""
     panel = ic.build_panel(stocks)
+    if member:
+        panel = [o for o in panel if member(o.ticker, o.asof)]
     ds = sorted({o.asof for o in panel})
     slopes = ic.stock_slopes(panel)
     horizons = []
@@ -100,15 +103,17 @@ class IcBacktestService:
     def __init__(self, portfolio: PortfolioBacktestService):
         self._portfolio = portfolio
 
-    def get(self, tickers: list[str] | None, scope: str = "all", universe: str = DEFAULT_UNIVERSE) -> IcBacktest:
-        stocks, skipped, pending = self._portfolio._stocks_for(tickers, scope, universe)  # same loader and warm-up as the portfolio backtest
+    def get(self, tickers: list[str] | None, scope: str = "all", universe: str = DEFAULT_UNIVERSE, pit_members: bool = False) -> IcBacktest:
+        stocks, skipped, pending = self._portfolio._stocks_for(tickers, scope, universe, pit_members)  # same loader and warm-up as the portfolio backtest
         info = self._portfolio.funnel(universe, scope, tickers, stocks, skipped, pending)
+        if pit_members and not tickers:
+            info["pit"] = self._portfolio.pit_info([s.ticker for s in stocks], skipped, pending)
         if not stocks:
             return IcBacktest([], skipped, pending, universe=info)
         stocks = self._portfolio.long_history(stocks)
-        n, first, last, horizons, sectors, rows = analyse(stocks)
+        n, first, last, horizons, sectors, rows = analyse(stocks, self._portfolio.member_fn(pit_members))
         sv, miss = [], (0, 0, "")
-        if not tickers:  # the bound needs the universe's missing count; a hand-picked list has none
+        if not tickers and not pit_members:  # the bound needs the universe's missing count; a hand-picked list has none
             miss = missing_pool(universe)
             panel = ic.build_panel(stocks)
             f = survivorship.missing_fraction(miss[0], miss[1] - miss[0])  # missing / pool, the same at every horizon

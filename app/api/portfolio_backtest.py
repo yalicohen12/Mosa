@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from app.api.deps import ContainerDep
+from app.api.params import Ticker
 from app.backtest.portfolio import Policy, Result
 from app.services.portfolio_backtest import HORIZONS, HorizonResult, PortfolioBacktestService
 
@@ -82,6 +83,19 @@ class SweepOut(BaseModel):
     rows: list[SweepRowOut]
 
 
+class WalkPointOut(BaseModel):
+    date: date
+    close: float
+    bear: float
+    value: float
+    bull: float
+
+
+class WalkOut(BaseModel):
+    ticker: str
+    points: list[WalkPointOut]  # price and the Mosa value in force, to draw one trade against
+
+
 def _thin(eq: list[tuple[date, float]]) -> list[tuple[date, float]]:
     step = max(-(-len(eq) // MAX_POINTS), 1)
     return eq[::step] + ([eq[-1]] if eq and (len(eq) - 1) % step else [])
@@ -133,3 +147,11 @@ def sweep(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = No
                         annualised=r.full.annualised, max_drawdown=r.full.max_drawdown, trades=len(r.full.trades),
                         first_return=r.first.total_return, last_return=r.last.total_return) for r in o.rows]
     return SweepOut(years=o.years, split=o.split, benchmark_return=o.benchmark[0], benchmark_first=o.benchmark[1], benchmark_last=o.benchmark[2], rows=rows)
+
+
+@router.get("/portfolio-backtest/walk/{ticker}", response_model=WalkOut)
+def walk(svc: Svc, ticker: Ticker, years: Annotated[int, Query()] = 5) -> WalkOut:
+    """Price and value of one stock already in the backtest (empty if it has not been loaded)."""
+    pts = [WalkPointOut(date=d, close=c, bear=b, value=v, bull=u) for d, c, b, v, u in svc.stock_walk(ticker, years if years in HORIZONS else 5)]
+    step = max(-(-len(pts) // MAX_POINTS), 1)
+    return WalkOut(ticker=ticker.upper(), points=pts[::step] + ([pts[-1]] if pts and (len(pts) - 1) % step else []))

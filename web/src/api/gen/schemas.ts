@@ -249,9 +249,9 @@ export const ValuationFileExport = z.object({ "assumptions": z.union([Assumption
 export type ValuationFileExport = z.infer<typeof ValuationFileExport>
 export const ValuationRequest = z.object({ "assumptions": z.union([Assumptions, RIAssumptions]) })
 export type ValuationRequest = z.infer<typeof ValuationRequest>
-export const WalkPointOut = z.object({ "date": z.string(), "close": z.number(), "value": z.number() })
-export type WalkPointOut = z.infer<typeof WalkPointOut>
-export const ValueBacktestOut = z.object({ "ticker": z.string(), "reason": z.nullable(z.string()), "grid": z.array(ResultOut), "benchmark": z.nullable(ResultOut), "selected": z.nullable(ResultOut), "walk": z.array(WalkPointOut), "method": z.string() })
+export const app__api__value_backtest__WalkPointOut = z.object({ "date": z.string(), "close": z.number(), "value": z.number() })
+export type app__api__value_backtest__WalkPointOut = z.infer<typeof app__api__value_backtest__WalkPointOut>
+export const ValueBacktestOut = z.object({ "ticker": z.string(), "reason": z.nullable(z.string()), "grid": z.array(ResultOut), "benchmark": z.nullable(ResultOut), "selected": z.nullable(ResultOut), "walk": z.array(app__api__value_backtest__WalkPointOut), "method": z.string() })
 export type ValueBacktestOut = z.infer<typeof ValueBacktestOut>
 export const ValuePointOut = z.object({ "date": z.string(), "price": z.number(), "bear": z.number(), "base": z.number(), "bull": z.number(), "blended": z.number() })
 export type ValuePointOut = z.infer<typeof ValuePointOut>
@@ -261,6 +261,10 @@ export const VerdictThresholds = z.object({ "mos_undervalued": z.number(), "mos_
 export type VerdictThresholds = z.infer<typeof VerdictThresholds>
 export const VerdictThresholdsOut = z.object({ "mos_undervalued": z.number(), "mos_overvalued": z.number(), "is_default": z.boolean(), "default_mos_undervalued": z.number(), "default_mos_overvalued": z.number() })
 export type VerdictThresholdsOut = z.infer<typeof VerdictThresholdsOut>
+export const app__api__portfolio_backtest__WalkPointOut = z.object({ "date": z.string(), "close": z.number(), "bear": z.number(), "value": z.number(), "bull": z.number() })
+export type app__api__portfolio_backtest__WalkPointOut = z.infer<typeof app__api__portfolio_backtest__WalkPointOut>
+export const WalkOut = z.object({ "ticker": z.string(), "points": z.array(app__api__portfolio_backtest__WalkPointOut) })
+export type WalkOut = z.infer<typeof WalkOut>
 export const WatchRowOut = z.object({ "ticker": z.string(), "name": z.nullable(z.string()), "price": z.nullable(z.number()), "value": z.nullable(z.number()), "margin_of_safety": z.nullable(z.number()), "latest_filing": z.nullable(z.string()), "seen_filing": z.nullable(z.string()), "new_filing": z.boolean(), "added_at": z.string(), "last_snapshot_at": z.nullable(z.string()), "last_snapshot_value": z.nullable(z.number()), "error": z.nullable(z.string()), "red_flags": z.array(RedFlagOut) })
 export type WatchRowOut = z.infer<typeof WatchRowOut>
 export const WatchlistOut = z.object({ "rows": z.array(WatchRowOut), "theses": z.int(), "kept_current": z.int() })
@@ -369,6 +373,9 @@ export type PortfolioBacktestResponse = z.infer<typeof portfolioBacktestResponse
 /** GET /api/portfolio-backtest/sweep */
 export const sweepResponse = z.nullable(SweepOut)
 export type SweepResponse = z.infer<typeof sweepResponse>
+/** GET /api/portfolio-backtest/walk/{ticker} */
+export const walkResponse = WalkOut
+export type WalkResponse = z.infer<typeof walkResponse>
 /** GET /api/ready */
 export const readyResponse = Readiness
 export type ReadyResponse = z.infer<typeof readyResponse>

@@ -6,7 +6,7 @@ import { useMedia } from './media'
 import { useDragging, useSettled } from './drag'
 import { useCoalesced } from './live'
 import { buildSearch, parseSearch, type Origin, type Rec } from './urlstate'
-import { getBaseRates, getCompany, getFinancials, getProvenance, getValueHistory, getValueBacktest, getPortfolioBacktest, getSweep, type PortfolioParams, getQuality, getQualityPeers, getRelative, getRoic, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
+import { getBaseRates, getCompany, getFinancials, getProvenance, getValueHistory, getValueBacktest, getPortfolioBacktest, getSweep, getTradeWalk, type PortfolioParams, getQuality, getQualityPeers, getRelative, getRoic, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
 import type { Assumptions, AxisSpec, RIAssumptions, SensParam } from './api/types'
 
 export function useDebouncedValue<T>(value: T, ms: number): T {
@@ -203,3 +203,7 @@ export const usePortfolioBacktest = (p: PortfolioParams) =>
 /** Every slots x ranking x threshold combination over one window; opt-in, since it runs the portfolio ~300 times. */
 export const useSweep = (p: PortfolioParams, years: number, enabled: boolean) =>
   useQuery({ queryKey: ['portfolio-sweep', p.tickers, p.scope, p.invert, p.sectorCap, years], queryFn: ({ signal }) => getSweep(p, years, signal), enabled, staleTime: 300e3, retry: false })
+
+/** Price and Mosa value of one stock in the backtest, to draw a single trade against. */
+export const useTradeWalk = (ticker: string | null, years: number) =>
+  useQuery({ queryKey: ['portfolio-walk', ticker, years], queryFn: ({ signal }) => getTradeWalk(ticker!, years, signal), enabled: !!ticker, staleTime: 300e3, retry: false })

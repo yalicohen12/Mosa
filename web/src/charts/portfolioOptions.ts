@@ -1,8 +1,8 @@
 // Portfolio-backtest chart builders (pure): growth lines, per-trade returns, and the settings grid.
-import type { PortfolioBacktest, Sweep } from '../api/types'
-import { fmtSignedPct } from '../format'
+import type { PortfolioBacktest, Sweep, TradeWalk } from '../api/types'
+import { fmtSignedPct, fmtUsd } from '../format'
 import type { ChartTheme } from '../theme'
-import { axisText, categoryAxis, FONT, onColor, tooltip, valueAxis } from './kit'
+import { axisText, categoryAxis, fmtAxisUsd, FONT, onColor, tooltip, valueAxis } from './kit'
 import type { TradeRow } from '../portfolioStats'
 
 type H = PortfolioBacktest['horizons'][number]
@@ -63,5 +63,47 @@ export function sweepHeatmapOption({ t, rows, benchmark, compact }: { t: ChartTh
     yAxis: { ...categoryAxis(t, buys.map(pct0)), name: 'Buy below by', nameLocation: 'middle', nameGap: compact ? 36 : 44, nameTextStyle: axisText(t, 11), inverse: true },
     visualMap: { type: 'piecewise', show: false, dimension: 2, pieces: [{ gte: 0, color: t['heat-under'] }, { lt: 0, color: t['heat-over'] }] },
     series: [{ type: 'heatmap', data, itemStyle: { borderColor: t.surface, borderWidth: 2 } }],
+  }
+}
+
+export const tradeId = (r: Pick<TradeRow, 'ticker' | 'buy'>) => `${r.ticker} ${r.buy}`
+
+/** Every position as a bar from buy to sell (an open one runs to `end`): blue = made money, orange = lost it, faded = still held. */
+export function timelineOption({ t, rows, end, sel, compact }: { t: ChartTheme; rows: TradeRow[]; end: string; sel: string | null; compact: boolean }) {
+  const rs = [...rows].sort((a, b) => (a.buy < b.buy ? -1 : 1))
+  return {
+    animation: false, textStyle: { fontFamily: FONT },
+    grid: { left: compact ? 48 : 58, right: 12, top: 6, bottom: 22 },
+    tooltip: tooltip(t, { trigger: 'item', formatter: (p: { seriesIndex: number }) => { const r = rs[p.seriesIndex]; return `<b>${r.ticker}</b> ${r.sector}<br/>${r.buy} to ${r.open ? 'now (still held)' : r.sell}, ${r.days} days<br/>${r.ret == null ? '' : fmtSignedPct(r.ret, 1)}` } }),
+    xAxis: { type: 'time', min: rs.length ? rs[0].buy : undefined, max: end, axisLabel: { ...axisText(t), hideOverlap: true }, axisLine: { lineStyle: { color: t.border } }, splitLine: { show: true, lineStyle: { color: t.border, opacity: 0.4 } } },
+    yAxis: { type: 'value', inverse: true, min: -0.5, max: Math.max(rs.length - 0.5, 0.5), interval: 1, axisTick: { show: false }, axisLine: { show: false }, splitLine: { show: false }, axisLabel: { ...axisText(t, 10), formatter: (v: number) => rs[v]?.ticker ?? '' } },
+    series: rs.map((r, i) => {
+      const on = sel === tradeId(r), color = r.ret == null ? t.muted : r.ret >= 0 ? t.under : t.over
+      return { type: 'line', name: tradeId(r), data: [[r.buy, i], [r.sell ?? end, i]], symbol: 'none', z: on ? 5 : 2, lineStyle: { width: on ? 11 : 6, color, opacity: r.open ? 0.55 : 1, cap: 'butt' }, itemStyle: { color } }
+    }),
+  }
+}
+
+/** One stock's price against Mosa's value (and the bear/bull range) with every trade in it marked and the chosen one shaded. */
+export function tradeDetailOption({ t, walk, rows, sel, end, compact }: { t: ChartTheme; walk: TradeWalk['points']; rows: TradeRow[]; sel: string | null; end: string; compact: boolean }) {
+  const px = (k: 'close' | 'bear' | 'value' | 'bull') => walk.map((w) => [w.date, w[k]])
+  const buys = rows.map((r) => [r.buy, r.buyPrice]), sells = rows.filter((r) => r.sell && r.sellPrice != null).map((r) => [r.sell!, r.sellPrice!])
+  const chosen = rows.find((r) => sel === tradeId(r))
+  const dot = (data: (string | number)[][], color: string, symbol: string, name: string) => ({ type: 'scatter', name, data, symbol, symbolSize: compact ? 10 : 13, itemStyle: { color, borderColor: t.surface, borderWidth: 1 }, z: 6 })
+  return {
+    animation: false, textStyle: { fontFamily: FONT },
+    grid: { left: compact ? 44 : 52, right: 12, top: 28, bottom: 24 },
+    legend: { top: 0, data: ['Price', 'Mosa value', 'Bear / bull', 'Bought', 'Sold'], textStyle: axisText(t, 12), itemWidth: 16 },
+    tooltip: tooltip(t, { trigger: 'axis', axisPointer: { type: 'line' }, formatter: (p: { dataIndex: number; seriesType: string }[]) => { const w = walk[p.find((x) => x.seriesType === 'line')?.dataIndex ?? 0]; return w ? `${w.date}<br/>Price <b>${fmtUsd(w.close)}</b><br/>Mosa value ${fmtUsd(w.value, 0)} (price ${fmtSignedPct(w.close / w.value - 1, 0)})<br/><span style="color:${t.muted}">bear ${fmtUsd(w.bear, 0)} · bull ${fmtUsd(w.bull, 0)}</span>` : '' } }),
+    xAxis: { type: 'time', axisLabel: { ...axisText(t), hideOverlap: true }, axisLine: { lineStyle: { color: t.border } }, splitLine: { show: false } },
+    yAxis: valueAxis(t, fmtAxisUsd, { scale: true }),
+    series: [
+      { type: 'line', name: 'Price', data: px('close'), showSymbol: false, lineStyle: { color: t.text, width: 1.5 }, z: 3,
+        markArea: chosen ? { silent: true, itemStyle: { color: t.accent, opacity: 0.12 }, data: [[{ xAxis: chosen.buy }, { xAxis: chosen.sell ?? end }]] } : undefined },
+      { type: 'line', name: 'Mosa value', data: px('value'), step: 'end', showSymbol: false, lineStyle: { color: t.accent, width: 1.8, type: 'dashed' }, z: 2 },
+      { type: 'line', name: 'Bear / bull', data: px('bear'), step: 'end', showSymbol: false, lineStyle: { color: t.muted, width: 1, type: 'dotted' }, z: 1 },
+      { type: 'line', name: 'Bull', data: px('bull'), step: 'end', showSymbol: false, lineStyle: { color: t.muted, width: 1, type: 'dotted' }, z: 1, tooltip: { show: false } },
+      dot(buys, t.under, 'triangle', 'Bought'), dot(sells, t.over, 'diamond', 'Sold'),
+    ],
   }
 }

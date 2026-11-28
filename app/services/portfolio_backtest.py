@@ -190,3 +190,12 @@ class PortfolioBacktestService:
         if not pending:  # a partial run would be cached as if it were complete
             self._sweeps[key] = out
         return out
+
+    def stock_walk(self, ticker: str, years: int) -> list[tuple[date, float, float, float, float]]:
+        """(date, close, bear, value, bull) for one already-loaded stock over the horizon, to draw a trade against its value.
+        A ticker that was never loaded gives []: nothing to draw."""
+        st = self._stocks.get(ticker.upper())
+        if st is None:
+            return []
+        start = self._start(years)
+        return [(d, r[0], r[2], r[3], r[4]) for d, r in sorted(st.rows.items()) if d >= start]

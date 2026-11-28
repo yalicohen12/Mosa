@@ -105,6 +105,7 @@ export type ValuePoint = G.ValuePointOut
 export type ValueBacktest = G.ValueBacktestOut
 export type PortfolioBacktest = G.PortfolioBacktestOut
 export type Sweep = G.SweepOut
+export type TradeWalk = G.WalkOut
 /** Value per share traced to us-gaap tags and EDGAR filings (GET /api/companies/{t}/provenance, #107, ADR 030). */
 export type Provenance = G.Provenance
 export type ProvNode = G.ProvNode

@@ -171,3 +171,30 @@ def test_scope_reaches_the_api():
         assert len(cl.get("/api/portfolio-backtest/sweep?years=1&scope=sp500").json()["rows"]) == 96
     finally:
         app.dependency_overrides.pop(get_container, None)
+
+
+def test_stock_walk_gives_price_and_value_for_one_ticker_over_a_horizon():
+    s = svc()
+    s.get(["CHEAP"], Policy(slots=1))  # loads it
+    pts = s.stock_walk("cheap", years=1)
+    assert pts[0][0] >= TODAY.replace(year=TODAY.year - 1) - timedelta(days=1) and pts[-1][0] == START + timedelta(days=399)
+    assert pts[0][1:] == (70, 80.0, 100.0, 120.0)  # close, bear, value, bull
+    assert s.stock_walk("NOPE", years=1) == []  # never loaded: nothing to draw, not an error
+
+
+def test_walk_endpoint():
+    from fastapi.testclient import TestClient
+
+    from app.container import build_container, get_container
+    from app.main import app
+
+    c = build_container()
+    c.portfolio = svc()
+    c.portfolio.get(["CHEAP"], Policy(slots=1))
+    app.dependency_overrides[get_container] = lambda: c
+    try:
+        r = TestClient(app).get("/api/portfolio-backtest/walk/CHEAP?years=1").json()
+        assert r["ticker"] == "CHEAP" and r["points"][0] == {"date": r["points"][0]["date"], "close": 70, "bear": 80.0, "value": 100.0, "bull": 120.0}
+        assert len(r["points"]) <= 262
+    finally:
+        app.dependency_overrides.pop(get_container, None)

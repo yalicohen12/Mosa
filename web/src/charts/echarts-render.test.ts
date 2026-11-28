@@ -1,8 +1,8 @@
 // Renders option builders through real ECharts (SSR, SVG renderer) so ECharts' own development checks run in CI.
 // The app's chart hook is stubbed in jsdom (test/setup.ts), which is how a heatmap series without a visualMap shipped:
 // ECharts' dev build throws "Heatmap must use with visualMap" and the DCF tab crashed in development.
-import { HeatmapChart, LineChart, ScatterChart } from 'echarts/charts'
-import { GridComponent, TooltipComponent, VisualMapComponent } from 'echarts/components'
+import { BarChart, HeatmapChart, LineChart, ScatterChart } from 'echarts/charts'
+import { GridComponent, LegendComponent, MarkAreaComponent, TooltipComponent, VisualMapComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
 import { SVGRenderer } from 'echarts/renderers'
 import { describe, expect, it } from 'vitest'
@@ -10,10 +10,10 @@ import sens from '../fixtures/sensitivity.json'
 import type { SensitivityGrid } from '../api/types'
 import { backtestHeatmapOption, backtestWalkOption } from './backtestOptions'
 import { heatmapOption } from './options'
-import { equityOption, sweepHeatmapOption, tradeBarsOption } from './portfolioOptions'
+import { equityOption, sweepHeatmapOption, timelineOption, tradeBarsOption, tradeDetailOption } from './portfolioOptions'
 import type { ChartTheme } from '../theme'
 
-echarts.use([HeatmapChart, LineChart, ScatterChart, GridComponent, TooltipComponent, VisualMapComponent, SVGRenderer])
+echarts.use([HeatmapChart, LineChart, ScatterChart, BarChart, GridComponent, LegendComponent, MarkAreaComponent, TooltipComponent, VisualMapComponent, SVGRenderer])
 
 const t = new Proxy({}, { get: () => '#888888' }) as ChartTheme
 
@@ -58,5 +58,18 @@ describe('real ECharts render', () => {
     const heat = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: 240 })
     expect(() => heat.setOption(sweepHeatmapOption({ t, rows: [c(0, 0, 0.5), c(0, 0.1, 0.1), c(0.1, 0, 0.3), c(0.1, 0.1, 0.2)], benchmark: 0.25, compact: false }))).not.toThrow()
     heat.dispose()
+  })
+
+  it('trade timeline and the single-trade price chart render without throwing', () => {
+    const row = (ticker: string, buy: string, sell: string | null, ret: number | null) => ({ ticker, sector: 'Tech', buy, sell, buyPrice: 10, sellPrice: sell ? 12 : null, ret, days: 30, open: !sell })
+    const rows = [row('A', '2024-01-01', '2024-03-01', 0.2), row('B', '2024-02-01', null, -0.1), row('A', '2024-05-01', null, null)]
+    const tl = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: 200 })
+    expect(() => tl.setOption(timelineOption({ t, rows, end: '2024-06-01', sel: 'A 2024-01-01', compact: false }))).not.toThrow()
+    expect(tl.renderToSVGString()).toContain('<svg')
+    tl.dispose()
+    const walk = [{ date: '2024-01-01', close: 10, bear: 8, value: 14, bull: 18 }, { date: '2024-03-01', close: 12, bear: 8, value: 14, bull: 18 }, { date: '2024-06-01', close: 9, bear: 8, value: 12, bull: 16 }]
+    const d = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: 280 })
+    expect(() => d.setOption(tradeDetailOption({ t, walk, rows: rows.filter((r) => r.ticker === 'A'), sel: 'A 2024-01-01', end: '2024-06-01', compact: false }))).not.toThrow()
+    d.dispose()
   })
 })

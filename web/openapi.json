@@ -7084,7 +7084,7 @@
           },
           "walk": {
             "items": {
-              "$ref": "#/components/schemas/WalkPointOut"
+              "$ref": "#/components/schemas/app__api__value_backtest__WalkPointOut"
             },
             "title": "Walk",
             "type": "array"
@@ -7233,28 +7233,25 @@
         "title": "VerdictThresholdsOut",
         "type": "object"
       },
-      "WalkPointOut": {
+      "WalkOut": {
         "properties": {
-          "close": {
-            "title": "Close",
-            "type": "number"
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/app__api__portfolio_backtest__WalkPointOut"
+            },
+            "title": "Points",
+            "type": "array"
           },
-          "date": {
-            "format": "date",
-            "title": "Date",
+          "ticker": {
+            "title": "Ticker",
             "type": "string"
-          },
-          "value": {
-            "title": "Value",
-            "type": "number"
           }
         },
         "required": [
-          "date",
-          "close",
-          "value"
+          "ticker",
+          "points"
         ],
-        "title": "WalkPointOut",
+        "title": "WalkOut",
         "type": "object"
       },
       "WatchRowOut": {
@@ -7488,6 +7485,40 @@
         "title": "TradeOut",
         "type": "object"
       },
+      "app__api__portfolio_backtest__WalkPointOut": {
+        "properties": {
+          "bear": {
+            "title": "Bear",
+            "type": "number"
+          },
+          "bull": {
+            "title": "Bull",
+            "type": "number"
+          },
+          "close": {
+            "title": "Close",
+            "type": "number"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "close",
+          "bear",
+          "value",
+          "bull"
+        ],
+        "title": "WalkPointOut",
+        "type": "object"
+      },
       "app__api__value_backtest__TradeOut": {
         "properties": {
           "buy_date": {
@@ -7535,6 +7566,30 @@
           "open"
         ],
         "title": "TradeOut",
+        "type": "object"
+      },
+      "app__api__value_backtest__WalkPointOut": {
+        "properties": {
+          "close": {
+            "title": "Close",
+            "type": "number"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "close",
+          "value"
+        ],
+        "title": "WalkPointOut",
         "type": "object"
       }
     }
@@ -9488,6 +9543,60 @@
           }
         },
         "summary": "Sweep",
+        "tags": [
+          "portfolio-backtest"
+        ]
+      }
+    },
+    "/api/portfolio-backtest/walk/{ticker}": {
+      "get": {
+        "description": "Price and value of one stock already in the backtest (empty if it has not been loaded).",
+        "operationId": "walk",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "years",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "title": "Years",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Walk",
         "tags": [
           "portfolio-backtest"
         ]

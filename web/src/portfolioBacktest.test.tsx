@@ -4,8 +4,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import fixture from './fixtures/portfolio-backtest.json'
 import { PortfolioBacktest } from './components/PortfolioBacktest'
 
-const api = vi.hoisted(() => ({ get: vi.fn() }))
-vi.mock('./api/client', async (orig) => ({ ...(await orig<typeof import('./api/client')>()), getPortfolioBacktest: api.get, getSweep: vi.fn(async () => null) }))
+const api = vi.hoisted(() => ({ get: vi.fn(), walk: vi.fn() }))
+vi.mock('./api/client', async (orig) => ({ ...(await orig<typeof import('./api/client')>()), getPortfolioBacktest: api.get, getSweep: vi.fn(async () => null), getTradeWalk: api.walk }))
 // the charts are not what is tested here (echarts-render.test.ts renders them for real)
 vi.mock('./theme', async (orig) => ({ ...(await orig<typeof import('./theme')>()), useEChart: () => undefined, useChartTheme: () => new Proxy({}, { get: () => '#888' }) }))
 
@@ -13,7 +13,7 @@ beforeAll(() => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia
 })
-afterEach(() => { cleanup(); api.get.mockReset() })
+afterEach(() => { cleanup(); api.get.mockReset(); api.walk.mockReset() })
 
 const renderIt = () => render(<QueryClientProvider client={new QueryClient()}><PortfolioBacktest /></QueryClientProvider>)
 
@@ -60,5 +60,19 @@ describe('scope and the mirrored rule', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }))
     await waitFor(() => expect(api.get).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'nasdaq100', invert: true }), expect.anything()))
     expect(await screen.findByText(/mirror image of the real rule/)).toBeTruthy()
+  })
+})
+
+describe('trade breakdown', () => {
+  it('shows the latest trade by default and switches when another row is clicked', async () => {
+    const tr = (ticker: string, buy: string, sell: string) => ({ ticker, buy_date: buy, buy_price: 10, sell_date: sell, sell_price: 12, open: false, mark: null })
+    const f = { ...fixture, sectors: { AAPL: 'Technology', KO: 'Consumer Defensive' }, horizons: fixture.horizons.map((h) => ({ ...h, portfolio: { ...h.portfolio, trades: [tr('AAPL', '2024-01-01', '2024-05-01'), tr('KO', '2024-03-01', '2024-09-01')] } })) }
+    api.get.mockResolvedValue(f)
+    api.walk.mockResolvedValue({ ticker: 'X', points: [] })
+    renderIt()
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('KO', 5, expect.anything())) // the later buy, on the default 5-year view
+    const row = (await screen.findAllByText('AAPL')).map((e) => e.closest('tr')).find((tr) => tr?.className.includes('cursor-pointer'))!
+    fireEvent.click(row)
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('AAPL', 5, expect.anything()))
   })
 })

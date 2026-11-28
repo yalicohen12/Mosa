@@ -1,4 +1,4 @@
-import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Provenance, ValueHistory, ValueBacktest, PortfolioBacktest, Sweep, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
+import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Provenance, ValueHistory, ValueBacktest, PortfolioBacktest, Sweep, TradeWalk, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
 
 import * as S from './gen/schemas'
 
@@ -518,4 +518,9 @@ export async function getSweep(p: PortfolioParams, years: number, signal?: Abort
   if (p.sectorCap) q.set('sector_cap', String(p.sectorCap))
   if (p.invert) q.set('invert', 'true')
   return req(`/api/portfolio-backtest/sweep?${q}`, S.sweepResponse, { signal })
+}
+
+export async function getTradeWalk(ticker: string, years: number, signal?: AbortSignal): Promise<TradeWalk> {
+  if (FIX) return { ticker, points: [] }
+  return req(`/api/portfolio-backtest/walk/${encodeURIComponent(ticker)}?years=${years}`, S.walkResponse, { signal })
 }

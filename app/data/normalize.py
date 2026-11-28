@@ -70,7 +70,7 @@ INST = {
     "equity_method_inv": ["EquityMethodInvestments"],
     # stakes without a market price (measurement alternative): by definition not equity-method and not marketable securities
     "equity_nonmarketable": ["EquitySecuritiesWithoutReadilyDeterminableFairValueAmount"],
-    "debt_sec_outside": ["AvailableForSaleSecuritiesDebtSecurities"],  # read only for overrides.DEBT_SECURITIES_OUTSIDE_CASH
+    "debt_sec_outside": ["AvailableForSaleSecuritiesDebtSecurities"],  # read only as overrides.DEBT_SECURITIES_OUTSIDE_CASH allows
     # pension and retiree-medical obligations as recognised on the balance sheet (noncurrent), net of overfunded plan assets
     "pension_liab_all": ["PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent",
                          "PensionAndOtherPostretirementAndPostemploymentBenefitPlansLiabilitiesNoncurrent"],
@@ -246,8 +246,8 @@ def _flow_sources(rows: dict[str, list[Row]], inc: IncomeStmt, cf: CashFlow) -> 
 
 
 class _Ctx:
-    def __init__(self, facts: dict, debt_securities_outside_cash: bool = False):
-        self.debt_securities_outside_cash = debt_securities_outside_cash
+    def __init__(self, facts: dict, debt_securities_since: date | None = None):
+        self.debt_securities_since = debt_securities_since
         self.idx = build_index(facts)
         self.flags: list[Flag] = []
         self.tags_used: dict[str, str] = {}
@@ -360,7 +360,7 @@ class _Ctx:
             pen = None if fs is None else -fs
         else:
             pen = (pl or 0.0) - (pa or 0.0)
-        extra = ("equity_nonmarketable", "debt_sec_outside") if self.debt_securities_outside_cash else ("equity_nonmarketable",)
+        extra = ("equity_nonmarketable", "debt_sec_outside") if self.debt_securities_since and end >= self.debt_securities_since else ("equity_nonmarketable",)
         bs = BalanceSheet(other_investments=total(*extra), cash=first_of("cash"), short_term_investments=first_of("short_term_investments"), long_term_securities=first_of("long_term_securities"),
                           debt_current=dc, debt_noncurrent=dnc, finance_leases=fl, operating_leases=ol,
                           total_assets=g("total_assets"), total_liabilities=tl, equity=eq, nci=nci,
@@ -718,7 +718,7 @@ def normalize(facts: dict, *, ticker: str, cik: int, sic: int | None = None, nam
     if "us-gaap" not in facts.get("facts", {}):
         raise NoFinancials(f"{ticker}: no us-gaap facts (foreign filer?)")
     today = today or date.today()
-    ctx = _Ctx(facts, ticker.upper() in DEBT_SECURITIES_OUTSIDE_CASH)
+    ctx = _Ctx(facts, DEBT_SECURITIES_OUTSIDE_CASH.get(ticker.upper()))
     flags = ctx.flags
     sm = sector_model(sic)
     if "Assets" not in ctx.idx and not any(t in ctx.idx for t in DUR["revenue"]):

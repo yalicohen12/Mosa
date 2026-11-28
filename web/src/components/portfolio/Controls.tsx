@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { PortfolioParams, Scope } from '../../api/client'
+import type { PortfolioParams, Scope, Universe } from '../../api/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -21,6 +21,8 @@ const small = 'h-8 w-[4.5rem] text-right'
 /** What to test (market or tickers) and the rule. Edits stay a draft until Run, so nothing recomputes mid-typing. */
 const SCOPES: [Scope, string][] = [['all', 'Whole list'], ['sp500', 'S&P 500 only'], ['nasdaq100', 'Nasdaq 100 only'], ['both', 'S&P 500 or Nasdaq 100']]
 
+const UNIVERSES: [Universe, string][] = [['unfiltered', 'Reliable today (no value filter)'], ['filtered', 'Reliable, value history within 0.5x-2x of today'], ['preregistered', 'Largest by 2015 revenue, chosen in advance']]
+
 export function Controls({ p, scopes, onChange, today }: { p: PortfolioParams; scopes?: Record<string, number>; onChange: (p: PortfolioParams) => void; today?: boolean }) {
   const [d, setD] = useState(p)
   useEffect(() => setD(p), [p]) // a result clicked in "Compare settings" fills the form
@@ -35,6 +37,11 @@ export function Controls({ p, scopes, onChange, today }: { p: PortfolioParams; s
             {SCOPES.map(([v, label]) => <option key={v} value={v}>{label}{scopes?.[v] != null ? ` (${scopes[v]})` : ''}</option>)}
           </select>
         </label>
+        {!today && <label className="flex flex-col gap-1 text-sm">Company list
+          <select aria-label="Company list" className="h-8 rounded-md border bg-background px-2 text-sm disabled:opacity-50" value={d.universe} disabled={!!d.tickers.trim()} onChange={(e) => set({ universe: e.currentTarget.value as Universe })}>
+            {UNIVERSES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+        </label>}
         <Input aria-label="Tickers" className="h-8" placeholder="or type tickers: AAPL, KO, XOM" value={d.tickers} onChange={(e) => set({ tickers: e.currentTarget.value })} />
       </div>
       <div className="flex flex-col gap-2.5">

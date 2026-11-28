@@ -5,6 +5,7 @@ ValueHistoryService; a request only uses tickers that are ready and reports the 
 poll. "Market" is the reliable-ticker universe file (app/backtest/market_universe.csv).
 """
 import csv
+import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -22,15 +23,30 @@ INDICES = {"SPY": "S&P 500", "RSP": "S&P 500 equal weight", "QQQ": "Nasdaq 100"}
 PLACEBO_RUNS = 200
 SWEEP_SLOTS = (5, 10, 20)
 SWEEP_RANKS = (0.0, 1.0)
-TRAIN_SHARE = 0.6
+EARLY_SHARE = 0.6  # the sweep's first part of the window. NOT a training set: nothing is fitted on it; both parts use the same companies and the same value model
+SWEEP_SIZE = len(SWEEP_SLOTS) * len(SWEEP_RANKS) * len(LEVELS) ** 2  # settings tried on the same data
 UNIVERSE_FILE = Path(__file__).resolve().parents[1] / "backtest" / "market_universe.csv"
 MEMBERS_FILE = UNIVERSE_FILE.with_name("index_members.csv")
+UNFILTERED_FILE = UNIVERSE_FILE.with_name("market_universe_unfiltered.csv")
+PREREG_FILE = UNIVERSE_FILE.with_name("preregistered_universe.csv")
+META_FILE = UNIVERSE_FILE.with_name("market_universe_meta.json")
+# filtered: reliable today AND pit_over_live within 0.5x-2x (a hindsight filter); unfiltered: reliable today, no value-vs-live filter;
+# preregistered: largest by revenue in a fixed year before the window, no reliability filter (still only tickers that exist today, see scripts/make_preregistered_universe.py)
+UNIVERSES = ("unfiltered", "filtered", "preregistered")
+DEFAULT_UNIVERSE = "unfiltered"
 SCOPES = ("all", "sp500", "nasdaq100", "both")  # both = in either index
 
 
 def load_universe(path: Path = UNIVERSE_FILE) -> dict[str, str]:
     with open(path, newline="") as f:
         return {r["ticker"]: r["sector"] for r in csv.DictReader(f)}
+
+
+def load_universes(universe: dict[str, str] | None = None) -> dict[str, dict[str, str]]:
+    """mode -> {ticker: sector}. An injected universe stands in for every mode (tests)."""
+    if universe is not None:
+        return {m: universe for m in UNIVERSES}
+    return {"filtered": load_universe(), "unfiltered": load_universe(UNFILTERED_FILE), "preregistered": load_universe(PREREG_FILE)}
 
 
 def load_members(path: Path = MEMBERS_FILE) -> dict[str, tuple[bool, bool]]:
@@ -56,6 +72,8 @@ class PortfolioBacktest:
     horizons: list[HorizonResult] = field(default_factory=list)
     sectors: dict[str, str] = field(default_factory=dict)
     scopes: dict[str, int] = field(default_factory=dict)  # companies in the market list per scope
+    universe: dict = field(default_factory=dict)  # which list was used and how many names each hindsight filter removed (universe_info)
+    delisted: dict[str, date] = field(default_factory=dict)  # used tickers whose last bar is well before the newest bar: ticker -> last bar
 
 
 @dataclass(frozen=True)
@@ -108,7 +126,8 @@ class PortfolioBacktestService:
     def __init__(self, history: ValueHistoryService, market: MarketData, *, universe: dict[str, str] | None = None,
                  today=date.today, background: bool = True, members: dict[str, tuple[bool, bool]] | None = None):
         self._history, self._market, self._today = history, market, today
-        self._universe = load_universe() if universe is None else universe
+        self._universes = load_universes(universe)
+        self._sectors = {t: sec for u in self._universes.values() for t, sec in u.items()}
         self._background = background
         self._members = load_members() if members is None else members
         self._stocks: dict[str, Stock] = {}
@@ -128,7 +147,7 @@ class PortfolioBacktestService:
                 self._skipped[t] = h.reason or "no value history"
                 return
             bars = self._market.prices(t).bars
-            self._stocks[t] = Stock(t, self._universe.get(t, "Unknown"), [(b.date, b.close, b.adj_close) for b in bars],
+            self._stocks[t] = Stock(t, self._sectors.get(t, "Unknown"), [(b.date, b.close, b.adj_close) for b in bars],
                                     [(p.asof, p.bear, p.blended, p.bull) for p in h.points])
         except Exception as e:  # one broken ticker must not stop the rest (DataError, network)
             self._skipped[t] = f"{type(e).__name__}: {e}"[:200]
@@ -143,18 +162,34 @@ class PortfolioBacktestService:
             self._pool = ThreadPoolExecutor(max_workers=2)  # ponytail: two workers keep us under the SEC and Yahoo rate limits
         self._pool.submit(self._build, t)
 
+    def universe_info(self, mode: str, scope: str = "all") -> dict:
+        """The list in use and what the steps before it removed. Every step is a hindsight filter: today's tickers only,
+        rated reliable today, and (filtered mode) value history within 0.5x-2x of the live value."""
+        u = self._universes[mode]
+        info = {"mode": mode, "size": len(u), "scope": scope, "removed_by_scope": len(u) - sum(self._in_scope(t, scope) for t in u),
+                "sizes": {k: len(v) for k, v in self._universes.items()}}
+        try:
+            meta = json.loads(META_FILE.read_text())
+        except (OSError, ValueError):
+            meta = {}
+        if mode in ("filtered", "unfiltered") and meta:  # counts from the report the lists were built from
+            info.update(candidates=meta["candidates"], removed_not_reliable_fcff=meta["removed_not_reliable_fcff"])
+            if mode == "filtered":
+                info["removed_pit_over_live"] = meta["removed_pit_over_live"]
+        return info
+
     def _in_scope(self, t: str, scope: str) -> bool:
         sp, nq = self._members.get(t, (False, False))
         return {"all": True, "sp500": sp, "nasdaq100": nq, "both": sp or nq}[scope]
 
-    def scope_sizes(self) -> dict[str, int]:
-        return {k: sum(self._in_scope(t, k) for t in self._universe) for k in SCOPES}
+    def scope_sizes(self, mode: str = DEFAULT_UNIVERSE) -> dict[str, int]:
+        return {k: sum(self._in_scope(t, k) for t in self._universes[mode]) for k in SCOPES}
 
-    def _stocks_for(self, tickers: list[str] | None, scope: str = "all") -> tuple[list[Stock], dict[str, str], list[str]]:
+    def _stocks_for(self, tickers: list[str] | None, scope: str = "all", universe: str = DEFAULT_UNIVERSE) -> tuple[list[Stock], dict[str, str], list[str]]:
         if self._today() != self._day:  # a new day: histories and prices are stale
             self._stocks.clear(), self._skipped.clear(), self._index_days.clear(), self._sweeps.clear(), self._placebos.clear()
             self._day = self._today()
-        names = [t.upper() for t in tickers] if tickers else [t for t in self._universe if self._in_scope(t, scope)]
+        names = [t.upper() for t in tickers] if tickers else [t for t in self._universes[universe] if self._in_scope(t, scope)]
         for t in names:
             if t not in self._stocks and t not in self._skipped:
                 if self._background:
@@ -178,10 +213,11 @@ class PortfolioBacktestService:
                 return None
         return self._index_days[symbol]
 
-    def get(self, tickers: list[str] | None, policy: Policy, scope: str = "all") -> PortfolioBacktest:
-        stocks, skipped, pending = self._stocks_for(tickers, scope)
+    def get(self, tickers: list[str] | None, policy: Policy, scope: str = "all", universe: str = DEFAULT_UNIVERSE) -> PortfolioBacktest:
+        stocks, skipped, pending = self._stocks_for(tickers, scope, universe)
+        info = self.universe_info(universe, scope)
         if not stocks:
-            return PortfolioBacktest([], skipped, pending, scopes=self.scope_sizes())
+            return PortfolioBacktest([], skipped, pending, scopes=self.scope_sizes(universe), universe=info)
         m = Market(stocks)
         out = []
         for y in HORIZONS:
@@ -190,12 +226,12 @@ class PortfolioBacktestService:
             if p.equity:
                 idx = {k: hold_one(d, p.equity[0][0], p.equity[-1][0]) for k in INDICES if (d := self._index(k))}
                 out.append(HorizonResult(y, p.equity[0][0], p, b, idx))
-        return PortfolioBacktest([s.ticker for s in stocks], skipped, pending, out, {s.ticker: s.sector for s in stocks}, self.scope_sizes())
+        return PortfolioBacktest([s.ticker for s in stocks], skipped, pending, out, {s.ticker: s.sector for s in stocks}, self.scope_sizes(universe), info, m.delisted)
 
-    def today(self, tickers: list[str] | None, p: Policy, scope: str = "all", near: float = 0.05, max_near: int = 10) -> TodayPortfolio:
+    def today(self, tickers: list[str] | None, p: Policy, scope: str = "all", near: float = 0.05, max_near: int = 10, universe: str = DEFAULT_UNIVERSE) -> TodayPortfolio:
         """Day one: the backtest's entry rule applied to each stock's latest close and latest point-in-time value row
         (not a live re-valuation). Qualify: close <= value*(1-buy_below) and, if set, the value moved <= max_drift in a year."""
-        stocks, skipped, pending = self._stocks_for(tickers, scope)
+        stocks, skipped, pending = self._stocks_for(tickers, scope, universe)
         cands, almost, as_of = [], [], None
         for s in stocks:
             if not s.days or not s.values or s.values[-1][2] <= 0:
@@ -227,11 +263,12 @@ class PortfolioBacktestService:
         almost.sort(key=lambda x: -x[0].score)
         return TodayPortfolio(as_of, picks,
                               (misses + almost)[:max_near], sum(1 for s in stocks if s.values and s.days), len(cands), skipped, pending,
-                              {s.ticker: s.sector for s in stocks}, self.scope_sizes())
+                              {s.ticker: s.sector for s in stocks}, self.scope_sizes(universe))
 
-    def sweep(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all") -> Sweep | None:
-        """Every combination of slots, ranking and thresholds over the window, each also run on its first 60% and last 40%."""
-        stocks, _, pending = self._stocks_for(tickers, scope)
+    def sweep(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all", universe: str = DEFAULT_UNIVERSE) -> Sweep | None:
+        """Every combination of slots, ranking and thresholds over the window, each also run on its first 60% and last 40%.
+        All SWEEP_SIZE settings are tried on the same data and ranked by whole-window result, so the top rows are partly luck."""
+        stocks, _, pending = self._stocks_for(tickers, scope, universe)
         if not stocks:
             return None
         key = (tuple(s.ticker for s in stocks), years, policy.sector_cap, policy.invert, policy.cost, policy.max_drift)
@@ -242,7 +279,7 @@ class PortfolioBacktestService:
         days = m.window(start, None)
         if len(days) < 10:
             return None
-        split = days[int(len(days) * TRAIN_SHARE)]
+        split = days[int(len(days) * EARLY_SHARE)]
         after = next(d for d in days if d > split)
         rows = []
         for n in SWEEP_SLOTS:
@@ -258,11 +295,11 @@ class PortfolioBacktestService:
             self._sweeps[key] = out
         return out
 
-    def placebo(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all") -> tuple[float, list[float], float] | None:
+    def placebo(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all", universe: str = DEFAULT_UNIVERSE) -> tuple[float, list[float], float] | None:
         """(the rule's return, sorted returns of the same rule on PLACEBO_RUNS shuffled value signals, the dip-buying control's return).
         Shuffled: each company's value is another company's value/price ratio times its own price (see portfolio.shuffled), so
         only the information in the value is removed. Dip control: the company's own price three months earlier as its "value"."""
-        stocks, _, pending = self._stocks_for(tickers, scope)
+        stocks, _, pending = self._stocks_for(tickers, scope, universe)
         if len(stocks) < 2:
             return None
         key = (tuple(s.ticker for s in stocks), years, policy)

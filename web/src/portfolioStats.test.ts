@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { breakdown, tradeRows } from './portfolioStats'
 
-const t = (ticker: string, buy: string, bp: number, sell: string | null, sp: number | null, mark: number | null = null) => ({ ticker, buy_date: buy, buy_price: bp, sell_date: sell, sell_price: sp, open: sell === null, mark })
+const t = (ticker: string, buy: string, bp: number, sell: string | null, sp: number | null, mark: number | null = null) => ({ ticker, buy_date: buy, buy_price: bp, sell_date: sell, sell_price: sp, open: sell === null, mark, delisted: false })
 const trades = [t('A', '2024-01-01', 100, '2024-01-31', 120), t('B', '2024-02-01', 50, '2024-03-02', 40), t('A', '2024-04-01', 100, null, null, 110)]
 const sectors = { A: 'Tech', B: 'Energy' }
 

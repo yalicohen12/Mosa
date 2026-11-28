@@ -24,7 +24,7 @@ const COLS: Col<Pick>[] = [
 ]
 
 export function PortfolioToday() {
-  const [p, setP] = useState<PortfolioParams>({ tickers: '', scope: 'all', invert: false, slots: 10, buy: 0.2, sell: 0.2, conviction: 0, sectorCap: null, cost: 0, maxDrift: null })
+  const [p, setP] = useState<PortfolioParams>({ tickers: '', scope: 'all', universe: 'unfiltered', invert: false, slots: 10, buy: 0.2, sell: 0.2, conviction: 0, sectorCap: null, cost: 0, maxDrift: null })
   const q = usePortfolioToday(p)
   const r = q.data
   const skipped = r ? Object.keys(r.skipped).length : 0

@@ -174,3 +174,15 @@ def test_evaluate_blends_the_industry_beta_by_sic():
     m.industry = {"Computers/Peripherals": IndustryRow(name="Computers/Peripherals", unlevered_beta=2.5, operating_margin=0.1, ev_ebitda=12.0, pe=20.0)}
     with_ind = evaluate(CompanyData("SYN", 1, 3571, company_facts(), px), m, asof, mc_n=0)
     assert with_ind["wacc"] > plain["wacc"]  # a high industry beta pulls the discount rate up from the regression's
+
+
+def test_forward_return_separates_delisted_from_missing():
+    from app.backtest.pit import DELIST_RETURN, forward_return
+    s = PriceSeries(dates=[date(2020, 1, 2), date(2020, 6, 1)], close=[10, 5], adj_close=[10, 5])
+    end = date(2022, 1, 1)
+    r, st = forward_return(s, date(2020, 1, 2), date(2021, 1, 4), end)  # last bar 19 months before the data ends: stopped trading
+    assert st == "delisted" and r == pytest.approx((5 / 10) * (1 + DELIST_RETURN) - 1)
+    assert forward_return(s, date(2020, 1, 2), date(2023, 1, 1), end) == (None, "missing")  # horizon beyond the data: nobody has it
+    assert forward_return(s, date(2020, 1, 2), date(2020, 6, 3), end)[1] == "ok"
+    live = PriceSeries(dates=[date(2020, 1, 2), date(2021, 12, 30)], close=[10, 11], adj_close=[10, 11])  # still trading, just a gap
+    assert forward_return(live, date(2020, 1, 2), date(2021, 6, 1), end) == (None, "missing")

@@ -43,7 +43,7 @@ describe('real ECharts render', () => {
   })
 
   it('portfolio growth lines and the settings grid render without throwing', () => {
-    const st = (eq: [string, number][]) => ({ total_return: 0, annualised: 0, max_drawdown: 0, pct_invested: 0, avg_positions: 0, equity: eq, trades: [] })
+    const st = (eq: [string, number][]) => ({ total_return: 0, annualised: 0, max_drawdown: 0, pct_invested: 0, avg_positions: 0, equity: eq, trades: [], delisted: 0 })
     const eq = (a: number): [string, number][] => [['2024-01-01', 1], ['2024-06-01', a], ['2025-01-01', a * 1.1]]
     const h = { years: 1, start: '2024-01-01', portfolio: st(eq(1.1)), benchmark: st(eq(0.9)), indices: { SPY: st(eq(1.05)), QQQ: st(eq(1.2)) } }
     const line = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: 260 })

@@ -63,16 +63,21 @@ describe('scope and the mirrored rule', () => {
   })
 })
 
-describe('trade breakdown', () => {
-  it('shows the latest trade by default and switches when another row is clicked', async () => {
-    const tr = (ticker: string, buy: string, sell: string) => ({ ticker, buy_date: buy, buy_price: 10, sell_date: sell, sell_price: 12, open: false, mark: null })
-    const f = { ...fixture, sectors: { AAPL: 'Technology', KO: 'Consumer Defensive' }, horizons: fixture.horizons.map((h) => ({ ...h, portfolio: { ...h.portfolio, trades: [tr('AAPL', '2024-01-01', '2024-05-01'), tr('KO', '2024-03-01', '2024-09-01')] } })) }
-    api.get.mockResolvedValue(f)
+describe('trade explorer', () => {
+  const tr = (ticker: string, buy: string, sell: string, sp: number) => ({ ticker, buy_date: buy, buy_price: 10, sell_date: sell, sell_price: sp, open: false, mark: null })
+  const data = () => ({ ...fixture, sectors: { AAPL: 'Technology', MSFT: 'Technology', KO: 'Consumer Defensive' },
+    horizons: fixture.horizons.map((h) => ({ ...h, portfolio: { ...h.portfolio, trades: [tr('AAPL', '2024-01-01', '2024-05-01', 12), tr('MSFT', '2024-02-01', '2024-06-01', 13), tr('KO', '2024-03-01', '2024-09-01', 20)] } })) })
+
+  it('opens the best stock first, switches on click, and shows every stock of a clicked sector', async () => {
+    api.get.mockResolvedValue(data())
     api.walk.mockResolvedValue({ ticker: 'X', points: [] })
     renderIt()
-    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('KO', 5, expect.anything())) // the later buy, on the default 5-year view
-    const row = (await screen.findAllByText('AAPL')).map((e) => e.closest('tr')).find((tr) => tr?.className.includes('cursor-pointer'))!
-    fireEvent.click(row)
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('KO', 5, expect.anything())) // +100% beats +20% and +30%
+    fireEvent.click(screen.getByRole('button', { name: /AAPL/ }))
     await waitFor(() => expect(api.walk).toHaveBeenCalledWith('AAPL', 5, expect.anything()))
+    fireEvent.click(screen.getByRole('radio', { name: 'Sectors' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Technology/ }))
+    await waitFor(() => { expect(api.walk).toHaveBeenCalledWith('MSFT', 5, expect.anything()) })
+    expect(screen.getByText(/2 stocks traded/)).toBeTruthy()
   })
 })

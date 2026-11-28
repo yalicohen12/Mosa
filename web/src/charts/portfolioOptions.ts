@@ -35,19 +35,6 @@ export function equityOption({ t, h, invert = false, compact }: { t: ChartTheme;
   }
 }
 
-/** One bar per trade in the order they were bought: blue = made money, orange = lost it. */
-export function tradeBarsOption({ t, rows, compact }: { t: ChartTheme; rows: TradeRow[]; compact: boolean }) {
-  const rs = rows.filter((r) => r.ret != null).sort((a, b) => (a.buy < b.buy ? -1 : 1))
-  return {
-    animation: false, textStyle: { fontFamily: FONT },
-    grid: { left: compact ? 44 : 52, right: 8, top: 8, bottom: 24 },
-    tooltip: tooltip(t, { formatter: (p: { dataIndex: number }) => { const r = rs[p.dataIndex]; return `<b>${r.ticker}</b> ${r.sector}<br/>${r.buy} to ${r.open ? 'now (open)' : r.sell}, ${r.days} days<br/>${fmtSignedPct(r.ret, 1)}` } }),
-    xAxis: { ...categoryAxis(t, rs.map((r) => r.ticker)), axisLabel: { ...axisText(t, 10), interval: 0, rotate: 60, hideOverlap: true } },
-    yAxis: valueAxis(t, pctAxis),
-    series: [{ type: 'bar', data: rs.map((r) => ({ value: r.ret, itemStyle: { color: (r.ret ?? 0) >= 0 ? t.under : t.over, opacity: r.open ? 0.55 : 1 } })), barMaxWidth: 22 }],
-  }
-}
-
 /** Return of every buy/sell pair for one slots+ranking choice; colour says whether it beat holding the same companies. */
 export function sweepHeatmapOption({ t, rows, benchmark, compact }: { t: ChartTheme; rows: Sweep['rows']; benchmark: number; compact: boolean }) {
   const buys = [...new Set(rows.map((c) => c.buy_below))].sort((a, b) => a - b), sells = [...new Set(rows.map((c) => c.sell_above))].sort((a, b) => a - b)
@@ -68,41 +55,23 @@ export function sweepHeatmapOption({ t, rows, benchmark, compact }: { t: ChartTh
 
 export const tradeId = (r: Pick<TradeRow, 'ticker' | 'buy'>) => `${r.ticker} ${r.buy}`
 
-/** Every position as a bar from buy to sell (an open one runs to `end`): blue = made money, orange = lost it, faded = still held. */
-export function timelineOption({ t, rows, end, sel, compact }: { t: ChartTheme; rows: TradeRow[]; end: string; sel: string | null; compact: boolean }) {
-  const rs = [...rows].sort((a, b) => (a.buy < b.buy ? -1 : 1))
-  return {
-    animation: false, textStyle: { fontFamily: FONT },
-    grid: { left: compact ? 48 : 58, right: 12, top: 6, bottom: 22 },
-    tooltip: tooltip(t, { trigger: 'item', formatter: (p: { seriesIndex: number }) => { const r = rs[p.seriesIndex]; return `<b>${r.ticker}</b> ${r.sector}<br/>${r.buy} to ${r.open ? 'now (still held)' : r.sell}, ${r.days} days<br/>${r.ret == null ? '' : fmtSignedPct(r.ret, 1)}` } }),
-    xAxis: { type: 'time', min: rs.length ? rs[0].buy : undefined, max: end, axisLabel: { ...axisText(t), hideOverlap: true }, axisLine: { lineStyle: { color: t.border } }, splitLine: { show: true, lineStyle: { color: t.border, opacity: 0.4 } } },
-    yAxis: { type: 'value', inverse: true, min: -0.5, max: Math.max(rs.length - 0.5, 0.5), interval: 1, axisTick: { show: false }, axisLine: { show: false }, splitLine: { show: false }, axisLabel: { ...axisText(t, 10), formatter: (v: number) => rs[v]?.ticker ?? '' } },
-    series: rs.map((r, i) => {
-      const on = sel === tradeId(r), color = r.ret == null ? t.muted : r.ret >= 0 ? t.under : t.over
-      return { type: 'line', name: tradeId(r), data: [[r.buy, i], [r.sell ?? end, i]], symbol: 'none', z: on ? 5 : 2, lineStyle: { width: on ? 11 : 6, color, opacity: r.open ? 0.55 : 1, cap: 'butt' }, itemStyle: { color } }
-    }),
-  }
-}
-
-/** One stock's price against Mosa's value (and the bear/bull range) with every trade in it marked and the chosen one shaded. */
-export function tradeDetailOption({ t, walk, rows, sel, end, compact }: { t: ChartTheme; walk: TradeWalk['points']; rows: TradeRow[]; sel: string | null; end: string; compact: boolean }) {
-  const px = (k: 'close' | 'bear' | 'value' | 'bull') => walk.map((w) => [w.date, w[k]])
+/** One stock's price against Mosa's value, with each trade of it marked (▲ bought, ◆ sold) and its holding period shaded
+ *  blue (won), orange (lost) or grey (still held). `mini` is the small-multiples version: no legend, lighter text. */
+export function stockTradesOption({ t, walk, rows, end, compact, mini = false }: { t: ChartTheme; walk: TradeWalk['points']; rows: TradeRow[]; end: string; compact: boolean; mini?: boolean }) {
+  const px = (k: 'close' | 'value') => walk.map((w) => [w.date, w[k]])
   const buys = rows.map((r) => [r.buy, r.buyPrice]), sells = rows.filter((r) => r.sell && r.sellPrice != null).map((r) => [r.sell!, r.sellPrice!])
-  const chosen = rows.find((r) => sel === tradeId(r))
-  const dot = (data: (string | number)[][], color: string, symbol: string, name: string) => ({ type: 'scatter', name, data, symbol, symbolSize: compact ? 10 : 13, itemStyle: { color, borderColor: t.surface, borderWidth: 1 }, z: 6 })
+  const shade = (r: TradeRow) => [{ xAxis: r.buy, itemStyle: { color: r.ret == null ? t.muted : r.ret >= 0 ? t.under : t.over, opacity: 0.16 } }, { xAxis: r.sell ?? end }]
+  const dot = (data: (string | number)[][], color: string, symbol: string, name: string) => ({ type: 'scatter', name, data, symbol, symbolSize: mini ? 8 : compact ? 10 : 13, itemStyle: { color, borderColor: t.surface, borderWidth: 1 }, z: 6 })
   return {
     animation: false, textStyle: { fontFamily: FONT },
-    grid: { left: compact ? 44 : 52, right: 12, top: 28, bottom: 24 },
-    legend: { top: 0, data: ['Price', 'Mosa value', 'Bear / bull', 'Bought', 'Sold'], textStyle: axisText(t, 12), itemWidth: 16 },
-    tooltip: tooltip(t, { trigger: 'axis', axisPointer: { type: 'line' }, formatter: (p: { dataIndex: number; seriesType: string }[]) => { const w = walk[p.find((x) => x.seriesType === 'line')?.dataIndex ?? 0]; return w ? `${w.date}<br/>Price <b>${fmtUsd(w.close)}</b><br/>Mosa value ${fmtUsd(w.value, 0)} (price ${fmtSignedPct(w.close / w.value - 1, 0)})<br/><span style="color:${t.muted}">bear ${fmtUsd(w.bear, 0)} · bull ${fmtUsd(w.bull, 0)}</span>` : '' } }),
-    xAxis: { type: 'time', axisLabel: { ...axisText(t), hideOverlap: true }, axisLine: { lineStyle: { color: t.border } }, splitLine: { show: false } },
-    yAxis: valueAxis(t, fmtAxisUsd, { scale: true }),
+    grid: { left: mini ? 40 : compact ? 44 : 52, right: 10, top: mini ? 6 : 28, bottom: 22 },
+    legend: mini ? { show: false } : { top: 0, data: ['Price', 'Mosa value', 'Bought', 'Sold'], textStyle: axisText(t, 12), itemWidth: 16 },
+    tooltip: tooltip(t, { trigger: 'axis', axisPointer: { type: 'line' }, formatter: (p: { dataIndex: number; seriesType: string }[]) => { const w = walk[p.find((x) => x.seriesType === 'line')?.dataIndex ?? 0]; return w ? `${w.date}<br/>Price <b>${fmtUsd(w.close)}</b><br/>Mosa value ${fmtUsd(w.value, 0)} (price ${fmtSignedPct(w.close / w.value - 1, 0)})` : '' } }),
+    xAxis: { type: 'time', axisLabel: { ...axisText(t, mini ? 10 : 12), hideOverlap: true }, axisLine: { lineStyle: { color: t.border } }, splitLine: { show: false } },
+    yAxis: valueAxis(t, fmtAxisUsd, { scale: true, min: (v: { min: number }) => Math.max(0, Math.floor(v.min * 0.85)), axisLabel: { ...axisText(t, mini ? 10 : 12), formatter: fmtAxisUsd } }),
     series: [
-      { type: 'line', name: 'Price', data: px('close'), showSymbol: false, lineStyle: { color: t.text, width: 1.5 }, z: 3,
-        markArea: chosen ? { silent: true, itemStyle: { color: t.accent, opacity: 0.12 }, data: [[{ xAxis: chosen.buy }, { xAxis: chosen.sell ?? end }]] } : undefined },
+      { type: 'line', name: 'Price', data: px('close'), showSymbol: false, lineStyle: { color: t.text, width: 1.5 }, z: 3, markArea: { silent: true, data: rows.map(shade) } },
       { type: 'line', name: 'Mosa value', data: px('value'), step: 'end', showSymbol: false, lineStyle: { color: t.accent, width: 1.8, type: 'dashed' }, z: 2 },
-      { type: 'line', name: 'Bear / bull', data: px('bear'), step: 'end', showSymbol: false, lineStyle: { color: t.muted, width: 1, type: 'dotted' }, z: 1 },
-      { type: 'line', name: 'Bull', data: px('bull'), step: 'end', showSymbol: false, lineStyle: { color: t.muted, width: 1, type: 'dotted' }, z: 1, tooltip: { show: false } },
       dot(buys, t.under, 'triangle', 'Bought'), dot(sells, t.over, 'diamond', 'Sold'),
     ],
   }

@@ -60,7 +60,7 @@ export function PortfolioBacktest() {
             <Card className="p-3"><Curve h={h} invert={p.invert} /></Card>
             <Card className="p-3">
               <Tabs defaultValue="trades">
-                <TabsList><TabsTrigger value="trades" className={tabClass}>Trades <span className="text-muted-foreground">{h.portfolio.trades.length}</span></TabsTrigger><TabsTrigger value="settings" className={tabClass}>Compare settings</TabsTrigger></TabsList>
+                <TabsList><TabsTrigger value="trades" className={tabClass}>Trades <span className="opacity-70">{h.portfolio.trades.length}</span></TabsTrigger><TabsTrigger value="settings" className={tabClass}>Compare settings</TabsTrigger></TabsList>
                 <TabsContent value="trades"><TradesTab h={h} sectors={r.sectors} years={h.years} /></TabsContent>
                 <TabsContent value="settings"><SettingsTab p={p} years={h.years} onApply={(a) => setP({ ...p, ...a })} /></TabsContent>
               </Tabs>

@@ -1,7 +1,7 @@
 // Pure option builder for the Financials charts: bars (money) on the left axis, optional lines (percent) on the right.
 // Colours avoid the valuation pair (blue/orange mean under/overvalued); series differ by mark and tone.
 import type { ChartTheme } from '../theme'
-import { axisText, categoryAxis, FONT, tooltip, valueAxis } from './kit'
+import { axisText, categoryAxis, FONT, refLine, tooltip, valueAxis } from './kit'
 
 export interface StatementSeries { name: string; data: (number | null)[]; color: string }
 export interface StatementChartInput {
@@ -11,13 +11,17 @@ export interface StatementChartInput {
   lines?: StatementSeries[]  // percent (30 = 30 %)
   unit: string               // axis suffix for bars: "B" or "M"
   linesArePercent?: boolean  // default true; false = plain numbers in `unit` (e.g. share counts)
+  median?: number | null     // dashed reference line on the first series, in that series' unit
   compact: boolean
 }
 
 const money = (v: number, unit: string) => `${v < 0 ? '−' : ''}$${Math.abs(Math.round(v * 10) / 10).toLocaleString('en-US')}${unit}`
 const pct = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 10) / 10)}%`
 
-export function statementOption({ t, labels, bars = [], lines = [], unit, compact, linesArePercent = true }: StatementChartInput) {
+export function statementOption({ t, labels, bars = [], lines = [], unit, compact, linesArePercent = true, median }: StatementChartInput) {
+  const medianLine = (fmt: (v: number) => string) => median == null ? {} : {
+    markLine: { symbol: 'none', silent: true, animation: false, data: [refLine('yAxis', median, `Median ${fmt(median)}`, t.muted, 'dashed', { position: 'insideEndTop' })] },
+  }
   const linesFmt = linesArePercent ? pct : (v: number) => `${Math.round(v).toLocaleString('en-US')}${unit}`
   const hasLines = lines.length > 0, hasBars = bars.length > 0
   return {
@@ -36,10 +40,14 @@ export function statementOption({ t, labels, bars = [], lines = [], unit, compac
       ...(hasBars && hasLines ? [valueAxis(t, linesFmt, { splitLine: { show: false }, position: 'right' })] : []),
     ],
     series: [
-      ...bars.map((s) => ({ id: s.name, name: s.name, type: 'bar', data: s.data, barMaxWidth: 22, itemStyle: { color: s.color, borderRadius: [2, 2, 0, 0] } })),
+      ...bars.map((s, i) => ({
+        id: s.name, name: s.name, type: 'bar', data: s.data, barMaxWidth: 22, itemStyle: { color: s.color, borderRadius: [2, 2, 0, 0] },
+        ...(i === 0 ? medianLine((v) => money(v, unit)) : {}),
+      })),
       ...lines.map((s, i) => ({
         id: s.name, name: s.name, type: 'line', yAxisIndex: hasBars ? 1 : 0, data: s.data, connectNulls: true, symbol: 'circle', symbolSize: 5,
         lineStyle: { color: s.color, width: 2, type: i === 0 ? 'solid' : 'dashed' }, itemStyle: { color: s.color },
+        ...(!hasBars && i === 0 ? medianLine(linesFmt) : {}),
       })),
     ],
   }

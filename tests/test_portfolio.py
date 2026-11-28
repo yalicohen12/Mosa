@@ -163,3 +163,14 @@ def test_simulate_matches_an_independent_naive_implementation(seed):
         for b, s in ((0.0, 0.0), (0.1, 0.1), (0.05, 0.2)):
             r = simulate(stocks, Policy(slots=slots, buy_below=b, sell_above=s))
             assert r.total_return == pytest.approx(_naive(stocks, slots, b, s), rel=1e-9, abs=1e-12)
+
+
+def test_cost_is_charged_on_every_buy_and_sell():
+    from datetime import timedelta
+    d0 = date(2024, 1, 1)
+    days = [(d0 + timedelta(days=i), c, c) for i, c in enumerate([70, 70, 130])]  # buy at 70, sell at 130
+    s = Stock("A", "T", days, [(d0, 80, 100, 120)])
+    free = simulate([s], Policy(slots=1, buy_below=0.2, sell_above=0.2))
+    paid = simulate([s], Policy(slots=1, buy_below=0.2, sell_above=0.2, cost=0.01))
+    assert free.total_return == pytest.approx(130 / 70 - 1)
+    assert paid.total_return == pytest.approx((130 / 70) * 0.99 * 0.99 - 1)

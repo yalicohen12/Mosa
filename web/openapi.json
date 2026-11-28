@@ -9449,6 +9449,18 @@
               "title": "Scope",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "cost",
+            "required": false,
+            "schema": {
+              "default": 0.0,
+              "maximum": 0.05,
+              "minimum": 0,
+              "title": "Cost",
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -9601,6 +9613,18 @@
               "title": "Scope",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "cost",
+            "required": false,
+            "schema": {
+              "default": 0.0,
+              "maximum": 0.05,
+              "minimum": 0,
+              "title": "Cost",
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -9712,6 +9736,18 @@
               ],
               "title": "Scope",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cost",
+            "required": false,
+            "schema": {
+              "default": 0.0,
+              "maximum": 0.05,
+              "minimum": 0,
+              "title": "Cost",
+              "type": "number"
             }
           }
         ],

@@ -37,17 +37,17 @@ export function equityOption({ t, h, invert = false, compact }: { t: ChartTheme;
 
 /** Return of every buy/sell pair for one slots+ranking choice; colour says whether it beat holding the same companies. */
 export function sweepHeatmapOption({ t, rows, benchmark, compact }: { t: ChartTheme; rows: Sweep['rows']; benchmark: number; compact: boolean }) {
-  const buys = [...new Set(rows.map((c) => c.buy_below))].sort((a, b) => a - b), sells = [...new Set(rows.map((c) => c.sell_above))].sort((a, b) => a - b)
+  const held = [...new Set(rows.map((c) => c.slots))].sort((a, b) => a - b), sells = [...new Set(rows.map((c) => c.sell_above))].sort((a, b) => a - b)
   const data = rows.map((c) => {
     const diff = c.total_return - benchmark, fill = diff >= 0 ? t['heat-under'] : t['heat-over']
-    return { value: [sells.indexOf(c.sell_above), buys.indexOf(c.buy_below), diff, c.total_return, c.trades], label: { show: true, color: onColor(fill, t.text), fontSize: compact ? 10 : 12, formatter: fmtSignedPct(c.total_return, 0) } }
+    return { value: [sells.indexOf(c.sell_above), held.indexOf(c.slots), diff, c.total_return, c.trades], label: { show: true, color: onColor(fill, t.text), fontSize: compact ? 10 : 12, formatter: fmtSignedPct(c.total_return, 0) } }
   })
   return {
     animation: false, textStyle: { fontFamily: FONT },
     grid: { left: compact ? 52 : 64, right: 8, top: 8, bottom: 44 },
-    tooltip: tooltip(t, { formatter: (p: { value: number[] }) => `Buy ${pct0(buys[p.value[1]])} below, sell ${pct0(sells[p.value[0]])} above<br/>Return <b>${fmtSignedPct(p.value[3], 0)}</b> (${fmtSignedPct(p.value[2], 0)} vs holding), ${p.value[4]} trades` }),
+    tooltip: tooltip(t, { formatter: (p: { value: number[] }) => `Hold ${held[p.value[1]]} stocks, sell ${pct0(sells[p.value[0]])} above value<br/>Return <b>${fmtSignedPct(p.value[3], 0)}</b> (${fmtSignedPct(p.value[2], 0)} vs holding), ${p.value[4]} trades` }),
     xAxis: { ...categoryAxis(t, sells.map(pct0)), name: 'Sell when above value by', nameLocation: 'middle', nameGap: 28, nameTextStyle: axisText(t, 11), splitArea: { show: false } },
-    yAxis: { ...categoryAxis(t, buys.map(pct0)), name: 'Buy below by', nameLocation: 'middle', nameGap: compact ? 36 : 44, nameTextStyle: axisText(t, 11), inverse: true },
+    yAxis: { ...categoryAxis(t, held.map((n) => `${n} stocks`)), name: '', nameLocation: 'middle', nameGap: compact ? 36 : 44, nameTextStyle: axisText(t, 11), inverse: true },
     visualMap: { type: 'piecewise', show: false, dimension: 2, pieces: [{ gte: 0, color: t['heat-under'] }, { lt: 0, color: t['heat-over'] }] },
     series: [{ type: 'heatmap', data, itemStyle: { borderColor: t.surface, borderWidth: 2 } }],
   }

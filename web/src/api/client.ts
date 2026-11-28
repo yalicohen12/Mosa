@@ -495,13 +495,14 @@ export async function getValueBacktest(ticker: string, buy: number, sell: number
 }
 
 export type Scope = 'all' | 'sp500' | 'nasdaq100' | 'both'
-export interface PortfolioParams { tickers: string; scope: Scope; invert: boolean; slots: number; buy: number; sell: number; conviction: number; sectorCap: number | null }
+export interface PortfolioParams { tickers: string; scope: Scope; invert: boolean; slots: number; buy: number; sell: number; conviction: number; sectorCap: number | null; cost: number }
 const portfolioQuery = (p: PortfolioParams) => {
   const q = new URLSearchParams({ slots: String(p.slots), buy_below: String(p.buy), sell_above: String(p.sell), w_conviction: String(p.conviction) })
   if (p.tickers.trim()) q.set('tickers', p.tickers.replace(/\s+/g, ''))
   else if (p.scope !== 'all') q.set('scope', p.scope)
   if (p.sectorCap) q.set('sector_cap', String(p.sectorCap))
   if (p.invert) q.set('invert', 'true')
+  if (p.cost) q.set('cost', String(p.cost))
   return q
 }
 
@@ -517,6 +518,7 @@ export async function getSweep(p: PortfolioParams, years: number, signal?: Abort
   else if (p.scope !== 'all') q.set('scope', p.scope)
   if (p.sectorCap) q.set('sector_cap', String(p.sectorCap))
   if (p.invert) q.set('invert', 'true')
+  if (p.cost) q.set('cost', String(p.cost))
   return req(`/api/portfolio-backtest/sweep?${q}`, S.sweepResponse, { signal })
 }
 

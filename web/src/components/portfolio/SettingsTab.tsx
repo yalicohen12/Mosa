@@ -14,27 +14,28 @@ type Row = Sweep['rows'][number]
 export type Applied = Pick<PortfolioParams, 'slots' | 'conviction' | 'buy' | 'sell'>
 const sign = (v: number) => (v >= 0 ? 'text-undervalued' : 'text-overvalued')
 const RANK: Record<number, string> = { 0: 'deepest discount', 1: 'discount + safe bear case' }
-const SLOTS = [5, 10, 20]
+const BUYS = [0, 0.1, 0.2, 0.3]
 const nearest = (xs: number[], v: number) => xs.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a))
 const uniq = (xs: number[]) => [...new Set(xs)].sort((a, b) => a - b)
 
-function Heat({ s, slots, rank, onApply }: { s: Sweep; slots: number; rank: number; onApply: (a: Applied) => void }) {
+function Heat({ s, buy, rank, onApply }: { s: Sweep; buy: number; rank: number; onApply: (a: Applied) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const t = useChartTheme(box), compact = useCompact()
-  const rows = useMemo(() => s.rows.filter((r) => r.slots === slots && r.w_conviction === rank), [s, slots, rank])
+  const rows = useMemo(() => s.rows.filter((r) => r.buy_below === buy && r.w_conviction === rank), [s, buy, rank])
   const opt = useMemo(() => sweepHeatmapOption({ t, rows, benchmark: s.benchmark_return, compact }), [t, rows, s, compact])
   useEChart(opt, (e) => {
     const v = e.value as number[] | undefined
-    if (v) onApply({ slots, conviction: rank, buy: uniq(rows.map((r) => r.buy_below))[v[1]], sell: uniq(rows.map((r) => r.sell_above))[v[0]] })
+    if (v) onApply({ slots: uniq(rows.map((r) => r.slots))[v[1]], conviction: rank, buy, sell: uniq(rows.map((r) => r.sell_above))[v[0]] })
   }, box)
-  return <div ref={box} role="img" aria-label="Return for each buy and sell threshold" style={{ height: compact ? 200 : 235 }} />
+  return <div ref={box} role="img" aria-label="Return for each number of stocks held and sell threshold" style={{ height: compact ? 200 : 235 }} />
 }
 
 function Results({ s, p, onApply }: { s: Sweep; p: PortfolioParams; onApply: (a: Applied) => void }) {
-  const [slots, setSlots] = useState(nearest(SLOTS, p.slots)), [rank, setRank] = useState(p.conviction >= 1 ? 1 : 0)
+  const [buy, setBuy] = useState(nearest(BUYS, p.buy)), [rank, setRank] = useState(p.conviction >= 1 ? 1 : 0)
   const [robust, setRobust] = useState(false)
   const both = (r: Row) => r.first_return > s.benchmark_first && r.last_return > s.benchmark_last
   const bestFirst = s.rows.reduce((a, b) => (b.first_return > a.first_return ? b : a))
+  const buyMatters = s.rows.some((r) => s.rows.some((q) => q.slots === r.slots && q.w_conviction === r.w_conviction && q.sell_above === r.sell_above && q.buy_below !== r.buy_below && q.total_return !== r.total_return))
   const nBoth = s.rows.filter(both).length
   const rows = robust ? s.rows.filter(both) : s.rows
   const cols: Col<Row>[] = [
@@ -59,14 +60,19 @@ function Results({ s, p, onApply }: { s: Sweep; p: PortfolioParams; onApply: (a:
           The fair test: the best setting in the first 60% (buy {fmtPct(bestFirst.buy_below, 0)} below, sell {fmtPct(bestFirst.sell_above, 0)} above, hold {bestFirst.slots}) returned <b className={sign(bestFirst.last_return - s.benchmark_last)}>{fmtSignedPct(bestFirst.last_return, 0)}</b> in the last 40%, against {fmtSignedPct(s.benchmark_last, 0)} for holding.
         </p>
       </div>
+      {!buyMatters && (
+        <p className="rounded-md border border-dashed px-3 py-2 text-sm">
+          The buy level made no difference here. With this many stocks, the cheapest ones are already far below value whenever a slot opens, so a stricter buy line never excludes anyone; only the sell level and the number of stocks change the result. This usually means Mosa's value runs high for many of these companies.
+        </p>
+      )}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div>
           <div className="mb-1 flex flex-wrap items-center gap-2">
-            <h4 className="text-sm font-medium">Return by buy and sell level</h4>
-            <ToggleGroup type="single" value={String(slots)} onValueChange={(v) => v && setSlots(Number(v))} aria-label="Stocks held">{SLOTS.map((n) => <ToggleGroupItem key={n} value={String(n)}>{n} stocks</ToggleGroupItem>)}</ToggleGroup>
+            <h4 className="text-sm font-medium">Return by stocks held and sell level</h4>
+            <ToggleGroup type="single" value={String(buy)} onValueChange={(v) => v && setBuy(Number(v))} aria-label="Buy below">{BUYS.map((n) => <ToggleGroupItem key={n} value={String(n)}>buy {fmtPct(n, 0)} below</ToggleGroupItem>)}</ToggleGroup>
             <ToggleGroup type="single" value={String(rank)} onValueChange={(v) => v && setRank(Number(v))} aria-label="Prefers">{[0, 1].map((n) => <ToggleGroupItem key={n} value={String(n)}>{RANK[n]}</ToggleGroupItem>)}</ToggleGroup>
           </div>
-          <Heat s={s} slots={slots} rank={rank} onApply={onApply} />
+          <Heat s={s} buy={buy} rank={rank} onApply={onApply} />
           <p className="text-[.74rem] text-muted-foreground">Number = return over the whole period. Blue beat holding ({fmtSignedPct(s.benchmark_return, 0)}), orange trailed it. Click a square to use it above.</p>
         </div>
       </div>

@@ -169,7 +169,7 @@ class PortfolioBacktestService:
         stocks, _, pending = self._stocks_for(tickers, scope)
         if not stocks:
             return None
-        key = (tuple(s.ticker for s in stocks), years, policy.sector_cap, policy.invert)
+        key = (tuple(s.ticker for s in stocks), years, policy.sector_cap, policy.invert, policy.cost)
         if key in self._sweeps:
             return self._sweeps[key]
         m = Market(stocks)
@@ -211,8 +211,12 @@ class PortfolioBacktestService:
 
     def stock_walk(self, ticker: str, years: int) -> list[tuple[date, float, float, float, float]]:
         """(date, close, bear, value, bull) for one already-loaded stock over the horizon, to draw a trade against its value.
-        A ticker that was never loaded gives []: nothing to draw."""
-        st = self._stocks.get(ticker.upper())
+        A ticker that is not loaded yet (e.g. the server restarted while the page kept its trades) is loaded now, from the
+        on-disk histories; one that cannot be loaded gives []: nothing to draw."""
+        t = ticker.upper()
+        if t not in self._stocks and t not in self._skipped:
+            self._build(t)
+        st = self._stocks.get(t)
         if st is None:
             return []
         start = self._start(years)

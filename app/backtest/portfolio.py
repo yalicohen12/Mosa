@@ -43,6 +43,7 @@ class Policy:
     w_conviction: float = 0.0  # bear/close - 1: above 0 means even the bear case is over the price
     w_quality: float = 0.0
     sector_cap: int | None = None
+    cost: float = 0.0  # fraction of the traded amount lost on each buy and each sell (spread, fees)
     invert: bool = False  # the mirror rule, as a control: buy B above value, sell S below it; if value means anything this should do worse
 
 
@@ -122,7 +123,7 @@ def simulate(stocks: "list[Stock] | Market", p: Policy, start: date | None = Non
 
         for t in [t for t, pos in held.items() if pos.buy_date < d and t in by_t and sell_now(by_t[t])]:
             pos = held.pop(t)  # sells: only positions bought before today
-            cash += pos.units * pos.last_adj
+            cash += pos.units * pos.last_adj * (1 - p.cost)
             trades.append(Trade(t, pos.buy_date, pos.buy_price, d, by_t[t][0], False))
         if len(held) < p.slots:
             cands = []
@@ -149,7 +150,7 @@ def simulate(stocks: "list[Stock] | Market", p: Policy, start: date | None = Non
                     if amount <= 0:
                         break
                     close, adj = by_t[s.ticker][0], by_t[s.ticker][1]
-                    held[s.ticker] = _Pos(amount / adj, adj, d, close, close)
+                    held[s.ticker] = _Pos(amount * (1 - p.cost) / adj, adj, d, close, close)
                     cash -= amount
                     sector_n[s.sector] = sector_n.get(s.sector, 0) + 1
         equity.append((d, cash + sum(x.units * x.last_adj for x in held.values())))

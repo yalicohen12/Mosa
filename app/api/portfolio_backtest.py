@@ -20,6 +20,7 @@ METHOD = ("Historical and in-sample. Equal-weight slots; buys a stock when its p
 MAX_POINTS = 260
 
 Level = Annotated[float, Query(ge=0, le=1)]
+Cost = Annotated[float, Query(ge=0, le=0.05)]  # per trade, each side
 Scope = Literal["all", "sp500", "nasdaq100", "both"]
 
 
@@ -132,25 +133,25 @@ def _tickers(tickers: str | None) -> list[str] | None:
     return [t.strip().upper() for t in tickers.split(",") if t.strip()][:25] if tickers else None
 
 
-def _policy(slots: int, buy_below: float, sell_above: float, w_conviction: float, sector_cap: int | None, invert: bool = False) -> Policy:
-    return Policy(slots=slots, buy_below=buy_below, sell_above=sell_above, w_conviction=w_conviction, sector_cap=sector_cap, invert=invert)
+def _policy(slots: int, buy_below: float, sell_above: float, w_conviction: float, sector_cap: int | None, invert: bool = False, cost: float = 0.0) -> Policy:
+    return Policy(slots=slots, buy_below=buy_below, sell_above=sell_above, w_conviction=w_conviction, sector_cap=sector_cap, invert=invert, cost=cost)
 
 
 @router.get("/portfolio-backtest", response_model=PortfolioBacktestOut)
 def portfolio_backtest(svc: Svc, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10,
                        buy_below: Level = 0.2, sell_above: Level = 0.2, w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0,
-                       sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all") -> PortfolioBacktestOut:
+                       sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0) -> PortfolioBacktestOut:
     """No tickers means the market (the reliable-ticker universe). Tickers still being prepared come back as `pending`.
     `invert` runs the mirror rule (buy above value, sell below it) as a control. `scope` narrows the market to an index."""
-    r = svc.get(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert), scope)
+    r = svc.get(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert, cost), scope)
     return PortfolioBacktestOut(used=r.used, skipped=r.skipped, pending=r.pending, horizons=[_horizon(h) for h in r.horizons], sectors=r.sectors, scopes=r.scopes)
 
 
 @router.get("/portfolio-backtest/sweep", response_model=SweepOut | None)
 def sweep(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = None,
-          sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all") -> SweepOut | None:
+          sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0) -> SweepOut | None:
     """Slots x ranking x buy x sell: what each combination would have returned, over the window and in its two parts."""
-    o = svc.sweep(_tickers(tickers), _policy(10, 0.2, 0.2, 0.0, sector_cap, invert), years if years in HORIZONS else 5, scope)
+    o = svc.sweep(_tickers(tickers), _policy(10, 0.2, 0.2, 0.0, sector_cap, invert, cost), years if years in HORIZONS else 5, scope)
     if o is None:
         return None
     rows = [SweepRowOut(slots=r.slots, w_conviction=r.w_conviction, buy_below=r.buy_below, sell_above=r.sell_above, total_return=r.full.total_return,
@@ -162,9 +163,9 @@ def sweep(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = No
 @router.get("/portfolio-backtest/placebo", response_model=PlaceboOut | None)
 def placebo(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10,
             buy_below: Level = 0.2, sell_above: Level = 0.2, w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0,
-            sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all") -> PlaceboOut | None:
+            sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0) -> PlaceboOut | None:
     """The same rule on the same companies with the value signal shuffled between them: what luck and the company list alone give."""
-    o = svc.placebo(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert), years if years in HORIZONS else 5, scope)
+    o = svc.placebo(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert, cost), years if years in HORIZONS else 5, scope)
     if o is None:
         return None
     real, runs = o

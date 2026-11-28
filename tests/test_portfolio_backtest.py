@@ -181,7 +181,8 @@ def test_stock_walk_gives_price_and_value_for_one_ticker_over_a_horizon():
     pts = s.stock_walk("cheap", years=1)
     assert pts[0][0] >= TODAY.replace(year=TODAY.year - 1) - timedelta(days=1) and pts[-1][0] == START + timedelta(days=399)
     assert pts[0][1:] == (70, 80.0, 100.0, 120.0)  # close, bear, value, bull
-    assert s.stock_walk("NOPE", years=1) == []  # never loaded: nothing to draw, not an error
+    assert s.stock_walk("NOVAL", years=1) == []  # no value history: nothing to draw, not an error
+    assert svc().stock_walk("CHEAP", years=1)[0][1] == 70  # not loaded yet (server restarted): loaded on demand
 
 
 def test_walk_endpoint():

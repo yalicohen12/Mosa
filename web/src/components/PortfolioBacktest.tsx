@@ -50,7 +50,13 @@ export function PortfolioBacktest() {
         </details>
       </Card>
       <div className="flex min-w-0 flex-col gap-3.5">
-        <p className="text-[.85rem] text-muted-foreground">Hold only stocks priced well below Mosa's value (or, as a check, the opposite), sell when they are well above, and compare with holding the same companies, the S&P 500 (cap- and equal-weighted) and the Nasdaq 100 over the same days. Only companies Mosa values reliably are included{r ? ` (${r.used.length} here)` : ''}.</p>
+        <section className="flex flex-col gap-1.5" aria-label="What this tests">
+          <h2 className="text-lg font-semibold leading-snug">What if you only owned stocks Mosa says are cheap?</h2>
+          <p className="text-[.95rem] leading-relaxed">
+            Over the past 1, 3, 5 or 10 years, buy a stock when its price falls well below Mosa's value, sell it when the price climbs well above, and see what you would have made against simply holding the same companies, the S&P 500 and the Nasdaq 100.
+          </p>
+          <p className="text-sm text-muted-foreground">Only companies Mosa values reliably are included{r ? ` (${r.used.length} here)` : ''}. Change the rule on the left; the tiles below update.</p>
+        </section>
         {r && r.pending.length > 0 && (
           <p className="rounded-md border px-3 py-2 text-sm" role="status">Preparing company histories: {r.used.length + skipped} of {total} ready. The first run builds 10 years of values per company and takes a few minutes; results use what is ready and update on their own.</p>
         )}

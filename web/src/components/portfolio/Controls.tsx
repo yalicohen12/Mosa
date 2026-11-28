@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { UNIVERSES } from './UniverseNote'
 import type { PortfolioParams, Scope, Universe } from '../../api/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,8 +21,6 @@ const small = 'h-8 w-[4.5rem] text-right'
 
 /** What to test (market or tickers) and the rule. Edits stay a draft until Run, so nothing recomputes mid-typing. */
 const SCOPES: [Scope, string][] = [['all', 'Whole list'], ['sp500', 'S&P 500 only'], ['nasdaq100', 'Nasdaq 100 only'], ['both', 'S&P 500 or Nasdaq 100']]
-
-const UNIVERSES: [Universe, string][] = [['unfiltered', 'Reliable today (no value filter)'], ['filtered', 'Reliable, value history within 0.5x-2x of today'], ['preregistered', 'Largest by 2015 revenue, chosen in advance']]
 
 export function Controls({ p, scopes, onChange, today }: { p: PortfolioParams; scopes?: Record<string, number>; onChange: (p: PortfolioParams) => void; today?: boolean }) {
   const [d, setD] = useState(p)

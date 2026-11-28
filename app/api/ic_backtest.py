@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from app.api.deps import ContainerDep
-from app.api.portfolio_backtest import Scope, _tickers
+from app.api.portfolio_backtest import Scope, UniverseQ, _tickers
+from app.services.portfolio_backtest import DEFAULT_UNIVERSE
 from app.backtest.ic import HORIZONS
 from app.services.ic_backtest import IcBacktest, IcBacktestService
 
@@ -125,6 +126,7 @@ class IcBacktestOut(BaseModel):
     stocks: list[StockOut]
     bound: list[BoundOut] = []
     missing_note: str = ""
+    universe: dict = {}  # list in use and its funnel (requested / built / skipped by reason)
     method: str = METHOD
 
 
@@ -140,11 +142,11 @@ def _out(r: IcBacktest) -> IcBacktestOut:
         stocks=[StockOut(ticker=s.ticker, sector=s.sector, points=s.points,
                          slopes=[SlopeOut(months=m, n=e.n, beta=e.beta, half_life_months=e.half_life_months) for m, e in zip(HORIZONS, s.slopes)]) for s in r.stocks],
         bound=[BoundOut(months=b.months, scenario=b.scenario, ret=b.ret, f=b.f, **{k: IcCellOut(**v.__dict__) for k, v in b.cells.items()}) for b in r.bound],
-        missing_note=f"{r.missing[0]} of {r.missing[1]}: {r.missing[2]}" if r.missing[1] else "")
+        missing_note=f"{r.missing[0]} of {r.missing[1]}: {r.missing[2]}" if r.missing[1] else "", universe=r.universe)
 
 
 @router.get("/ic-backtest", response_model=IcBacktestOut)
-def ic_backtest(svc: Svc, tickers: str | None = None, scope: Scope = "all") -> IcBacktestOut:
+def ic_backtest(svc: Svc, tickers: str | None = None, scope: Scope = "all", universe: UniverseQ = DEFAULT_UNIVERSE) -> IcBacktestOut:
     """How well the value gap predicted the price move that followed. No tickers means the market list; companies still being
     prepared come back as `pending` (poll until none) and the numbers use only the ones that are ready."""
-    return _out(svc.get(_tickers(tickers), scope))
+    return _out(svc.get(_tickers(tickers), scope, universe))

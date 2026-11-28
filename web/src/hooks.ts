@@ -201,8 +201,8 @@ export const usePortfolioBacktest = (p: PortfolioParams) =>
     refetchInterval: (q) => (q.state.data?.pending.length ? 4000 : false) })
 
 /** Signal quality of the value gap over the same market list; polls while companies are still being prepared. */
-export const useIcBacktest = (p: Pick<PortfolioParams, 'tickers' | 'scope'>) =>
-  useQuery({ queryKey: ['ic-backtest', p.tickers, p.scope], queryFn: ({ signal }) => getIcBacktest(p, signal), placeholderData: keepPreviousData, staleTime: 300e3, retry: false,
+export const useIcBacktest = (p: Pick<PortfolioParams, 'tickers' | 'scope' | 'universe'>) =>
+  useQuery({ queryKey: ['ic-backtest', p.tickers, p.scope, p.universe], queryFn: ({ signal }) => getIcBacktest(p, signal), placeholderData: keepPreviousData, staleTime: 300e3, retry: false,
     refetchInterval: (q) => (q.state.data?.pending.length ? 4000 : false) })
 
 /** Today's portfolio under the backtest rule; polls while companies are still being prepared. */

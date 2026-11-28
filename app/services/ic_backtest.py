@@ -60,6 +60,7 @@ class IcBacktest:
     stocks: list[StockRow] = field(default_factory=list)
     bound: list[survivorship.IcScenario] = field(default_factory=list)
     missing: tuple[int, int, str] = (0, 0, "")
+    universe: dict = field(default_factory=dict)
 
 
 def _med(x: list[float]) -> float | None:
@@ -99,16 +100,17 @@ class IcBacktestService:
     def __init__(self, portfolio: PortfolioBacktestService):
         self._portfolio = portfolio
 
-    def get(self, tickers: list[str] | None, scope: str = "all") -> IcBacktest:
-        stocks, skipped, pending = self._portfolio._stocks_for(tickers, scope)  # same loader and warm-up as the portfolio backtest
+    def get(self, tickers: list[str] | None, scope: str = "all", universe: str = DEFAULT_UNIVERSE) -> IcBacktest:
+        stocks, skipped, pending = self._portfolio._stocks_for(tickers, scope, universe)  # same loader and warm-up as the portfolio backtest
+        info = self._portfolio.funnel(universe, scope, tickers, stocks, skipped, pending)
         if not stocks:
-            return IcBacktest([], skipped, pending)
+            return IcBacktest([], skipped, pending, universe=info)
         n, first, last, horizons, sectors, rows = analyse(stocks)
         sv, miss = [], (0, 0, "")
         if not tickers:  # the bound needs the universe's missing count; a hand-picked list has none
-            miss = missing_pool(DEFAULT_UNIVERSE)
+            miss = missing_pool(universe)
             panel = ic.build_panel(stocks)
             f = survivorship.missing_fraction(miss[0], miss[1] - miss[0])  # missing / pool, the same at every horizon
             for h in horizons:
                 sv += survivorship.adjust_ic(panel, h.months, f)
-        return IcBacktest([s.ticker for s in stocks], skipped, pending, n, first, last, horizons, sectors, rows, sv, miss)
+        return IcBacktest([s.ticker for s in stocks], skipped, pending, n, first, last, horizons, sectors, rows, sv, miss, info)

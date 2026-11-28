@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Controls } from './portfolio/Controls'
+import { UniverseNote } from './portfolio/UniverseNote'
 import { SettingsTab } from './portfolio/SettingsTab'
 import { Summary } from './portfolio/Summary'
 import { TradesTab } from './portfolio/TradesTab'
@@ -26,23 +27,6 @@ function Curve({ h, invert }: { h: H; invert: boolean }) {
   const opt = useMemo(() => equityOption({ t, h, invert, compact }), [t, h, invert, compact])
   const ref = useEChart(opt, undefined, box)
   return <ChartFrame chartRef={ref} title="Growth" sub={`last ${h.years} years`} height={chartHeight(compact)} aria={`Growth over ${h.years} years: the rule, the same companies held, the S&P 500, the equal-weight S&P 500 and the Nasdaq 100`} />
-}
-
-const n = (v: unknown) => (typeof v === 'number' ? v : null)
-const LIST: Record<string, string> = { unfiltered: 'companies Mosa rates reliable today', filtered: 'companies Mosa rates reliable today whose value history stays within 0.5x-2x of today\'s value', preregistered: 'the largest companies by 2015 revenue that still have a ticker' }
-
-/** The company list is picked with hindsight; say how, and how many names each step removed. */
-function UniverseNote({ u, used, delisted }: { u: Record<string, unknown>; used: number; delisted: string[] }) {
-  const cand = n(u.candidates), nr = n(u.removed_not_reliable_fcff), pit = n(u.removed_pit_over_live), sc = n(u.removed_by_scope)
-  return (
-    <p className="text-sm text-muted-foreground" data-testid="universe-note">
-      List: {LIST[String(u.mode)] ?? 'custom'} ({used} here). <b className="text-foreground">Survivorship bias:</b> only companies that trade today are in it; failed or acquired companies are missing
-      {cand != null && nr != null && <>. Removed before this list: {nr} of {cand} candidates (not reliable or not valued by the cash-flow model)</>}
-      {pit != null && <>; {pit} more whose old value disagreed with today's by more than 2x (a filter applied after the fact)</>}
-      {sc ? <>; {sc} outside the chosen index (today's members)</> : null}
-      . {delisted.length > 0 ? `${delisted.length} stopped trading in the window (${delisted.slice(0, 5).join(', ')}${delisted.length > 5 ? ', ...' : ''}) and are counted as a total loss.` : 'None of these stopped trading, as expected for a list of current tickers.'}
-    </p>
-  )
 }
 
 const tabClass = 'px-3 py-1 text-[.85rem]'

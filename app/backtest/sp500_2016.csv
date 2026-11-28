@@ -1,0 +1,507 @@
+ticker,name,status,left_date,left_class,left_reason
+A,Agilent Technologies,still_member,,,
+AAL,American Airlines Group,left,2024-09-23,dropped_or_moved,Market capitalization changes.
+AAP,Advance Auto Parts,left,2023-08-25,spun_off,Johnson & Johnson offered to exchange the shares of Kenvue held for shares of Johnson & Johnson in a split-off exchange offer.
+AAPL,Apple Inc.,still_member,,,
+ABBV,AbbVie,still_member,,,
+ABT,Abbott Laboratories,still_member,,,
+ACN,Accenture,still_member,,,
+ADBE,Adobe Inc.,still_member,,,
+ADI,Analog Devices,still_member,,,
+ADM,Archer Daniels Midland,still_member,,,
+ADP,Automatic Data Processing,still_member,,,
+ADS,Alliance Data Systems,left,2020-06-22,dropped_or_moved,Market capitalization changes.
+ADSK,Autodesk,still_member,,,
+AEE,Ameren,still_member,,,
+AEP,American Electric Power,still_member,,,
+AES,AES Corporation,still_member,,,
+AET,Aetna,left,2018-12-03,acquired_merged,CVS acquired Aetna.
+AFL,Aflac,still_member,,,
+AGN,Allergan,left,2020-05-12,acquired_merged,Allergan was acquired by AbbVie.
+AIG,American International Group,still_member,,,
+AIV,Aimco,left,2020-12-21,spun_off,Aimco completed the corporate spin-off of Apartment Income REIT.
+AIZ,Assurant,still_member,,,
+AJG,Arthur J. Gallagher & Co.,still_member,,,
+AKAM,Akamai Technologies,still_member,,,
+ALB,Albemarle Corporation,still_member,,,
+ALK,Alaska Air Group,left,2023-12-18,dropped_or_moved,Market capitalization changes.
+ALL,Allstate,still_member,,,
+ALLE,Allegion,still_member,,,
+ALXN,Alexion Pharmaceuticals,left,2021-07-21,acquired_merged,AstraZeneca acquired Alexion Pharmaceuticals.
+AMAT,Applied Materials,still_member,,,
+AME,Ametek,still_member,,,
+AMG,Affiliated Managers Group,left,2019-12-23,dropped_or_moved,Market capitalization changes.
+AMGN,Amgen,still_member,,,
+AMP,Ameriprise Financial,still_member,,,
+AMT,American Tower,still_member,,,
+AMZN,Amazon,still_member,,,
+AN,AutoNation,left,2017-08-08,spun_off,MetLife completed the corporate spin-off of Brighthouse Financial.
+ANDV,Andeavor,left,2018-10-01,acquired_merged,ANDV was acquired by Marathon Petroleum.
+AON,Aon plc,still_member,,,
+APA,APA Corporation,still_member,,,
+APC,Anadarko Petroleum,left,2019-08-09,acquired_merged,Occidental Petroleum acquired Anadarko Petroleum.
+APD,Air Products,still_member,,,
+APH,Amphenol,still_member,,,
+APTV,Aptiv,still_member,,,
+ARNC,Arconic,left,2020-04-01,other,Arconic separated into 2 companies - Howmet remained in the index.
+ATVI,Activision Blizzard,left,2023-10-18,acquired_merged,Acquisition of Activision Blizzard by Microsoft.
+AVB,AvalonBay Communities,left,2026-08-18,acquired_merged,Equity Residential (now Vivmark Residential) acquired AvalonBay Communities.
+AVGO,Broadcom,still_member,,,
+AVY,Avery Dennison,still_member,,,
+AWK,American Water Works,still_member,,,
+AXP,American Express,still_member,,,
+AYI,Acuity Brands,left,2018-06-18,dropped_or_moved,Market capitalization changes.
+AZO,AutoZone,still_member,,,
+BA,Boeing,still_member,,,
+BAC,Bank of America,still_member,,,
+BALL,Ball Corporation,still_member,,,
+BAX,Baxter International,still_member,,,
+BBBY,Bed Bath & Beyond,left,2017-07-26,dropped_or_moved,Market capitalization changes.
+BBWI,"Bath & Body Works, Inc.",left,2024-10-01,dropped_or_moved,Market capitalization changes.
+BBY,Best Buy,still_member,,,
+BCR,CR Bard,left,2018-01-03,acquired_merged,Becton Dickinson acquired CR Bard.
+BDX,Becton Dickinson,still_member,,,
+BEN,Franklin Resources,still_member,,,
+BF-B,Brown–Forman,still_member,,,
+BHI,Baker Hughes,left,2017-07-07,acquired_merged,Baker Hughes merged with GE Oil & Gas to form a new company.
+BIIB,Biogen,still_member,,,
+BKNG,Booking Holdings,still_member,,,
+BLK,BlackRock,still_member,,,
+BMY,Bristol Myers Squibb,still_member,,,
+BNY,BNY Mellon,still_member,,,
+BRK-B,Berkshire Hathaway,still_member,,,
+BSX,Boston Scientific,still_member,,,
+BWA,BorgWarner,left,2025-03-24,dropped_or_moved,Market capitalization changes.
+BXP,"BXP, Inc.",still_member,,,
+C,Citigroup,still_member,,,
+CA,CA Technologies,left,2018-11-06,acquired_merged,CA was acquired by Broadcom.
+CAG,Conagra Brands,left,2026-06-30,dropped_or_moved,Market capitalization changes.
+CAH,Cardinal Health,still_member,,,
+CAT,Caterpillar Inc.,still_member,,,
+CB,Chubb Limited,still_member,,,
+CBRE,CBRE Group,still_member,,,
+CCI,Crown Castle,still_member,,,
+CCL,Carnival Corporation,still_member,,,
+CELG,Celgene,left,2019-11-21,acquired_merged,Bristol-Myers Squibb acquired Celgene.
+CERN,Cerner,left,2022-06-08,acquired_merged,Oracle acquired Cerner.
+CF,CF Industries,still_member,,,
+CFG,Citizens Financial Group,still_member,,,
+CHD,Church & Dwight,still_member,,,
+CHK,Chesapeake Energy,left,2018-03-19,dropped_or_moved,Market capitalization changes.
+CHRW,C.H. Robinson,still_member,,,
+CHTR,Charter Communications,still_member,,,
+CI,Cigna,still_member,,,
+CINF,Cincinnati Financial,still_member,,,
+CL,Colgate-Palmolive,still_member,,,
+CLX,Clorox,still_member,,,
+CMA,Comerica,left,2024-06-24,dropped_or_moved,Market capitalization changes.
+CMCSA,Comcast,still_member,,,
+CME,CME Group,still_member,,,
+CMG,Chipotle Mexican Grill,still_member,,,
+CMI,Cummins,still_member,,,
+CMS,CMS Energy,still_member,,,
+CNC,Centene Corporation,still_member,,,
+CNP,CenterPoint Energy,still_member,,,
+COF,Capital One,still_member,,,
+COL,Rockwell Collins,left,2018-12-03,acquired_merged,UTX acquired Rockwell Collins.
+COO,Cooper Companies (The),still_member,,,
+COP,ConocoPhillips,still_member,,,
+COR,Cencora,still_member,,,
+COST,Costco,still_member,,,
+COTY,Coty,left,2020-09-21,dropped_or_moved,Market capitalization changes.
+CPB,Campbell's,left,2026-06-22,dropped_or_moved,Market capitalization changes.
+CPRI,Capri Holdings,left,2020-05-12,dropped_or_moved,Market capitalization changes.
+CRM,Salesforce,still_member,,,
+CSCO,Cisco,still_member,,,
+CSRA,CSRA,left,2018-04-04,acquired_merged,General Dynamics acquired CSRA.
+CSX,CSX Corporation,still_member,,,
+CTAS,Cintas,still_member,,,
+CTRA,Coterra Energy,left,2026-05-07,acquired_merged,Devon Energy acquired Coterra Energy.
+CTSH,Cognizant,still_member,,,
+CTXS,Citrix Systems,left,2022-10-03,acquired_merged,Vista Equity Partners acquired Citrix Systems.
+CVS,CVS Health,still_member,,,
+CVX,Chevron Corporation,still_member,,,
+CXO,Concho Resources,left,2021-01-21,acquired_merged,ConocoPhillips acquired Concho Resources.
+D,Dominion Energy,still_member,,,
+DAL,Delta Air Lines,still_member,,,
+DD,DuPont,left,2017-09-01,acquired_merged,The Dow Chemical Company acquired DuPont.
+DE,Deere & Company,still_member,,,
+DFS,Discover Financial,left,2025-05-19,acquired_merged,Capital One acquired Discover Financial.
+DG,Dollar General,still_member,,,
+DGX,Quest Diagnostics,still_member,,,
+DHI,D. R. Horton,still_member,,,
+DHR,Danaher Corporation,still_member,,,
+DIS,Walt Disney Company (The),still_member,,,
+DISCA,"Discovery, Inc.",left,2022-04-11,acquired_merged,WarnerMedia and Discovery merged to create Warner Bros. Discovery.
+DISCK,"Discovery, Inc.",left,2022-04-11,acquired_merged,WarnerMedia and Discovery merged to create Warner Bros. Discovery.
+DLR,Digital Realty,still_member,,,
+DLTR,Dollar Tree,still_member,,,
+DNB,Dun & Bradstreet,left,2017-04-05,acquired_merged,Gartner acquired CEB.
+DOC,Healthpeak Properties,still_member,,,
+DOV,Dover Corporation,still_member,,,
+DOW,Dow Chemical Company,left,2017-09-01,other,The Dow Chemical Company renamed to DowDuPont Inc.
+DPS,Dr Pepper Snapple Group,left,2018-07-02,acquired_merged,DPS was acquired by Keurig Green Mountain.
+DRI,Darden Restaurants,still_member,,,
+DTE,DTE Energy,still_member,,,
+DUK,Duke Energy,still_member,,,
+DVA,DaVita,still_member,,,
+DVN,Devon Energy,still_member,,,
+EA,Electronic Arts,left,2026-08-05,acquired_merged,"An investor consortium comprising Saudi Arabia's Public Investment Fund (PIF), Silver Lake, and Affinity Partners acquired Electronic Arts."
+EBAY,eBay Inc.,still_member,,,
+ECHO,EchoStar,still_member,,,
+ECL,Ecolab,still_member,,,
+ED,Consolidated Edison,still_member,,,
+EFX,Equifax,still_member,,,
+EIX,Edison International,still_member,,,
+EL,Estée Lauder Companies (The),still_member,,,
+ELV,Elevance Health,still_member,,,
+EMN,Eastman Chemical Co.,left,2025-11-04,dropped_or_moved,Market capitalization changes.
+EMR,Emerson Electric,still_member,,,
+ENDP,Endo International,left,2017-03-02,acquired_merged,Regency Centers acquired EQY.
+EOG,EOG Resources,still_member,,,
+EQIX,Equinix,still_member,,,
+EQT,EQT Corporation,left,2018-11-13,spun_off,EQT completed the corporate spin-off of ETRN.
+ES,Eversource Energy,still_member,,,
+ESRX,Express Scripts,left,2018-12-24,acquired_merged,Cigna acquired Express Scripts.
+ESS,Essex Property Trust,still_member,,,
+ETFC,E-Trade,left,2020-10-07,acquired_merged,Morgan Stanley acquired E*Trade.
+ETN,Eaton Corporation,still_member,,,
+ETR,Entergy,still_member,,,
+EVHC,Envision Healthcare,left,2018-10-11,acquired_merged,EVHC was acquired by KKR.
+EW,Edwards Lifesciences,still_member,,,
+EXC,Exelon,still_member,,,
+EXPD,Expeditors International,still_member,,,
+EXPE,Expedia Group,still_member,,,
+EXR,Extra Space Storage,still_member,,,
+F,Ford Motor Company,still_member,,,
+FAST,Fastenal,still_member,,,
+FBHS,Fortune Brands Home & Security,left,2022-12-19,dropped_or_moved,Market capitalization changes.
+FCX,Freeport-McMoRan,still_member,,,
+FDX,FedEx,still_member,,,
+FE,FirstEnergy,still_member,,,
+FFIV,"F5, Inc.",still_member,,,
+FIS,Fidelity National Information Services,still_member,,,
+FISV,Fiserv,still_member,,,
+FITB,Fifth Third Bancorp,still_member,,,
+FL,Foot Locker,left,2019-08-09,dropped_or_moved,Market capitalization changes.
+FLIR,FLIR Systems,left,2021-05-14,acquired_merged,Teledyne Technologies acquired FLIR Systems.
+FLR,Fluor Corporation,left,2019-06-03,spun_off,DowDuPont completed the corporate spin-off of Corteva.
+FLS,Flowserve,left,2021-03-22,dropped_or_moved,Market capitalization changes.
+FMC,FMC Corporation,left,2025-03-24,dropped_or_moved,Market capitalization changes.
+FRT,Federal Realty Investment Trust,still_member,,,
+FSLR,First Solar,left,2017-03-20,dropped_or_moved,Market capitalization changes.
+FTI,TechnipFMC,left,2021-02-12,spun_off,Corporate spin-off of Technip Energies.
+FTR,Frontier Communications,left,2017-03-20,dropped_or_moved,Market capitalization changes.
+FTV,Fortive,still_member,,,
+GD,General Dynamics,still_member,,,
+GE,GE Aerospace,still_member,,,
+GEN,Gen Digital,still_member,,,
+GGP,GGP Inc.,left,2018-08-28,acquired_merged,GGP was acquired by Brookfield Property Partners.
+GILD,Gilead Sciences,still_member,,,
+GIS,General Mills,still_member,,,
+GL,Globe Life,still_member,,,
+GLW,Corning Inc.,still_member,,,
+GM,General Motors,still_member,,,
+GOOG,Alphabet Inc. (Class C),still_member,,,
+GOOGL,Alphabet Inc. (Class A),still_member,,,
+GPC,Genuine Parts Company,still_member,,,
+GPN,Global Payments,still_member,,,
+GPS,Gap,left,2022-02-03,dropped_or_moved,Market capitalization changes.
+GRMN,Garmin,still_member,,,
+GS,Goldman Sachs,still_member,,,
+GT,The Goodyear Tire & Rubber Company,left,2019-02-27,acquired_merged,Wabtec acquired GE transportation business
+GWW,W. W. Grainger,still_member,,,
+HAL,Halliburton,still_member,,,
+HAR,Harman International,left,2017-03-16,acquired_merged,Samsung Electronics acquired Harman International Industries.
+HAS,Hasbro,still_member,,,
+HBAN,Huntington Bancshares,still_member,,,
+HBI,Hanesbrands,left,2021-12-20,dropped_or_moved,Market capitalization changes.
+HCA,HCA Healthcare,still_member,,,
+HD,Home Depot (The),still_member,,,
+HES,Hess Corporation,left,2025-07-23,acquired_merged,Chevron acquired Hess.
+HIG,Hartford (The),still_member,,,
+HOG,Harley-Davidson,left,2020-06-22,dropped_or_moved,Market capitalization changes.
+HOLX,Hologic,left,2026-04-09,acquired_merged,Blackstone Inc. and TPG Inc. acquired Hologic.
+HON,Honeywell Technologies,still_member,,,
+HP,Helmerich & Payne,left,2020-05-22,dropped_or_moved,Market capitalization changes.
+HPE,Hewlett Packard Enterprise,still_member,,,
+HPQ,HP Inc.,still_member,,,
+HRB,H&R Block,left,2020-09-21,dropped_or_moved,Market capitalization changes.
+HRL,Hormel Foods,still_member,,,
+HSIC,Henry Schein,still_member,,,
+HST,Host Hotels & Resorts,still_member,,,
+HSY,Hershey Company (The),still_member,,,
+HUM,Humana,still_member,,,
+IBM,IBM,still_member,,,
+ICE,Intercontinental Exchange,still_member,,,
+IFF,International Flavors & Fragrances,still_member,,,
+ILMN,"Illumina, Inc.",left,2024-06-24,dropped_or_moved,Market capitalization changes.
+INTC,Intel,still_member,,,
+INTU,Intuit,still_member,,,
+IP,International Paper,still_member,,,
+IPG,Interpublic Group,left,2025-11-28,acquired_merged,Omnicom Group acquired (The) Interpublic Group.
+IRM,Iron Mountain,still_member,,,
+ISRG,Intuitive Surgical,still_member,,,
+ITW,Illinois Tool Works,still_member,,,
+IVZ,Invesco,still_member,,,
+J,Jacobs Solutions,still_member,,,
+JBHT,J.B. Hunt,still_member,,,
+JCI,Johnson Controls,still_member,,,
+JEF,Jefferies Financial Group,left,2019-09-26,spun_off,SPB completed the corporate spin-off of Jefferies Financial Group.
+JNJ,Johnson & Johnson,still_member,,,
+JNPR,Juniper Networks,left,2025-07-09,acquired_merged,Hewlett Packard Enterprise acquired Juniper Networks.
+JPM,JPMorgan Chase,still_member,,,
+JWN,Nordstrom,left,2020-06-22,dropped_or_moved,Market capitalization changes.
+K,Kellanova,left,2025-12-11,acquired_merged,Mars Inc. acquired Kellanova.
+KEY,KeyCorp,still_member,,,
+KHC,Kraft Heinz,still_member,,,
+KIM,Kimco Realty,still_member,,,
+KLAC,KLA Corporation,still_member,,,
+KMB,Kimberly-Clark,still_member,,,
+KMI,Kinder Morgan,still_member,,,
+KMX,CarMax,left,2025-10-31,dropped_or_moved,Market capitalization changes.
+KO,Coca-Cola Company (The),still_member,,,
+KR,Kroger,still_member,,,
+KSS,Kohl's,left,2020-09-21,dropped_or_moved,Market capitalization changes.
+KSU,Kansas City Southern,left,2021-12-14,acquired_merged,Canadian Pacific acquired Kansas City Southern.
+L,Loews Corporation,still_member,,,
+LEG,Leggett & Platt,left,2021-12-20,dropped_or_moved,Market capitalization changes.
+LEN,Lennar,still_member,,,
+LH,Labcorp,still_member,,,
+LHX,L3Harris,still_member,,,
+LIN,Linde plc,still_member,,,
+LKQ,LKQ Corporation,left,2025-12-22,dropped_or_moved,Market capitalization changes.
+LLL,L3 Technologies,left,2019-07-01,acquired_merged,L3 was acquired by Harris Corporation.
+LLTC,Linear Technology,left,2017-03-13,acquired_merged,Analog Devices acquired Linear Technology.
+LLY,Lilly (Eli),still_member,,,
+LMT,Lockheed Martin,still_member,,,
+LNC,Lincoln National Corporation,left,2023-09-18,dropped_or_moved,Market capitalization changes.
+LNT,Alliant Energy,still_member,,,
+LOW,Lowe's,still_member,,,
+LRCX,Lam Research,still_member,,,
+LUMN,Lumen Technologies,left,2023-03-20,dropped_or_moved,Market capitalization changes.
+LUV,Southwest Airlines,still_member,,,
+LVLT,Level 3 Communications,left,2017-10-13,acquired_merged,CenturyLink acquired Level 3 Communications.
+LYB,LyondellBasell,still_member,,,
+M,Macy's,left,2020-04-06,dropped_or_moved,Market capitalization changes.
+MA,Mastercard,still_member,,,
+MAA,Mid-America Apartment Communities,still_member,,,
+MAC,Macerich,left,2019-12-23,dropped_or_moved,Market capitalization changes.
+MAR,Marriott International,still_member,,,
+MAS,Masco,still_member,,,
+MAT,Mattel,left,2019-06-07,acquired_merged,Merger of Bemis and Amcor; Bemis was the surviving entity.
+MCD,McDonald's,still_member,,,
+MCHP,Microchip Technology,still_member,,,
+MCK,McKesson,still_member,,,
+MCO,Moody's Corporation,still_member,,,
+MDLZ,Mondelez International,still_member,,,
+MDT,Medtronic,still_member,,,
+MET,MetLife,still_member,,,
+META,Meta Platforms,still_member,,,
+MHK,Mohawk Industries,left,2025-12-22,dropped_or_moved,Market capitalization changes.
+MJN,Mead Johnson,left,2017-06-19,acquired_merged,Reckitt Benckiser acquired Mead Johnson Nutrition.
+MKC,McCormick & Company,still_member,,,
+MLM,Martin Marietta Materials,still_member,,,
+MMM,3M,still_member,,,
+MNK,Mallinckrodt,left,2017-07-26,dropped_or_moved,Market capitalization changes.
+MNST,Monster Beverage,still_member,,,
+MO,Altria,still_member,,,
+MON,Monsanto,left,2018-06-07,acquired_merged,Bayer acquired Monsanto.
+MOS,Mosaic Company (The),still_member,,,
+MPC,Marathon Petroleum,still_member,,,
+MRK,Merck & Co.,still_member,,,
+MRO,Marathon Oil,left,2024-11-26,acquired_merged,ConocoPhillips acquired Marathon Oil.
+MRSH,Marsh McLennan,still_member,,,
+MS,Morgan Stanley,still_member,,,
+MSFT,Microsoft,still_member,,,
+MSI,Motorola Solutions,still_member,,,
+MTB,M&T Bank,still_member,,,
+MTD,Mettler Toledo,still_member,,,
+MU,Micron Technology,still_member,,,
+MUR,Murphy Oil,left,2017-07-26,dropped_or_moved,Market capitalization changes.
+NAVI,Navient,left,2018-06-05,acquired_merged,Westar Energy acquired Great Plains Energy and changed name to Evergy.
+NBL,Noble Energy,left,2020-10-12,acquired_merged,Chevron acquired Noble Energy.
+NDAQ,"Nasdaq, Inc.",still_member,,,
+NEE,NextEra Energy,still_member,,,
+NEM,Newmont,still_member,,,
+NFLX,Netflix,still_member,,,
+NFX,Newfield Exploration,left,2019-02-15,acquired_merged,Encana acquired Newfield Exploration.
+NI,NiSource,still_member,,,
+NKE,"Nike, Inc.",still_member,,,
+NLSN,Nielsen Holdings,left,2022-10-12,acquired_merged,Elliott Investment Management acquired Nielsen Holdings.
+NOC,Northrop Grumman,still_member,,,
+NOV,Nov,left,2021-09-20,dropped_or_moved,Market capitalization changes.
+NRG,NRG Energy,still_member,,,
+NSC,Norfolk Southern,still_member,,,
+NTAP,NetApp,still_member,,,
+NTRS,Northern Trust,still_member,,,
+NUE,Nucor,still_member,,,
+NVDA,Nvidia,still_member,,,
+NWL,Newell Brands,left,2023-09-18,dropped_or_moved,Market capitalization changes.
+NWS,News Corp (Class B),still_member,,,
+NWSA,News Corp (Class A),still_member,,,
+O,Realty Income,still_member,,,
+OKE,Oneok,still_member,,,
+OMC,Omnicom Group,still_member,,,
+ORCL,Oracle Corporation,still_member,,,
+ORLY,O'Reilly Automotive,still_member,,,
+OXY,Occidental Petroleum,still_member,,,
+PAYX,Paychex,still_member,,,
+PBCT,People's United Financial,left,2022-04-04,acquired_merged,M&T Bank acquired People's United Financial.
+PBI,Pitney Bowes,left,2017-03-01,acquired_merged,CBOE acquired BATS.
+PCAR,Paccar,still_member,,,
+PCG,Pacific Gas & Electric Company,left,2019-01-18,bankrupt,Pacific Gas & Electric Company filed for bankruptcy.
+PDCO,Patterson Companies,left,2018-03-19,dropped_or_moved,Market capitalization changes.
+PEG,Public Service Enterprise Group,still_member,,,
+PEP,PepsiCo,still_member,,,
+PFE,Pfizer,still_member,,,
+PFG,Principal Financial Group,still_member,,,
+PG,Procter & Gamble,still_member,,,
+PGR,Progressive Corporation,still_member,,,
+PH,Parker Hannifin,still_member,,,
+PHM,PulteGroup,still_member,,,
+PLD,Prologis,still_member,,,
+PM,Philip Morris International,still_member,,,
+PNC,PNC Financial Services,still_member,,,
+PNR,Pentair,still_member,,,
+PNW,Pinnacle West Capital,still_member,,,
+PPG,PPG Industries,still_member,,,
+PPL,PPL Corporation,still_member,,,
+PRGO,Perrigo,left,2021-09-20,dropped_or_moved,Market capitalization changes.
+PRU,Prudential Financial,still_member,,,
+PSA,Public Storage,still_member,,,
+PSX,Phillips 66,still_member,,,
+PVH,PVH,left,2022-09-19,dropped_or_moved,Market capitalization changes.
+PWR,Quanta Services,still_member,,,
+PXD,Pioneer Natural Resources,left,2024-05-08,acquired_merged,ExxonMobil acquired Pioneer Natural Resources.
+PYPL,PayPal,still_member,,,
+QCOM,Qualcomm,still_member,,,
+QRVO,Qorvo,left,2024-12-23,dropped_or_moved,Market capitalization changes.
+R,Ryder System,left,2017-06-19,dropped_or_moved,Market capitalization changes.
+RAI,Reynolds American,left,2017-07-26,acquired_merged,British American Tobacco (NYSE MKT:BTI) acquired Reynolds American.
+RCL,Royal Caribbean Group,still_member,,,
+REGN,Regeneron Pharmaceuticals,still_member,,,
+RF,Regions Financial Corporation,still_member,,,
+RHI,Robert Half,left,2024-06-24,dropped_or_moved,Market capitalization changes.
+RHT,Red Hat,left,2019-07-15,acquired_merged,IBM acquired Red Hat.
+RIG,Transocean,left,2017-07-26,dropped_or_moved,Market capitalization changes.
+RL,Ralph Lauren Corporation,still_member,,,
+ROK,Rockwell Automation,still_member,,,
+ROP,Roper Technologies,still_member,,,
+ROST,Ross Stores,still_member,,,
+RRC,Range Resources,left,2018-06-18,dropped_or_moved,Market capitalization changes.
+RSG,Republic Services,still_member,,,
+RTN,Raytheon Company,left,2020-04-06,acquired_merged,United Technologies corporate spin-off of Otis and Carrier and acquired Raytheon Company.
+RTX,RTX Corporation,still_member,,,
+RVTY,Revvity,still_member,,,
+SBUX,Starbucks,still_member,,,
+SCG,SCANA,left,2019-01-02,acquired_merged,Dominion Energy acquired SCANA.
+SCHW,Charles Schwab Corporation,still_member,,,
+SE,Spectra Energy,left,2017-02-28,acquired_merged,SE was acquired by ENB
+SEE,Sealed Air,left,2023-12-18,dropped_or_moved,Market capitalization changes.
+SHW,Sherwin-Williams,still_member,,,
+SIG,Signet Jewelers,left,2018-03-19,dropped_or_moved,Market capitalization changes.
+SJM,J.M. Smucker Company (The),still_member,,,
+SKYD,Skydance,still_member,,,
+SLB,Schlumberger,still_member,,,
+SLG,SL Green Realty,left,2021-03-22,dropped_or_moved,Market capitalization changes.
+SNA,Snap-on,still_member,,,
+SNI,Scripps Networks Interactive,left,2018-03-07,acquired_merged,Discovery Communications acquired Scripps Networks Interactive.
+SO,Southern Company,still_member,,,
+SPG,Simon Property Group,still_member,,,
+SPGI,S&P Global,still_member,,,
+SPLS,Staples,left,2017-09-18,acquired_merged,Sycamore Partners acquired Staples.
+SRCL,Stericycle,left,2018-12-03,dropped_or_moved,Market capitalization changes.
+SRE,Sempra,still_member,,,
+STI,SunTrust Banks,left,2019-12-09,acquired_merged,BB&T acquired SunTrust to form Truist Financial.
+STJ,St Jude Medical,left,2017-01-05,acquired_merged,Abbott Laboratories acquired St. Jude Medical.
+STT,State Street Corporation,still_member,,,
+STX,Seagate Technology,still_member,,,
+STZ,Constellation Brands,still_member,,,
+SW,Smurfit Westrock,still_member,,,
+SWK,Stanley Black & Decker,still_member,,,
+SWKS,Skyworks Solutions,still_member,,,
+SWN,Southwestern Energy,left,2017-04-04,acquired_merged,"HPE completed the corporate spin-off of Everett, merged with CSC to form DXC Technology."
+SYF,Synchrony Financial,still_member,,,
+SYK,Stryker Corporation,still_member,,,
+SYY,Sysco,still_member,,,
+T,AT&T,still_member,,,
+TAP,Molson Coors,left,2026-09-21,dropped_or_moved,Market capitalization changes.
+TDC,Teradata,left,2017-06-19,dropped_or_moved,Market capitalization changes.
+TDG,TransDigm Group,still_member,,,
+TEL,TE Connectivity,still_member,,,
+TFC,Truist Financial,still_member,,,
+TFCF,21st Century Fox,left,2019-03-20,other,21st Century Fox's Class B shares changed ticker from FOX to TFCF effective March 19; the company was removed from the index on March 20.
+TFCFA,21st Century Fox,left,2019-03-20,other,21st Century Fox's Class A shares changed ticker from FOXA to TFCFA effective March 19; the company was removed from the index on March 20.
+TGNA,Tegna,left,2017-06-02,spun_off,TGNA completed the corporate spin-off of Cars.com.
+TGT,Target Corporation,still_member,,,
+TIF,Tiffany & Co,left,2021-01-07,acquired_merged,LVMH Moet Hennessy-Louis Vuitton SE acquired Tiffany & Co.
+TJX,TJX Companies,still_member,,,
+TMO,Thermo Fisher Scientific,still_member,,,
+TPR,"Tapestry, Inc.",still_member,,,
+TRIP,TripAdvisor,left,2019-12-23,dropped_or_moved,Market capitalization changes.
+TROW,T. Rowe Price,still_member,,,
+TRV,Travelers Companies (The),still_member,,,
+TSCO,Tractor Supply,still_member,,,
+TSN,Tyson Foods,still_member,,,
+TSS,TSYS,left,2019-09-23,acquired_merged,Global Payments acquired TSS.
+TT,Trane Technologies,still_member,,,
+TWX,Time Warner,left,2018-06-20,acquired_merged,AT&T acquired Time Warner.
+TXN,Texas Instruments,still_member,,,
+TXT,Textron,still_member,,,
+UA,Under Armour (Class C),left,2022-06-21,dropped_or_moved,Market capitalization changes.
+UAA,Under Armour (Class A),left,2022-06-21,dropped_or_moved,Market capitalization changes.
+UAL,United Airlines Holdings,still_member,,,
+UDR,"UDR, Inc.",still_member,,,
+UHS,Universal Health Services,still_member,,,
+ULTA,Ulta Beauty,still_member,,,
+UNH,UnitedHealth Group,still_member,,,
+UNM,Unum,left,2021-09-20,dropped_or_moved,Market capitalization changes.
+UNP,Union Pacific Corporation,still_member,,,
+UPS,United Parcel Service,still_member,,,
+URBN,Urban Outfitters,left,2017-03-20,dropped_or_moved,Market capitalization changes.
+URI,United Rentals,still_member,,,
+USB,U.S. Bancorp,still_member,,,
+V,Visa Inc.,still_member,,,
+VAR,Varian Medical Systems,left,2021-04-20,acquired_merged,Siemens Healthineers acquired Varian Medical Systems.
+VFC,VF Corporation,left,2024-04-03,dropped_or_moved,Market capitalization changes.
+VIAB,Viacom,left,2019-12-05,acquired_merged,CBS acquired Viacom to form ViacomCBS.
+VLO,Valero Energy,still_member,,,
+VMC,Vulcan Materials Company,still_member,,,
+VMRK,Vivmark Residential,still_member,,,
+VNO,Vornado Realty Trust,left,2023-01-05,dropped_or_moved,Market capitalization changes.
+VRSK,Verisk Analytics,still_member,,,
+VRSN,Verisign,still_member,,,
+VRTX,Vertex Pharmaceuticals,still_member,,,
+VTR,Ventas,still_member,,,
+VTRS,Viatris,still_member,,,
+VZ,Verizon,still_member,,,
+WAT,Waters Corporation,still_member,,,
+WBA,Walgreens Boots Alliance,left,2025-08-28,acquired_merged,Sycamore Partners acquired Walgreen Boots Alliance.
+WDC,Western Digital,still_member,,,
+WEC,WEC Energy Group,still_member,,,
+WELL,Welltower,still_member,,,
+WFC,Wells Fargo,still_member,,,
+WFM,Whole Foods Market,left,2017-08-29,acquired_merged,Amazon acquired Whole Foods Market.
+WHR,Whirlpool Corporation,left,2024-03-18,dropped_or_moved,Market capitalization changes.
+WLTW,Willis Towers Watson,left,2022-01-10,other,Willis Towers Watson changed its ticker symbol from WLTW to WTW.
+WM,Waste Management,still_member,,,
+WMB,Williams Companies,still_member,,,
+WMT,Walmart,still_member,,,
+WU,Western Union,left,2021-12-20,dropped_or_moved,Market capitalization changes.
+WY,Weyerhaeuser,still_member,,,
+WYN,Wyndham Worldwide,left,2018-05-31,spun_off,Wyndham Worldwide completed the corporate spin-off of Wyndham Hotels & Resorts.
+WYNN,Wynn Resorts,still_member,,,
+XEC,Cimarex Energy,left,2020-03-03,acquired_merged,"Gardner Denver acquired Ingersoll Rand's industrial businesses then changed its name to the ""new"" Ingersoll Rand Inc."
+XEL,Xcel Energy,still_member,,,
+XL,XL Group,left,2018-09-14,acquired_merged,XL was acquired by Axa.
+XLNX,Xilinx,left,2022-02-15,acquired_merged,Advanced Micro Devices acquired Xilinx.
+XOM,ExxonMobil,still_member,,,
+XRAY,Dentsply Sirona,left,2024-04-03,dropped_or_moved,Market capitalization changes.
+XRX,Xerox,left,2021-03-22,dropped_or_moved,Market capitalization changes.
+XYL,Xylem Inc.,still_member,,,
+YHOO,Yahoo!,left,2017-06-19,acquired_merged,Verizon acquired Yahoo operations; remainder of Yahoo became Altaba.
+YUM,Yum! Brands,still_member,,,
+ZBH,Zimmer Biomet,still_member,,,
+ZION,Zions Bancorporation,left,2024-03-18,dropped_or_moved,Market capitalization changes.
+ZTS,Zoetis,still_member,,,

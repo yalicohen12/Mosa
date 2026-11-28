@@ -11,7 +11,7 @@ import { PaletteHost } from './components/PaletteHost'
 import { RouteFocus } from './components/RouteFocus'
 import { ErrorBoundary, NotFound } from './components/Shell'
 import { ThresholdsLoader } from './components/ThresholdsLoader'
-import { CompanyPage, GlossaryPage, JournalPage, MethodologyPage, SearchPage, SettingsPage } from './pages/lazy'
+import { BacktestPage, CompanyPage, GlossaryPage, JournalPage, MethodologyPage, SearchPage, SettingsPage } from './pages/lazy'
 import { reportInpInDev } from './vitals'
 import { initColorTheme } from './colorTheme'
 
@@ -35,6 +35,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/glossary" element={<GlossaryPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/journal" element={<JournalPage />} />
+              <Route path="/backtest" element={<BacktestPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

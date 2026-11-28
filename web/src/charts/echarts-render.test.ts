@@ -10,6 +10,7 @@ import sens from '../fixtures/sensitivity.json'
 import type { SensitivityGrid } from '../api/types'
 import { backtestHeatmapOption, backtestWalkOption } from './backtestOptions'
 import { heatmapOption } from './options'
+import { equityOption, optimiseHeatmapOption } from './portfolioOptions'
 import type { ChartTheme } from '../theme'
 
 echarts.use([HeatmapChart, LineChart, ScatterChart, GridComponent, TooltipComponent, VisualMapComponent, SVGRenderer])
@@ -39,5 +40,19 @@ describe('real ECharts render', () => {
     const trades = [{ buy_date: '2024-01-02', buy_price: 75, sell_date: null, sell_price: null, open: true }]
     expect(() => w.setOption(backtestWalkOption({ t, walk, trades, compact: false }))).not.toThrow()
     w.dispose()
+  })
+
+  it('portfolio equity curves and the optimiser grid render without throwing', () => {
+    const st = (eq: [string, number][]) => ({ total_return: 0, annualised: 0, max_drawdown: 0, pct_invested: 0, avg_positions: 0, equity: eq, trades: [] })
+    const line = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: 260 })
+    expect(() => line.setOption(equityOption({ t, portfolio: st([['2024-01-01', 1], ['2024-01-02', 1.1]]), benchmark: st([['2024-01-01', 1], ['2024-01-02', 0.9]]), compact: false }))).not.toThrow()
+    expect(line.renderToSVGString()).toContain('<svg')
+    line.dispose()
+    const c = (b: number, s: number, r: number) => ({ buy_below: b, sell_above: s, total_return: r, annualised: 0, max_drawdown: 0, trades: 3 })
+    const cells = [c(0, 0, 0.5), c(0, 0.1, 0.1), c(0.1, 0, 0.3), c(0.1, 0.1, 0.2)]
+    const o = { years: 5, cells, benchmark_return: 0.25, best: cells[0], split: '2024-01-01', train_best: cells[0], test: { years: 5, start: '2024-01-02', portfolio: st([]), benchmark: st([]) } }
+    const heat = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: 240 })
+    expect(() => heat.setOption(optimiseHeatmapOption({ t, o, compact: false }))).not.toThrow()
+    heat.dispose()
   })
 })

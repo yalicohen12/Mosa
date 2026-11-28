@@ -1,0 +1,73 @@
+from datetime import date, timedelta
+
+import pytest
+
+from app.backtest.portfolio import Policy, Stock, equal_weight_hold, simulate
+
+D0 = date(2024, 1, 1)
+
+
+def stock(t, closes, value=100.0, bear=None, bull=None, sector="A", quality=0.0, adj=None):
+    adj = adj or closes
+    days = [(D0 + timedelta(days=i), c, a) for i, (c, a) in enumerate(zip(closes, adj))]
+    return Stock(t, sector, days, [(D0, bear if bear is not None else value * 0.8, value, bull if bull is not None else value * 1.2)], quality)
+
+
+def test_single_slot_matches_the_single_stock_rule():
+    r = simulate([stock("X", [100, 75, 70, 90, 125, 130])], Policy(slots=1, buy_below=0.2, sell_above=0.2))
+    t = r.trades[0]
+    assert (t.ticker, t.buy_price, t.sell_price, t.open) == ("X", 75, 125, False)
+    assert r.total_return == pytest.approx(125 / 75 - 1)
+
+
+def test_one_buy_with_two_slots_invests_half_the_money():
+    r = simulate([stock("X", [100, 75, 150])], Policy(slots=2, buy_below=0.2, sell_above=0.9))
+    assert r.total_return == pytest.approx(0.5 * (150 / 75 - 1))  # the other half sat in cash
+    assert r.trades[0].open and r.avg_positions == pytest.approx(2 / 3)
+
+
+def test_never_triggers_stays_in_cash():
+    r = simulate([stock("X", [90, 100, 110])], Policy(slots=1))
+    assert r.trades == [] and r.total_return == 0 and r.pct_invested == 0 and r.max_drawdown == 0
+
+
+def test_one_slot_picks_the_deeper_discount_by_default():
+    a, b = stock("A", [70, 70, 70]), stock("B", [60, 60, 60])
+    assert simulate([a, b], Policy(slots=1)).trades[0].ticker == "B"
+
+
+def test_conviction_weight_can_change_the_pick():
+    # A is cheaper, but only B's bear case is above its price
+    a = stock("A", [60, 60, 60], bear=40)
+    b = stock("B", [70, 70, 70], bear=90)
+    assert simulate([a, b], Policy(slots=1)).trades[0].ticker == "A"
+    assert simulate([a, b], Policy(slots=1, w_discount=0, w_conviction=1)).trades[0].ticker == "B"
+
+
+def test_quality_weight_can_change_the_pick():
+    a, b = stock("A", [60, 60, 60], quality=0.1), stock("B", [70, 70, 70], quality=0.9)
+    assert simulate([a, b], Policy(slots=1, w_discount=0, w_quality=1)).trades[0].ticker == "B"
+
+
+def test_sector_cap_limits_positions_per_sector():
+    s = [stock(t, [60, 60, 60], sector="A") for t in "XYZ"] + [stock("W", [70, 70, 70], sector="B")]
+    r = simulate(s, Policy(slots=3, sector_cap=1))
+    assert sorted(t.ticker for t in r.trades if t.open) in (["W", "X"], ["W", "Y"], ["W", "Z"])
+
+
+def test_proceeds_compound_into_the_next_buy():
+    a = stock("A", [75, 125, 125, 125, 125])
+    b = stock("B", [100, 100, 60, 90, 90])  # cheap only after A is sold on day 2
+    r = simulate([a, b], Policy(slots=1, buy_below=0.2, sell_above=0.2))
+    assert [t.ticker for t in r.trades] == ["A", "B"]
+    assert r.total_return == pytest.approx(125 / 75 * 90 / 60 - 1)
+
+
+def test_returns_use_adj_close_signals_use_close():
+    r = simulate([stock("X", [100, 75, 125], adj=[50, 30, 60])], Policy(slots=1))
+    assert r.total_return == pytest.approx(60 / 30 - 1)
+
+
+def test_equal_weight_hold_averages_daily_returns():
+    r = equal_weight_hold([stock("X", [100, 110, 121]), stock("Y", [100, 100, 100])])
+    assert r.total_return == pytest.approx((1.05) ** 2 - 1, rel=0.01)

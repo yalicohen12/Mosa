@@ -30,6 +30,19 @@ def test_multiples_values():
     assert p.ev == 4000 + 150 - 50 and abs(p.ev_ebitda - 4100 / 80) < 1e-9  # TTM ebit 60 + da 20
 
 
+def test_ev_fcf_uses_unlevered_cash_flow():
+    # EV is a claim on the whole firm, so the denominator adds back after-tax interest (#156)
+    from app.engine.inputs import ttm_metrics
+    f = fund()
+    for q in f.quarterly:
+        q.income = q.income.model_copy(update={"interest_expense": 4, "pretax_income": 12, "income_tax": 3})  # 25% effective
+    p = historical_multiples(f, prices())[0]
+    assert abs(p.ev_fcff - 4100 / (60 + 16 * 0.75)) < 1e-9  # TTM fcf 60 + interest 16 x (1 - 25%)
+    f.ttm = f.quarterly[-1].model_copy(update={"cashflow": CashFlow(fcf=60),
+                                                "income": IncomeStmt(interest_expense=16, pretax_income=48, income_tax=12)})
+    assert ttm_metrics(f)["ev_fcf"] == (60 + 16 * 0.75) / 1e6
+
+
 def test_split_basis_and_no_lookahead():
     # 4:1 split on 2024-01-15; quarters filed before it report shares on the old basis (25) and are scaled to 100.
     split = (date(2024, 1, 15), 4.0)

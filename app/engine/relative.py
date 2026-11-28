@@ -104,7 +104,7 @@ def football_field(dcf: dict | None, peer_imp: dict, hist_imp: dict, week52: tup
     if week52:
         bars.append({"label": "52-week range", "kind": "range52w", "low": week52[0], "mid": price, "high": week52[1]})
     if blended:
-        bars.append({"label": "Blended value", "kind": "blend", **{n: blended[n] for n in ("low", "mid", "high")}})
+        bars.append({"label": "Mix with multiples", "kind": "blend", **{n: blended[n] for n in ("low", "mid", "high")}})
     return {"bars": bars, "price": price}
 
 
@@ -152,6 +152,6 @@ def fin_history(fin, px, fye_month: int | None, lag_days: int = 60) -> list[dict
             if sd > d:
                 sh *= ratio
         price = bars[j].close
-        per = lambda v: v / sh if v is not None else None  # noqa: E731
+        per = lambda v: v / sh if v is not None else None  # noqa: E731, B023  (called within this iteration)
         out.append({"date": bars[j].date.isoformat(), **fin_multiples({"pe": per(p.net_income_common), "pb": per(p.equity_common), "ptbv": per(p.tangible_equity)}, price)})
     return out

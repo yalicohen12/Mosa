@@ -39,7 +39,7 @@ def historical_multiples(f: Fundamentals, px: PriceHistory) -> list[MultiplePoin
             continue
         bar = bars[j]
         price = bar.close
-        inc, bs, cf = ttm.income, ttm.balance, ttm.cashflow
+        inc, bs = ttm.income, ttm.balance
         mcap = price * inc.diluted_shares if inc.diluted_shares else None
         ev = None
         if mcap is not None and bs.total_debt is not None and bs.cash_and_investments is not None:
@@ -47,5 +47,5 @@ def historical_multiples(f: Fundamentals, px: PriceHistory) -> list[MultiplePoin
         ebitda = inc.ebit + inc.da if inc.ebit is not None and inc.da is not None else None
         out.append(MultiplePoint(date=bar.date, price=price, market_cap=mcap, ev=ev, pe=_div(mcap, inc.net_income),
                                  pb=_div(mcap, bs.equity), ps=_div(mcap, inc.revenue), ev_sales=_div(ev, inc.revenue),
-                                 ev_ebitda=_div(ev, ebitda), ev_ebit=_div(ev, inc.ebit), ev_fcff=_div(ev, cf.fcf)))
+                                 ev_ebitda=_div(ev, ebitda), ev_ebit=_div(ev, inc.ebit), ev_fcff=_div(ev, ttm.fcff)))
     return out

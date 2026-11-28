@@ -1,0 +1,112 @@
+
+## light
+ok   text under on canvas: 5.74:1, Lc 76.2
+ok   text under on surface: 6.01:1, Lc 79.4
+ok   text under on surface-2: 5.47:1, Lc 73.0
+ok   text under on surface-3: 4.83:1, Lc 64.8
+ok   text over on canvas: 5.57:1, Lc 75.2
+ok   text over on surface: 5.83:1, Lc 78.4
+ok   text over on surface-2: 5.31:1, Lc 72.1
+ok   text over on surface-3: 4.69:1, Lc 63.9
+ok   text muted on canvas: 6.24:1, Lc 79.2
+ok   text muted on surface: 6.53:1, Lc 82.4
+ok   text muted on surface-2: 5.95:1, Lc 76.0
+ok   text muted on surface-3: 5.25:1, Lc 67.9
+ok   text warn on canvas: 5.65:1, Lc 76.1
+ok   text warn on surface: 5.92:1, Lc 79.3
+ok   text warn on surface-2: 5.40:1, Lc 72.9
+ok   text warn on surface-3: 4.76:1, Lc 64.7
+ok   text accent on canvas: 5.77:1, Lc 76.6
+ok   text accent on surface: 6.04:1, Lc 79.8
+ok   text accent on surface-2: 5.51:1, Lc 73.4
+ok   text accent on surface-3: 4.86:1, Lc 65.3
+ok   chip under on under-bg (10% mix): 5.20:1, Lc 69.5
+ok   chip over on over-bg (10% mix): 5.05:1, Lc 68.7
+ok   chip warn on warn-bg (10% mix): 5.12:1, Lc 69.4
+ok   chip danger on danger-bg (10% mix): 5.25:1, Lc 68.7
+ok   mark text on surface: 17.87:1, Lc 104.6
+ok   mark text on canvas: 17.07:1, Lc 101.4
+ok   mark value on surface: 6.04:1, Lc 79.8
+ok   mark value on canvas: 5.77:1, Lc 76.6
+ok   mark under on surface: 6.01:1, Lc 79.4
+ok   mark under on canvas: 5.74:1, Lc 76.2
+ok   mark over on surface: 5.83:1, Lc 78.4
+ok   mark over on canvas: 5.57:1, Lc 75.2
+ok   mark peers on surface: 14.15:1, Lc 100.5
+ok   mark peers on canvas: 13.52:1, Lc 97.3
+ok   mark history on surface: 3.39:1, Lc 61.4
+ok   mark history on canvas: 3.23:1, Lc 58.1
+  (range oklch(0.75 0.01 95) is the data grey for the 52-week band: an area fill with a text outline, not a thin line)
+ok   heat[-3] oklch(0.5 0.14 250) label inverse: 6.01:1
+ok   heat[-2] oklch(0.66 0.1 250) label text: 5.78:1
+ok   heat[-1] oklch(0.86 0.045 250) label text: 11.72:1
+ok   heat[0] oklch(0.968 0.002 95) label text: 16.29:1
+ok   heat[1] oklch(0.87 0.045 48) label text: 11.92:1
+ok   heat[2] oklch(0.7 0.11 48) label text: 6.45:1
+ok   heat[3] oklch(0.53 0.14 48) label inverse: 5.58:1
+ok   heat ramp lightness 0.50 0.66 0.86 0.97 0.87 0.70 0.53: further from price = further from surface (mid 0.968)
+ok   series normal: worst pair value/under ΔEok 13.9
+  accepted protan value/over ΔEok 9.99
+ok   series protan: worst pair value/under ΔEok 13.6
+ok   series deutan: worst pair value/over ΔEok 12.3
+ok   series tritan: worst pair value/under ΔEok 3.7
+  info protan: value/under ΔEok 13.6, under/over ΔEok 22.6
+  info deutan: value/under ΔEok 13.9, under/over ΔEok 25.3
+  info tritan: value/under ΔEok 3.7, under/over ΔEok 25.7
+
+## dark
+ok   text under on canvas: 9.92:1, Lc 65.9
+ok   text under on surface: 9.21:1, Lc 65.1
+ok   text under on surface-2: 8.36:1, Lc 63.9
+ok   text under on surface-3: 7.32:1, Lc 62.1
+ok   text over on canvas: 9.67:1, Lc 64.7
+ok   text over on surface: 8.98:1, Lc 63.9
+ok   text over on surface-2: 8.15:1, Lc 62.8
+ok   text over on surface-3: 7.13:1, Lc 60.9
+ok   text muted on canvas: 9.63:1, Lc 64.2
+ok   text muted on surface: 8.94:1, Lc 63.4
+ok   text muted on surface-2: 8.12:1, Lc 62.2
+ok   text muted on surface-3: 7.10:1, Lc 60.4
+ok   text warn on canvas: 10.96:1, Lc 71.4
+ok   text warn on surface: 10.17:1, Lc 70.6
+ok   text warn on surface-2: 9.24:1, Lc 69.4
+ok   text warn on surface-3: 8.08:1, Lc 67.6
+ok   text accent on canvas: 9.59:1, Lc 64.0
+ok   text accent on surface: 8.90:1, Lc 63.3
+ok   text accent on surface-2: 8.08:1, Lc 62.1
+ok   text accent on surface-3: 7.07:1, Lc 60.2
+ok   chip under on under-bg (14% mix): 7.26:1, Lc 61.9
+ok   chip over on over-bg (14% mix): 7.10:1, Lc 60.8
+ok   chip warn on warn-bg (14% mix): 7.90:1, Lc 67.2
+ok   chip danger on danger-bg (14% mix): 7.28:1, Lc 62.2
+ok   mark text on surface: 15.50:1, Lc 97.4
+ok   mark text on canvas: 16.70:1, Lc 98.2
+ok   mark value on surface: 8.90:1, Lc 63.3
+ok   mark value on canvas: 9.59:1, Lc 64.0
+ok   mark under on surface: 9.21:1, Lc 65.1
+ok   mark under on canvas: 9.92:1, Lc 65.9
+ok   mark over on surface: 8.98:1, Lc 63.9
+ok   mark over on canvas: 9.67:1, Lc 64.7
+ok   mark peers on surface: 4.99:1, Lc 37.9
+ok   mark peers on canvas: 5.38:1, Lc 38.7
+ok   mark history on surface: 4.71:1, Lc 35.7
+ok   mark history on canvas: 5.08:1, Lc 36.4
+  (range oklch(0.42 0.01 95) is the data grey for the 52-week band: an area fill with a text outline, not a thin line)
+ok   heat[-3] oklch(0.79 0.11 250) label inverse: 9.82:1
+ok   heat[-2] oklch(0.6 0.1 250) label inverse: 4.80:1
+ok   heat[-1] oklch(0.37 0.05 250) label text: 9.20:1
+ok   heat[0] oklch(0.252 0.005 95) label text: 14.08:1
+ok   heat[1] oklch(0.38 0.05 55) label text: 9.00:1
+ok   heat[2] oklch(0.62 0.12 55) label inverse: 4.99:1
+ok   heat[3] oklch(0.8 0.135 55) label inverse: 9.71:1
+ok   heat ramp lightness 0.79 0.60 0.37 0.25 0.38 0.62 0.80: further from price = further from surface (mid 0.252)
+ok   series normal: worst pair value/under ΔEok 10.9
+  accepted protan value/over ΔEok 10.64
+ok   series protan: worst pair value/under ΔEok 10.3
+ok   series deutan: worst pair value/under ΔEok 10.5
+ok   series tritan: worst pair value/under ΔEok 4.2
+  info protan: value/under ΔEok 10.3, under/over ΔEok 20.5
+  info deutan: value/under ΔEok 10.5, under/over ΔEok 22.5
+  info tritan: value/under ΔEok 4.2, under/over ΔEok 24.5
+
+all Mosa role checks passed

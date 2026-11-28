@@ -1,6 +1,6 @@
 # 00 – Master plan: system, product, market and design
 
-Status: proposal, 2026-11-20. This page combines the ten plans in this folder into one direction. The plans are design references. **Work is tracked in [GitHub issues](https://github.com/yalicohen12/Mosa/issues)**: every actionable item in every plan is an issue, labelled `type`, `area:*`, `priority:P0–P3` and `effort:S/M/L`. Core items migrated from `todo.md` are tracked in [#198](https://github.com/yalicohen12/Mosa/issues/198); each plan has its own tracking issue (table below), labelled `plan`.
+Status: proposal, 2026-11-20. This page combines the eleven plans in this folder into one direction. The plans are design references. **Work is tracked in [GitHub issues](https://github.com/yalicohen12/Mosa/issues)**: every actionable item in every plan is an issue, labelled `type`, `area:*`, `priority:P0–P3` and `effort:S/M/L`. Core items migrated from `todo.md` are tracked in [#198](https://github.com/yalicohen12/Mosa/issues/198); each plan has its own tracking issue (table below), labelled `plan`.
 
 ## TL;DR
 1. **Mosa's engine is ahead of its product.** DCF, reverse DCF, sensitivity, relative and Monte Carlo all work and are fast. But the UI gives three different "values" for one stock, never states a verdict, and loses your edits. The "live" sliders don't update during a drag.
@@ -25,6 +25,8 @@ Status: proposal, 2026-11-20. This page combines the ten plans in this folder in
 | 08 | [Valuation engine review](08-valuation-engine-review.md) | quant + code review | P0 margin bug; engines disagree; free terminal growth (RONIC); bridge gaps | [#206](https://github.com/yalicohen12/Mosa/issues/206) |
 | 09 | [App bugs and behaviors](09-app-bugs-and-behaviors.md) | API + frontend bug bash | Edits get lost; invalid state; mislabelled errors; type drift | [#207](https://github.com/yalicohen12/Mosa/issues/207) |
 | 10 | [Features and capabilities](10-features-and-capabilities.md) | new capabilities | `AssumptionPatch`; SEC frames base rates; MCP server; LLM as explainer only | [#208](https://github.com/yalicohen12/Mosa/issues/208) |
+| 11 | [UI/UX refresh](11-ui-ux-refresh.md) | four UI reviews of the shipped app: dashboard, accessibility, mobile/motion/forms, design system | One company shell, one theme per page, one value; 86 findings merged into 50; rubric 69% → ≥ 80% | [#389](https://github.com/yalicohen12/Mosa/issues/389) |
+| 12 | [Product surfaces and unified roadmap](12-product-surfaces-and-roadmap.md) | app inventory, sweep of all open items, fUdesIgn skills | Landing page, Home dashboard, settings hub, app bar; ADR 033/034; every open item in one 7-phase roadmap | [#412](https://github.com/yalicohen12/Mosa/issues/412) |
 
 Current UI (fixtures, before any of this work):
 
@@ -52,6 +54,7 @@ Current UI (fixtures, before any of this work):
 | Verdict Overview (01) vs Summary tab (05) | Same thing: one issue, [#55](https://github.com/yalicohen12/Mosa/issues/55). |
 | Mobile bottom sheet (06) vs results-first sticky bar (05, 07) | Results-first with a sticky bar and an assumptions sheet ([#58](https://github.com/yalicohen12/Mosa/issues/58)); container queries ([#155](https://github.com/yalicohen12/Mosa/issues/155)) are the implementation. |
 | Motion library vs bundle budget (06, 07) | Zero new runtime deps for P0/P1 (CSS + 60-line spring hook + ECharts transitions). Code-splitting ECharts ([#76](https://github.com/yalicohen12/Mosa/issues/76)) pays for any P2 addition. |
+| Plan 05 navigation and theme vs what shipped (a Workspace rail for FCFF, the old tabs for banks, a forced-dark company panel, no ADR) | Plan 11: one company shell with one tab row (ADR 031) and one user-chosen theme per page (ADR 032). Plan 05 carries a status note pointing to plan 11 where they conflict. |
 | Every plan proposed its own ADR numbers | One register, below. |
 | Agents marked ~25 items P0 | P0 is reserved for six blockers: [#1](https://github.com/yalicohen12/Mosa/issues/1), [#6](https://github.com/yalicohen12/Mosa/issues/6), [#2](https://github.com/yalicohen12/Mosa/issues/2), [#3](https://github.com/yalicohen12/Mosa/issues/3), [#4](https://github.com/yalicohen12/Mosa/issues/4), [#5](https://github.com/yalicohen12/Mosa/issues/5). |
 | LLM features (10) vs "math only in Python" (ADR 003) vs cost | LLM is optional, off by default, provider-agnostic, with a monthly budget cap and a numeric-claim guard; it edits assumptions via `AssumptionPatch` and never produces numbers ([#98](https://github.com/yalicohen12/Mosa/issues/98), [#113](https://github.com/yalicohen12/Mosa/issues/113)). |
@@ -59,13 +62,19 @@ Current UI (fixtures, before any of this work):
 ### ADR register (new decisions to record in `docs/architecture/decisions.md`)
 | ADR | Decision | Source | Issue |
 |---|---|---|---|
-| 012 | Single-user vs shared; who Mosa is for | 01 | [#14](https://github.com/yalicohen12/Mosa/issues/14) |
-| 013 | Persistence: separate `mosa.db`, SQL migration runner | 04 | [#44](https://github.com/yalicohen12/Mosa/issues/44) |
-| 014 | Controller → Service → Repository layering | 04 | [#40](https://github.com/yalicohen12/Mosa/issues/40) |
-| 015 | API contract: pydantic is the source of truth; generated TS + zod | 04 | [#41](https://github.com/yalicohen12/Mosa/issues/41) |
-| 016 | Single worker while state is in-process | 04 | [#136](https://github.com/yalicohen12/Mosa/issues/136) |
-| 017 | Upstream etiquette: EDGAR ≤ 8 rps, submissions-first | 04 | [#47](https://github.com/yalicohen12/Mosa/issues/47) |
-| 018 | Licence: AGPL-3.0 app, Apache-2.0 engine | 02, 03 | [#3](https://github.com/yalicohen12/Mosa/issues/3) |
+| 012 | Who Mosa is for: public self-hosted tool, one user per install, `user_id` column (decided) | 01 | [#14](https://github.com/yalicohen12/Mosa/issues/14) |
+| 013 | Tailwind CSS + shadcn/ui for the web UI (decided) | 05 | |
+| 014 | Licence: AGPL-3.0 app, Apache-2.0 engine (decided, pending both owners' sign-off in the PR) | 02, 03 | [#3](https://github.com/yalicohen12/Mosa/issues/3) |
+| 015 | AI layer: optional, off by default, provider-neutral, own-model path kept open (decided) | 10 | [#113](https://github.com/yalicohen12/Mosa/issues/113) |
+| 016 | Universe from SEC frames, keyed for more markets later (decided) | 01, 10 | [#103](https://github.com/yalicohen12/Mosa/issues/103) |
+| 017 | Data-source identity and user-owned data (decided) | 04 | |
+| 018 | Persistence: separate `mosa.db`, SQL migration runner | 04 | [#44](https://github.com/yalicohen12/Mosa/issues/44) |
+| 019 | Controller → Service → Repository layering | 04 | [#40](https://github.com/yalicohen12/Mosa/issues/40) |
+| 020 | API contract: pydantic is the source of truth; generated TS + zod | 04 | [#41](https://github.com/yalicohen12/Mosa/issues/41) |
+| 021 | Single worker while state is in-process | 04 | [#136](https://github.com/yalicohen12/Mosa/issues/136) |
+| 022 | Upstream etiquette: EDGAR ≤ 8 rps, submissions-first | 04 | [#47](https://github.com/yalicohen12/Mosa/issues/47) |
+| 031 | Company navigation: one shell for every valuation model, one horizontal tab row, one route set shared with ⌘K, shortcuts and titles (decided) | 11 | [#363](https://github.com/yalicohen12/Mosa/issues/363) |
+| 032 | Theming: one user-chosen theme per page (System/Light/Dark), no forced regional themes, density as a mode, generated OKLCH roles behind the shadcn names (decided) | 11 | [#360](https://github.com/yalicohen12/Mosa/issues/360), [#372](https://github.com/yalicohen12/Mosa/issues/372), [#49](https://github.com/yalicohen12/Mosa/issues/49) |
 
 ## 4. Unified roadmap
 
@@ -102,6 +111,14 @@ Correct, consistent numbers, and a slider loop that is actually live.
 - Accessibility: [#78](https://github.com/yalicohen12/Mosa/issues/78) [#79](https://github.com/yalicohen12/Mosa/issues/79) [#80](https://github.com/yalicohen12/Mosa/issues/80) [#59](https://github.com/yalicohen12/Mosa/issues/59) [#152](https://github.com/yalicohen12/Mosa/issues/152) [#66](https://github.com/yalicohen12/Mosa/issues/66) · charts with table views [#60](https://github.com/yalicohen12/Mosa/issues/60)
 - Mobile results-first [#58](https://github.com/yalicohen12/Mosa/issues/58) · code-split [#76](https://github.com/yalicohen12/Mosa/issues/76)
 
+### Phase 2b — UI/UX refresh (plan 11, now)
+The four UI reviews of the shipped app (2026-11-21) found the verdict and design-system work shipped, then forked: two company shells, a forced-dark panel, five "values" for one stock. Plan 11 orders the fix in four sub-phases; tracking [#389](https://github.com/yalicohen12/Mosa/issues/389).
+- **A, blockers and trust:** view-link overlap [#358](https://github.com/yalicohen12/Mosa/issues/358) · chart colours from the container [#359](https://github.com/yalicohen12/Mosa/issues/359) · theme plumbing [#49](https://github.com/yalicohen12/Mosa/issues/49) [#191](https://github.com/yalicohen12/Mosa/issues/191) · remove the forced panel [#360](https://github.com/yalicohen12/Mosa/issues/360) · notice off focus [#361](https://github.com/yalicohen12/Mosa/issues/361) · one value [#362](https://github.com/yalicohen12/Mosa/issues/362) · one company shell [#363](https://github.com/yalicohen12/Mosa/issues/363) · verdict gauge for every company [#68](https://github.com/yalicohen12/Mosa/issues/68) · premium wording [#365](https://github.com/yalicohen12/Mosa/issues/365) · busy buttons [#366](https://github.com/yalicohen12/Mosa/issues/366) · focus rings [#367](https://github.com/yalicohen12/Mosa/issues/367) · axe and gate in CI [#373](https://github.com/yalicohen12/Mosa/issues/373)
+- **B, structure and IA:** say it once [#364](https://github.com/yalicohen12/Mosa/issues/364) · freshness [#141](https://github.com/yalicohen12/Mosa/issues/141) · docked assumptions [#369](https://github.com/yalicohen12/Mosa/issues/369) · home as a review inbox [#380](https://github.com/yalicohen12/Mosa/issues/380) · ticker hovercards [#381](https://github.com/yalicohen12/Mosa/issues/381) · Relative [#138](https://github.com/yalicohen12/Mosa/issues/138) · Odds [#137](https://github.com/yalicohen12/Mosa/issues/137) · token alias layer [#372](https://github.com/yalicohen12/Mosa/issues/372) · colour roles [#383](https://github.com/yalicohen12/Mosa/issues/383) · type scale [#151](https://github.com/yalicohen12/Mosa/issues/151)
+- **C, mobile and forms:** phone layout [#58](https://github.com/yalicohen12/Mosa/issues/58) · bottom tab bar [#379](https://github.com/yalicohen12/Mosa/issues/379) · 16 px inputs [#370](https://github.com/yalicohen12/Mosa/issues/370) · targets [#59](https://github.com/yalicohen12/Mosa/issues/59) · NumberField [#153](https://github.com/yalicohen12/Mosa/issues/153) · form labels and errors [#371](https://github.com/yalicohen12/Mosa/issues/371) · peer editor [#368](https://github.com/yalicohen12/Mosa/issues/368) · tables [#378](https://github.com/yalicohen12/Mosa/issues/378)
+- **D, polish and motion (can overlap Phase 4–5):** reduced motion [#384](https://github.com/yalicohen12/Mosa/issues/384) · number tweens [#64](https://github.com/yalicohen12/Mosa/issues/64) · view transitions [#192](https://github.com/yalicohen12/Mosa/issues/192) · sheet motion [#388](https://github.com/yalicohen12/Mosa/issues/388) · drift check [#387](https://github.com/yalicohen12/Mosa/issues/387)
+- Done when: dashboard rubric ≥ 80% with no must-check at 0, the gate at zero on the core routes, axe clean, mobile and forms rubrics ≥ 80% (plan 11 §7).
+
 ### Phase 3 — Memory (3–6 weeks)
 - URL state [#97](https://github.com/yalicohen12/Mosa/issues/97) · undo/redo [#143](https://github.com/yalicohen12/Mosa/issues/143) · changed-fields summary [#174](https://github.com/yalicohen12/Mosa/issues/174)
 - Users ADR [#14](https://github.com/yalicohen12/Mosa/issues/14) → `mosa.db` [#44](https://github.com/yalicohen12/Mosa/issues/44) → scenarios, snapshots, watchlists [#46](https://github.com/yalicohen12/Mosa/issues/46) → versions on saved rows [#45](https://github.com/yalicohen12/Mosa/issues/45)
@@ -136,8 +153,12 @@ Correct, consistent numbers, and a slider loop that is actually live.
 - **Business (Phase 6 gates):** 03 §gates. Gate A is traction; Gate B is $500 MRR; Gate C is $3k MRR.
 
 ## 6. Decisions the owners need to make
-1. **Licence and ownership**: both contributors hold copyright. Agree on AGPL/Apache or another licence ([#3](https://github.com/yalicohen12/Mosa/issues/3)).
-2. **Who is Mosa for**: just you two, a public open-source tool, or eventually a hosted product ([#14](https://github.com/yalicohen12/Mosa/issues/14)).
-3. **Is Phase 5 financials (banks, fintech like SOFI) needed for your own portfolios?** If so, pull [#9](https://github.com/yalicohen12/Mosa/issues/9) forward.
-4. **LLM features**: worth the cost and complexity at all, and with which provider ([#113](https://github.com/yalicohen12/Mosa/issues/113))?
-5. **Screener universe**: S&P 500 + 400 from a static list, or the SEC frames universe ([#103](https://github.com/yalicohen12/Mosa/issues/103))?
+Decided 2026-11-21 and recorded in `docs/architecture/decisions.md`:
+1. **Licence**: AGPL-3.0 for the app, Apache-2.0 for `app/engine/` (ADR 014, [#3](https://github.com/yalicohen12/Mosa/issues/3)); needs both copyright holders' approval in its PR.
+2. **Who Mosa is for**: public open-source self-hosted tool, one user per install, built so a hosted product stays possible (ADR 012, [#14](https://github.com/yalicohen12/Mosa/issues/14)).
+3. **Phase 5 financials**: built ([#9](https://github.com/yalicohen12/Mosa/issues/9)).
+4. **AI features**: later, optional and provider-neutral, keeping a path to our own trained model (ADR 015, [#113](https://github.com/yalicohen12/Mosa/issues/113)).
+5. **Screener universe**: SEC frames, keyed by market so other countries can be added (ADR 016, [#103](https://github.com/yalicohen12/Mosa/issues/103)).
+6. **Data identity and user data**: SEC identity is install config; per-user keys and user-owned data go through one credentials layer, aggregate use only with opt-in (ADR 017).
+7. **Navigation model**: one company shell for every valuation model, one horizontal tab row (a bottom bar on phones), one route set shared with ⌘K; the Workspace rail and the residual-income tab row both go (ADR 031, [#363](https://github.com/yalicohen12/Mosa/issues/363)).
+8. **Theming**: the page follows one user-chosen theme (System/Light/Dark); no region forces its own; the dense "instrument" feel returns as a density mode; colours come from the generated OKLCH roles behind the shadcn names (ADR 032, [#360](https://github.com/yalicohen12/Mosa/issues/360), [#372](https://github.com/yalicohen12/Mosa/issues/372)).

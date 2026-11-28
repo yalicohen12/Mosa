@@ -24,6 +24,8 @@ def test_models_roundtrip_and_none_not_zero():
 
 
 def test_sec_user_agent_required(monkeypatch):
+    from app.core.settings import Settings
     monkeypatch.delenv("SEC_USER_AGENT")
+    monkeypatch.setattr(config, "get_settings", lambda: Settings(_env_file=None))  # ignore a developer's real .env
     with pytest.raises(RuntimeError, match="SEC_USER_AGENT"):
         config.sec_user_agent()

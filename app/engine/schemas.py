@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
 MIN_SPREAD = 0.005  # WACC - g floor
+ASSUMPTIONS_VERSION = 1  # bump when stored Assumptions JSON needs an upgrade step on read (saved scenarios, snapshots)
 
 LIMITS = {  # field -> (min, max); served to the UI so sliders match the server
     "horizon_years": (5, 10), "revenue_growth_y1": (-0.30, 0.60), "revenue_growth_end": (-0.30, 0.60),
@@ -16,6 +17,7 @@ LIMITS = {  # field -> (min, max); served to the UI so sliders match the server
     "sbc_pct_rev": (0.0, 0.30), "wacc_override": (0.03, 0.25), "risk_free": (0.0, 0.10), "beta": (0.2, 3.0),
     "equity_risk_premium": (0.02, 0.10), "specific_premium": (0.0, 0.10), "cost_of_debt_pretax": (0.0, 0.20),
     "debt_weight": (0.0, 0.80), "terminal_growth": (-0.02, 0.06), "exit_ebitda_multiple": (2.0, 40.0),
+    "growth_path": (-0.50, 1.00),  # per element of the custom per-year revenue growth path
 }
 
 
@@ -28,7 +30,7 @@ class Assumptions(BaseModel):
     horizon_years: int = Field(default=10, ge=5, le=10)
     revenue_growth_y1: float = _f("revenue_growth_y1")
     revenue_growth_end: float | None = Field(default=None, ge=-0.30, le=0.60)  # None = terminal_growth
-    growth_path: list[float] | None = None
+    growth_path: list[Annotated[float, _f("growth_path")]] | None = None
     ebit_margin_start: float = _f("ebit_margin_start")
     ebit_margin_target: float = _f("ebit_margin_target")
     margin_converge_years: int = Field(default=5, ge=1, le=10)
@@ -51,6 +53,9 @@ class Assumptions(BaseModel):
     terminal_growth: float = _f("terminal_growth")
     exit_ebitda_multiple: float = _f("exit_ebitda_multiple")
     mid_year: bool = True
+    growth_hold_years: int = Field(default=0, ge=0, le=5)  # years growth stays at year-1 level before fading
+    terminal_roic: float | None = Field(default=None, gt=0.0, le=1.0)  # None: legacy (capex >= D&A, NWC); else terminal reinvestment = g / ROIC x NOPAT
+    terminal_wacc_delta: float = Field(default=0.0, ge=-0.05, le=0.0)  # terminal-stage WACC minus WACC (beta mean reversion)
 
     @property
     def wacc(self) -> float:
@@ -66,7 +71,7 @@ class Assumptions(BaseModel):
         if self.margin_converge_years > self.horizon_years:
             raise ValueError("margin_converge_years must be <= horizon_years")
         if self.terminal_method == "gordon":  # for exit_multiple these become warnings in the result
-            if self.wacc - self.terminal_growth < MIN_SPREAD:
+            if self.wacc + self.terminal_wacc_delta - self.terminal_growth < MIN_SPREAD:
                 raise ValueError("WACC must exceed terminal growth by at least 0.5 pt")
             if self.terminal_growth > self.risk_free:
                 raise ValueError("terminal_growth must not exceed the risk-free rate")
@@ -77,6 +82,30 @@ class ScenarioSet(BaseModel):
     bear: Assumptions
     base: Assumptions
     bull: Assumptions
+
+
+class ScenarioWeights(BaseModel):
+    """Probabilities of the bear / base / bull scenarios (#88). Default 25/50/25; must sum to 1."""
+    bear: float = Field(default=0.25, ge=0.0, le=1.0)
+    base: float = Field(default=0.50, ge=0.0, le=1.0)
+    bull: float = Field(default=0.25, ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _sum_to_one(self):
+        if abs(self.bear + self.base + self.bull - 1.0) > 1e-6:
+            raise ValueError("scenario weights must sum to 1")
+        return self
+
+
+class ScenarioMixture(BaseModel):
+    """Monte Carlo over the three scenarios: each draw first picks a scenario by weight, then varies its inputs."""
+    scenarios: ScenarioSet
+    weights: ScenarioWeights = ScenarioWeights()
+
+
+class MCMixtureInfo(BaseModel):
+    weights: ScenarioWeights
+    counts: dict[str, int]  # draws that came from each scenario
 
 
 class ForecastRow(BaseModel):
@@ -93,9 +122,9 @@ class ForecastRow(BaseModel):
     delta_nwc: float
     sbc_addback: float
     fcff: float
-    discount_period: float
-    discount_factor: float
-    pv_fcff: float
+    discount_period: float | None  # None on the terminal row: its value is discounted as terminal.pv_tv, not here
+    discount_factor: float | None
+    pv_fcff: float | None
 
 
 class TerminalInfo(BaseModel):
@@ -107,6 +136,19 @@ class TerminalInfo(BaseModel):
     implied_growth: float | None
     pv_tv: float
     tv_share_of_ev: float | None
+    # return on new capital the terminal year implies: g x NOPAT(N+1) / net reinvestment(N+1). None when growth is
+    # "free" (net reinvestment <= 0 with g > 0, i.e. unbounded), when NOPAT is not positive, or for exit multiples.
+    implied_ronic: float | None = None
+
+
+class EarningsPower(BaseModel):
+    """No-growth anchor (Greenwald EPV, #87): what today's normalised earnings are worth if they never grow."""
+    norm_margin: float            # median EBIT margin, last 7 fiscal years
+    nopat_norm: float             # $M: TTM revenue x norm_margin (+ lease interest add-back) x (1 - tax)
+    epv_firm: float               # $M: nopat_norm / WACC
+    epv_per_share: float          # through the same bridge as the DCF
+    growth_value_per_share: float  # DCF value per share - EPV per share: what the forecast adds for growth
+    price_growth_share: float | None  # share of the price paid for growth: (price - EPV) / price; None without a price
 
 
 class Bridge(BaseModel):
@@ -115,6 +157,8 @@ class Bridge(BaseModel):
     minorities: float
     preferred: float
     cash_and_investments: float
+    equity_investments: float = 0.0          # added: equity-method stakes at book
+    pension_deficit_after_tax: float = 0.0   # deducted: defined-benefit deficit x (1 - tax rate)
     net_adjustments: float  # equity - EV
 
 
@@ -145,6 +189,11 @@ class ValuationResult(BaseModel):
     upside: float | None
     margin_of_safety: float | None
     reverse: dict[str, ReverseSolve] | None = None  # keys: revenue_growth_y1, ebit_margin_target, wacc, terminal_growth
+    # with ?gradient=true (#70): dV/dx per unit of each numeric assumption, and d2V/dx2 for terminal_growth, risk_free and
+    # wacc_override; a client estimates V0 + g*dx + 0.5*c*dx^2 while a slider moves. None where not finite.
+    gradient: dict[str, float | None] | None = None
+    curvature: dict[str, float | None] | None = None
+    epv: EarningsPower | None = None  # None without 3 years of margins or when normalised NOPAT is not positive
     warnings: list[str] = []
 
 
@@ -180,6 +229,9 @@ class SensitivityGrid(BaseModel):
     upside: list[list[float | None]]
     price: float | None
     base_cell: tuple[int, int]  # [y_idx, x_idx]
+    # why a cell has no value (same [y][x] shape; None where values has a number): growth_above_risk_free |
+    # spread_too_small (discount rate within the floor of terminal growth) | invalid (any other non-finite result)
+    na_reason: list[list[str | None]] | None = None
 
 
 class ValuationRequest(BaseModel):
@@ -225,7 +277,10 @@ class MCRequest(BaseModel):
     assumptions: Assumptions
     config: MCConfig | None = None  # None = defaults centred on the assumptions
     n: int = Field(default=10000, ge=500, le=50000)
-    seed: int = 42
+    seed: int = Field(default=42, ge=0, le=2**32 - 1)  # numpy's default_rng accepts any non-negative int; bounded for the API
+    # scenario mixture (#88): when set, draws come from bear / base / bull by weight; `assumptions` stays the base scenario
+    # for the tornado and breakevens. DCF companies only.
+    mixture: ScenarioMixture | None = None
 
 
 class MCHistogram(BaseModel):
@@ -260,4 +315,5 @@ class MCResult(BaseModel):
     median_tv_share: float | None
     breakeven: dict[str, ReverseSolve] | None
     config: MCConfig
+    mixture: MCMixtureInfo | None = None
     warnings: list[str] = []

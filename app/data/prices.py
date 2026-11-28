@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 import yfinance as yf
 
-from app.data import cache
+from app.data import cache, yahoo
 from app.data.errors import PriceUnavailable
 from app.data.models import Bar, Flag, PriceHistory
 
@@ -15,13 +15,13 @@ COLS = ["open", "high", "low", "close", "adj_close", "volume"]
 
 
 def _history(ticker: str, **kw) -> pd.DataFrame:
-    return yf.Ticker(ticker).history(auto_adjust=False, actions=True, **kw)
+    return yahoo.call(lambda: yf.Ticker(ticker).history(auto_adjust=False, actions=True, **kw))
 
 
 def _split_actions(ticker: str) -> list:
     """Yahoo's split list. `history()` can already be adjusted for a split dated after its last bar (e.g. today) without a row for it."""
     try:
-        sp = yf.Ticker(ticker).splits
+        sp = yahoo.call(lambda: yf.Ticker(ticker).splits)
         return [(pd.Timestamp(i).date(), float(v)) for i, v in sp.items() if v and v == v]
     except Exception as e:  # unofficial API; the history-derived splits still apply
         log.warning("split list failed for %s: %s", ticker, e)
@@ -29,7 +29,7 @@ def _split_actions(ticker: str) -> list:
 
 
 def _info(ticker: str) -> dict:
-    return yf.Ticker(ticker).info
+    return yahoo.call(lambda: yf.Ticker(ticker).info)
 
 
 def _frame(raw: pd.DataFrame) -> tuple[pd.DataFrame, list, list]:

@@ -1,0 +1,114 @@
+[project]
+name = "mosa"
+version = "0.1.0"
+description = "Self-hosted margin-of-safety stock valuation: scenario DCF, relative valuation and Monte Carlo on free data"
+readme = "README.md"
+requires-python = ">=3.12"
+# Runtime dependencies. Versions are pinned in uv.lock (`uv sync`); requirements.txt is exported from it for pip.
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.6,<3",
+    "numpy",
+    "pandas",
+    "scipy",
+    "yfinance",
+    "httpx",
+    "mcp>=2.3,<3",
+    "openpyxl",
+]
+
+[dependency-groups]
+# Installed by default with `uv sync`; Docker uses `--no-dev`.
+dev = [
+    "pytest",
+    "hypothesis",
+    "formulas",  # evaluates the exported workbook against the engine (#117)
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+]
+
+[tool.uv]
+package = false  # an application, not a library: no build step, `app` runs from the repo root
+
+# Lint config (#4). The codebase uses long, dense lines, so line length is not enforced (no E501) and
+# `ruff format` is not used; the selected rules catch bugs and dead code, plus import order and modern syntax.
+[tool.ruff]
+target-version = "py312"
+line-length = 160
+extend-exclude = ["web", "data"]
+
+[tool.ruff.lint]
+select = [
+    "E4", "E7", "E9",  # pycodestyle: imports, statements, syntax errors
+    "F",               # pyflakes: unused/undefined names, redefinitions
+    "I",               # isort
+    "UP",              # pyupgrade
+    "B",               # bugbear: likely bugs
+]
+ignore = [
+    "E731",  # lambda assignments are used deliberately for short local helpers
+    "B008",  # FastAPI Depends()/Query() in argument defaults is the framework idiom
+    "B905",  # zip() without strict=: lengths are equal by construction throughout
+    "UP046", "UP047",  # PEP 695 generics: optional modernisation, not a defect
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tests", "scripts"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["F811"]  # pytest fixtures imported from another module and then requested by name
+
+# Type check for app/ (#4). Pragmatic level: annotated code is checked, the bodies of unannotated functions are
+# not (check_untyped_defs off), and third-party packages without stubs are treated as Any.
+# Every module is checked except the baseline below: the modules that had errors when the check was introduced.
+# They are skipped until fixed (tracked in issue #321). When you change one, remove it from the list and make it pass.
+[tool.mypy]
+python_version = "3.12"
+files = ["app"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+strict_equality = true
+
+[[tool.mypy.overrides]]
+module = [
+  "app.api.baserates",
+  "app.api.errors",
+  "app.api.routes",
+  "app.backtest.metrics",
+  "app.cli",
+  "app.core.cache",
+  "app.data.edgar",
+  "app.data.macro",
+  "app.data.normalize",
+  "app.data.prices",
+  "app.engine.attribution",
+  "app.engine.dcf",
+  "app.engine.defaults",
+  "app.engine.fundamentals",
+  "app.engine.montecarlo",
+  "app.engine.ri_defaults",
+  "app.engine.ri_montecarlo",
+  "app.jobs.backtest",
+  "app.services.baserates",
+  "app.services.company_adapters",
+  "app.services.company_context",
+  "app.services.excel_export",
+  "app.services.relative",
+  "app.services.rerun",
+  "app.services.tools",
+  "app.services.valuation_file",
+  "app.services.valuation",
+  "app.services.watchlists",
+  "app.universe.sources.sec_frames",
+]
+ignore_errors = true
+
+[tool.pytest.ini_options]
+markers = [
+    "network: hits live SEC EDGAR; run with `RUN_NETWORK=1 SEC_USER_AGENT='name email' pytest -m network`",
+    "perf: engine performance budgets (median timings; MOSA_PERF_SLACK scales the limits, default 3)",
+]

@@ -2,7 +2,7 @@
 
 ## Data flow
 `GET /api/companies/{t}/relative` -> `routes._get(t)` (DCF scenario values, unsupported-sector status) -> `service.get_fundamentals` + `prices.get_prices` -> `inputs.base_from_fundamentals` / `ttm_metrics` -> `relative.current_multiples`.
-Peers: `peers.resolve(t)` -> candidates (override from `DATA_DIR/peers.json`, else yfinance `Industry.top_companies` then `Sector.top_companies` as padding; cached 30 days in `DATA_DIR/peer_candidates.json`) -> each scored in parallel with our pipeline (`peers.company_row`, 1h in-process cache). Default set: first 8 usable candidates with market cap >= $2B; custom set: all usable (no cap filter). Skipped peers (financial/REIT, no EDGAR facts i.e. foreign filer, no revenue, small cap, beyond limit) are returned with a reason.
+Peers: `PeerService.resolve(t)` -> candidates (user override from the `peer_overrides` table in mosa.db, else yfinance `Industry.top_companies` then `Sector.top_companies` as padding; cached 30 days in `DATA_DIR/peer_candidates.json`) -> each scored in parallel with our pipeline (`peers.company_row`, 1h in-process cache). Default set: first 8 usable candidates with market cap >= $2B; custom set: all usable (no cap filter). Skipped peers (financial/REIT, no EDGAR facts i.e. foreign filer, no revenue, small cap, beyond limit) are returned with a reason.
 History: `multiples.historical_multiples` (quarterly, ~10y). Result cached per ticker for 1h; the blend is recomputed per request so `dcf_weight` is free. PUT peers clears the cache.
 
 ## Definitions

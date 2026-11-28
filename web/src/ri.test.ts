@@ -43,7 +43,7 @@ describe('RI store', () => {
     useRI.getState().init('JPM', co.default_assumptions)
     useRI.getState().set('roe_end', 0.14)
     expect(useRI.getState().scenario).toBe('custom')
-    expect(loadRI('JPM')?.assumptions.roe_end).toBe(0.14)
+    expect(loadRI('JPM')?.diff?.roe_end).toBe(0.14)
     useRI.setState({ ticker: null, defaults: null }) // simulate reload
     useRI.getState().init('JPM', co.default_assumptions)
     expect(useRI.getState().assumptions?.roe_end).toBe(0.14)

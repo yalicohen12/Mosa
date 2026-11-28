@@ -32,7 +32,7 @@ See ADR 007–010 in [decisions](../architecture/decisions.md): share fallback, 
 - [x] Reverse DCF solver
 - [x] Sensitivity grid (WACC × g)
 - [x] API endpoints: company, valuation, sensitivity
-- [x] UI: search, assumption panel with sliders, forecast table, price vs value chart, heatmap (web/; `./dev.sh`)
+- [x] UI: search, assumption panel with sliders, forecast table, price vs value chart, heatmap (web/; `manifests/dev.sh`)
 - [x] T12 manual check on AAPL, MSFT, KO, NVDA, RIVN, SNAP: no NaN/crash, sane profitable-company defaults
 - [x] **Loss-maker defaults:** RIVN and SNAP default to negative value (-$38, -$8) in every scenario because the margin target stays negative; decide a rule (e.g. placeholder target margin with a loud flag) so these are usable
 - [ ] Frontend gaps: ~~`growth_path` has no UI~~ (done: per-year inputs, MC shifts the path); heatmap click-to-apply only for WACC x g axes; 422 path only tested against a mocked response; JS bundle 879 kB (code-split ECharts if it matters)

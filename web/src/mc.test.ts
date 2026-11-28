@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import fixture from './fixtures/company.json'
 import cfgFix from './fixtures/mc-config.json'
+import resultFix from './fixtures/mc-result.json'
 import type { CompanyReady, MCConfig } from './api/types'
-import { addPair, isEdited, isStale, mcKey, mcReset, mcRun, patchVar, removePair, setRho, switchDist } from './mc'
+import { addPair, isEdited, isStale, mcKey, mcReset, mcResetAction, mcRun, patchVar, removePair, setRho, switchDist } from './mc'
 import { useAssumptions, useMC } from './store'
 
 const co = fixture as unknown as CompanyReady
@@ -40,7 +41,7 @@ describe('config editing', () => {
 
 describe('reset / run flow (fixture API)', () => {
   beforeEach(() => {
-    const json = async (url: string) => (url.endsWith('/defaults') ? cfg : { n: 10000, config: cfg })
+    const json = async (url: string) => (url.endsWith('/defaults') ? cfg : { ...resultFix, config: cfg }) // a full MC result: responses are validated
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: () => json(String(url)) })))
     useAssumptions.getState().init('AAPL', co.default_assumptions)
     useMC.getState().start('AAPL')
@@ -60,5 +61,25 @@ describe('reset / run flow (fixture API)', () => {
     expect(isStale(s.ranKey, mcKey(useAssumptions.getState().assumptions, s.config, s.n, s.seed))).toBe(false)
     useAssumptions.getState().set('beta', 1.5)
     expect(isStale(s.ranKey, mcKey(useAssumptions.getState().assumptions, s.config, s.n, s.seed))).toBe(true)
+  })
+  it('a run that completes after a ticker switch leaves the new ticker alone', async () => {
+    let fail: (e: Error) => void = () => {}
+    vi.stubGlobal('fetch', vi.fn((url: string) => (String(url).endsWith('/defaults')
+      ? Promise.resolve({ ok: true, json: async () => cfg })
+      : new Promise((_, rej) => { fail = rej }))))
+    const p = mcRun('AAPL')
+    await vi.waitFor(() => expect(useMC.getState().config).not.toBeNull()) // waiting on the run request
+    useMC.getState().start('MSFT')
+    useMC.getState().patch({ busy: true }) // MSFT's own run in flight
+    fail(new Error('AAPL failed'))
+    await p
+    expect(useMC.getState()).toMatchObject({ ticker: 'MSFT', busy: true, error: null, result: null })
+  })
+  it('reset errors reach the banner and reset holds busy', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 422, json: async () => ({ detail: 'bad assumptions' }) })))
+    const p = mcResetAction('AAPL', a)
+    expect(useMC.getState().busy).toBe(true)
+    await p
+    expect(useMC.getState()).toMatchObject({ busy: false, error: 'bad assumptions' })
   })
 })

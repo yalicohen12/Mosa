@@ -2,6 +2,13 @@
 
 > **Tracking issue:** [#203](https://github.com/yalicohen12/Mosa/issues/203) lists every GitHub issue from this plan. Overall sequencing: [00-master-plan.md](00-master-plan.md).
 
+> **Status vs shipped (2026-11-21).** Much of this plan shipped (verdict sentence and chip, blue/orange valuation semantics, glossary and `<Term>`, table views, URL state, ⌘K). Where what shipped differs from this plan, **[plan 11](11-ui-ux-refresh.md) governs**:
+> - **Navigation (§5.2):** the top bar with routes `summary/dcf/risk/peers` was not built. FCFF companies got a Workspace rail with sub-tabs, and banks kept the old tab row. Plan 11 §3.1 and ADR 031 replace both with one company shell and one tab row.
+> - **Theme and tokens (§4):** a forced-dark company panel shipped against this plan and `DESIGN.md`. ADR 032 removes it, and the hex tokens give way to the generated OKLCH roles in [`assets/design-system-v2/`](assets/design-system-v2/) (plan 11 §4).
+> - **Verdict thresholds (§6.2):** the shipped thresholds are ±20% on margin of safety (#215, editable in Settings), not ±15% on upside. The rule "show MoS only when positive, phrase the negative as a premium" stands and is not yet in the code (#365).
+> - **Mobile (§6.8) and the verdict gauge:** they shipped and then regressed for FCFF companies in the Workspace redesign (#58 and #68 reopened).
+> - **Compare (#142):** lowered behind ticker hovercards (#381).
+
 Status: proposal (2026-11-20). Author: design review of `web/` running against fixtures (`VITE_USE_FIXTURES=1`), desktop 1440 px and mobile 390 px, light and dark.
 Scope: the React app in `web/src` (Pages, Results, AssumptionPanel, SliderField, PriceValueChart, SensitivityHeatmap, MonteCarlo, Relative, `index.css`, `theme.ts`, `format.ts`). Work is tracked as GitHub issues (tracking issue [#203](https://github.com/yalicohen12/Mosa/issues/203)), not in this document.
 

@@ -3,7 +3,7 @@
 Purpose: show how wrong the assumptions can be before the investment loses money.
 
 ## Inputs (distributions)
-Per variable: distribution type (normal / triangular / lognormal), parameters, bounds. Defaults centred on the base scenario with width from history (e.g. historical growth volatility).
+Per variable: distribution type (normal / triangular / lognormal), parameters, bounds. Defaults centred on the base scenario with width from history (e.g. historical growth volatility). Implemented for revenue growth and target margin: widths fitted to realised errors of the defaults, scaled by the company's own growth and margin volatility (ADR 023, [mc-calibration](../validation/mc-calibration.md)).
 Variables: revenue growth (start and fade), terminal margin, WACC (or β/ERP), terminal growth (or exit multiple), capex intensity.
 
 ## Sampling

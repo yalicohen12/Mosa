@@ -1,287 +1,132 @@
-// Hand-derived from app/engine/schemas.py. Rates are decimals, money USD millions.
-export interface Assumptions {
-  horizon_years: number
-  revenue_growth_y1: number
-  revenue_growth_end: number | null
-  growth_path: number[] | null
-  ebit_margin_start: number
-  ebit_margin_target: number
-  margin_converge_years: number
-  tax_rate: number
-  da_pct_rev_start: number
-  da_pct_rev_end: number
-  capex_pct_rev_start: number
-  capex_pct_rev_end: number
-  nwc_pct_delta_rev: number
-  sbc_pct_rev: number
-  sbc_treatment: 'expense' | 'addback'
-  wacc_override: number | null
-  risk_free: number
-  beta: number
-  equity_risk_premium: number
-  specific_premium: number
-  cost_of_debt_pretax: number
-  debt_weight: number
-  terminal_method: 'gordon' | 'exit_multiple'
-  terminal_growth: number
-  exit_ebitda_multiple: number
-  mid_year: boolean
-}
+// API types are generated from the server's pydantic models (ADR 020): web/openapi.json -> src/api/gen/schemas.ts.
+// This file only gives them the names the app uses, plus a few UI-side literal unions. Rates are decimals, money USD millions.
+import type * as G from './gen/schemas'
+
+export type Assumptions = G.Assumptions
 export type Scenario = 'bear' | 'base' | 'bull'
-export type ScenarioSet = Record<Scenario, Assumptions>
+export type ScenarioSet = G.ScenarioSet
 
-export interface ForecastRow {
-  year_index: number
-  fiscal_year: number
-  revenue: number
-  growth: number
-  ebit_margin: number
-  ebit: number
-  taxes: number
-  nopat: number
-  da: number
-  capex: number
-  delta_nwc: number
-  sbc_addback: number
-  fcff: number
-  discount_period: number | null
-  discount_factor: number | null
-  pv_fcff: number | null
-}
-export interface TerminalInfo {
-  method: string
-  tv_gordon: number | null
-  tv_exit: number
-  tv_used: number
-  implied_exit_multiple: number | null
-  implied_growth: number | null
-  pv_tv: number
-  tv_share_of_ev: number | null
-}
-export interface Bridge {
-  debt: number
-  leases: number
-  minorities: number
-  preferred: number
-  cash_and_investments: number
-  net_adjustments: number
-}
-export interface ReverseSolve {
-  solved: boolean
-  implied: number | null
-  current: number
-  reason: string | null
-}
+export type ForecastRow = G.ForecastRow
+export type TerminalInfo = G.TerminalInfo
+export type Bridge = G.Bridge
+export type ReverseSolve = G.ReverseSolve
 export type ReverseKey = 'revenue_growth_y1' | 'ebit_margin_target' | 'wacc' | 'terminal_growth'
-export interface ValuationResult {
-  ticker: string
-  as_of: string
-  currency: 'USD'
-  wacc: number
-  terminal_growth: number
-  terminal_method: string
-  forecast: ForecastRow[]
-  forecast_terminal: ForecastRow | null
-  sum_pv_fcff: number
-  terminal: TerminalInfo
-  enterprise_value: number
-  bridge: Bridge
-  equity_value: number
-  diluted_shares: number
-  value_per_share: number
-  price: number | null
-  upside: number | null
-  margin_of_safety: number | null
-  reverse: Partial<Record<ReverseKey, ReverseSolve>> | null
-  warnings: string[]
-}
+export type ValuationResult = G.ValuationResult
+/** One typed edit of Assumptions (#98): set / add / mul a field, or path_add / path_set years of growth_path. */
+export type PatchOp = G.PatchOp
+export type AssumptionPatch = G.AssumptionPatch
+export type PatchResult = G.PatchResult
+/** POST /companies/{t}/stress: the macro stress templates valued on the given assumptions (#108) */
+export type StressReport = G.StressReport
+export type StressResult = G.StressResult
 
-export type SensParam = 'wacc' | 'terminal_growth' | 'revenue_growth_y1' | 'ebit_margin_target' | 'exit_ebitda_multiple' | 'cost_of_equity' | 'roe_end'
-export interface AxisSpec {
-  param: SensParam
-  center?: number | null
-  step: number
-  n: number
-}
-export interface SensitivityRequest {
-  model?: Model
-  assumptions: Assumptions | RIAssumptions
-  x?: AxisSpec
-  y?: AxisSpec
-}
-export interface SensitivityGrid {
-  x: { param: string; values: number[] }
-  y: { param: string; values: number[] }
-  values: (number | null)[][] // [y][x] $/share
-  upside: (number | null)[][]
-  price: number | null
-  base_cell: [number, number] // [y_idx, x_idx]
-}
+export type SensParam = G.AxisSpec['param']
+export type AxisSpec = G.AxisSpec
+/** The request body the client builds; `model` is a client-side hint the server ignores. */
+export type SensitivityRequest = Omit<G.SensitivityRequest, 'x' | 'y'> & { model?: Model; x?: AxisSpec; y?: AxisSpec }
+export type SensitivityGrid = G.SensitivityGrid
 
-export interface HistoryRow {
-  label: string
-  revenue: number
-  ebit_margin: number
-  fcf: number
-  capex_pct: number
-  da_pct: number
-}
-export interface DataQuality {
-  field: string
-  severity: 'info' | 'warn' | 'critical'
-  msg: string
-}
-export interface CompanyReady {
-  status: 'ready'
-  model?: 'fcff'
-  ticker: string
-  name: string
-  sector: string
-  industry: string
-  sector_model: string
-  as_of: string
-  price: number
-  price_history: [string, number][]
-  history: HistoryRow[]
-  data_quality: DataQuality[]
-  default_assumptions: ScenarioSet
-  default_provenance: Record<string, string>
-  scenario_values: Record<Scenario | 'blended', number>
-  limits: Record<string, [number, number]>
-  min_wacc_spread: number
-}
-export interface CompanyUnsupported {
-  status: 'unsupported'
-  ticker: string
-  name: string
-  reason: string
-}
-export type Company = CompanyReady | CompanyRI | CompanyUnsupported
+export type HistoryRow = G.HistoryRow
+export type DataQuality = G.DataQualityNote
+export type Reliability = G.Reliability
+export type LatestFiling = G.LatestFiling
+/** What a company's numbers are built from (POST /companies/{t}/refresh returns a new one). */
+export type DataVersion = G.DataVersion
+export type CompanyReady = G.CompanyReady
+export type CompanyUnsupported = G.CompanyUnsupported
+export type Company = G.CompanyResponse
 export type AnyReady = CompanyReady | CompanyRI
-export interface TickerHit {
-  ticker: string
-  name: string
-}
+export type TickerHit = G.TickerHit
 
-// ---- Monte Carlo (app/engine/schemas.py) ----
-export type MCVarName = 'revenue_growth_y1' | 'ebit_margin_target' | 'wacc' | 'terminal_growth' | 'exit_ebitda_multiple' | 'capex_pct_rev' | 'roe_start' | 'roe_end' | 'payout' | 'cost_of_equity'
-export interface MCVariable {
-  name: MCVarName
-  dist: 'normal' | 'triangular'
-  center: number
-  sd?: number | null
-  low?: number | null
-  high?: number | null
-  min?: number | null
-  max?: number | null
-}
-export interface MCCorrelation { a: MCVarName; b: MCVarName; rho: number }
-export interface MCConfig { variables: MCVariable[]; correlations: MCCorrelation[] }
-export interface MCTornadoRow {
-  variable: MCVarName
-  low_input: number
-  high_input: number
-  low_value: number
-  high_value: number
-  spearman: number
-  variance_share: number
-}
-export interface MCResult {
-  n: number
-  seed: number
-  price: number | null
-  current_value: number
-  mean: number
-  std: number
-  percentiles: Record<'p5' | 'p10' | 'p25' | 'p50' | 'p75' | 'p90' | 'p95', number>
-  prob_above_price: number | null
-  expected_return: number | null
-  price_percentile: number | null
-  histogram: { edges: number[]; counts: number[] }
-  tornado: MCTornadoRow[]
-  rejection_rate: number
-  median_tv_share: number | null
-  breakeven: Partial<Record<MCVarName, ReverseSolve>> | null
-  config: MCConfig
-  warnings: string[]
-}
+// ---- Monte Carlo
+export type MCVarName = G.MCVariable['name']
+export type MCVariable = G.MCVariable
+export type MCCorrelation = G.MCCorrelation
+export type MCConfig = G.MCConfig
+export type MCTornadoRow = G.MCTornadoRow
+export type MCResult = G.MCResult
+/** bear / base / bull probabilities for the scenario-mixture Monte Carlo (#88) */
+export type ScenarioWeights = G.ScenarioWeights
 
-// ---- Relative valuation ----
+// ---- Relative valuation
 export type MultipleKey = 'pe' | 'pb' | 'ptbv' | 'ps' | 'ev_sales' | 'ev_ebitda' | 'ev_ebit' | 'ev_fcf'
 export type Multiples = Record<MultipleKey, number | null>
-export interface MultStats { n: number; median: number; p25: number; p75: number; min: number; max: number }
-export interface HistStats extends MultStats { current?: number; percentile?: number }
-export interface Range3 { low: number; mid: number; high: number }
-export interface PeerRow { ticker: string; name: string; price: number; market_cap: number; multiples: Multiples; flags?: string[] }
-export interface SkippedPeer { ticker: string; reason: string }
-export type BarKind = 'dcf' | 'peer' | 'history' | 'range52w' | 'blend'
-export interface FieldBar extends Range3 { label: string; kind: BarKind }
-export interface RelativeReady {
-  status: 'ready'
-  ticker: string
-  price: number
-  as_of: string
-  metrics: Record<MultipleKey, number | null>
-  multiples: Multiples
-  peers: { source: 'default' | 'custom'; rows: PeerRow[]; skipped: SkippedPeer[]; stats: Record<MultipleKey, MultStats | null> }
-  history: { series: ({ date: string } & Multiples)[]; stats: Record<MultipleKey, HistStats | null> }
-  implied: { peers: Record<MultipleKey, Range3 | null>; history: Record<MultipleKey, Range3 | null> }
-  relative_value: (Range3 & { basis: MultipleKey[] }) | null
-  dcf: Range3 | null
-  football_field: { bars: FieldBar[]; price: number }
-  blended: (Range3 & { dcf_weight: number; relative: (Range3 & { basis: MultipleKey[] }) | null }) | null
-  warnings: string[]
-}
-export interface RelativeUnsupported { status: 'unsupported'; ticker: string; name: string; reason: string }
-export type Relative = RelativeReady | RelativeUnsupported
-export interface PeersPut { source: 'default' | 'custom'; override: string[] | null }
+export type MultStats = G.MultipleStats
+export type HistStats = G.HistoryStats
+export type Range3 = G.Range
+export type PeerRow = G.PeerRow
+export type SkippedPeer = G.SkippedPeer
+export type BarKind = G.FieldBar['kind']
+export type FieldBar = G.FieldBar
+export type RelativeReady = G.RelativeReady
+export type RelativeUnsupported = G.RelativeNotReady
+export type Relative = G.RelativeViewResponse
+export type PeersPut = G.PeersPutResult
 
-// ---- Residual income (financials), docs/specs/phase-5-contract.md ----
+// ---- Residual income (financials), docs/specs/phase-5-contract.md
 export type Model = 'fcff' | 'ri'
-export interface RIAssumptions {
-  horizon_years: number
-  roe_start: number
-  roe_end: number
-  payout: number
-  cost_of_equity: number
-  terminal_growth: number
-  use_tangible: boolean
-  persistence: number
-  risk_free: number
-}
-export type RIScenarioSet = Record<Scenario, RIAssumptions>
-export interface RIHistoryRow {
-  label: string
-  book_value_ps: number
-  tangible_bv_ps: number
-  eps: number
-  roe: number | null
-  rotce: number | null
-  payout: number | null
-}
-export interface CompanyRI {
-  status: 'ready'
-  model: 'ri'
-  ticker: string
-  name: string
-  sector: string
-  industry: string
-  as_of: string
-  price: number
-  price_history: [string, number][]
-  history: RIHistoryRow[]
-  default_assumptions: RIScenarioSet
-  default_provenance: Record<string, string>
-  scenario_values: Record<Scenario | 'blended', number>
-  data_quality: DataQuality[]
-}
-export interface RIRow { year: number; roe: number; bv_open: number; ri: number; pv: number }
-export interface RIValuation {
-  value_per_share: number
-  bv0: number
-  tv_pv: number
-  tv_share: number
-  rows: RIRow[]
-  margin_of_safety: number | null
-  reverse: { roe_end?: { solved: boolean; implied: number | null; current: number }; cost_of_equity?: { solved: boolean; implied: number | null; current: number } } | null
-}
+export type RIAssumptions = G.RIAssumptions
+export type RIScenarioSet = G.RIScenarioSet
+export type RIHistoryRow = G.RIHistoryRow
+export type CompanyRI = G.CompanyRI
+export type RIRow = G.RIRow
+export type RIValuation = G.RIResult
+
+// ---- saved work
+export type RerunStep = G.StepOut
+export type RerunPoint = G.RerunPoint
+/** A snapshot's thesis re-run on today's data; steps sum exactly to now - then (fixed order, see notes). */
+export type Rerun = G.RerunOut
+/** One watched company. value = today's scenario-weighted default value; new_filing = filed since you last looked. */
+export type WatchRow = G.WatchRowOut
+/** theses = watched companies with a snapshot; kept_current = of those, re-checked since their latest filing (or < 30 days old). */
+export type Watchlist = G.WatchlistOut
+/** A named, editable assumption set saved for one company ("my bull case"). */
+export type SavedScenario = G.ScenarioOut
+/** A saved valuation: the server recomputed value_per_share from these assumptions when it was saved. */
+export type Snapshot = G.SnapshotOut
+
+// ---- base rates
+export type BaseRateMetric = 'rev_cagr_1y' | 'rev_cagr_5y' | 'ebit_margin' | 'capex_pct_rev'
+/** One outside-view distribution: company-years of US filers in a size/industry peer group. */
+export type BaseRate = G.RateOut
+export type CompanyBaseRates = G.CompanyBaseRatesOut
+
+// ---- Financial statements (GET /api/companies/{t}/financials)
+export type StatementKind = 'income' | 'balance' | 'cashflow'
+export type StatementLine = G.LineOut
+export type StatementColumn = G.ColumnOut
+export type StatementNote = G.NoteOut
+export type Financials = G.FinancialsOut
+/** What the default assumptions would have said at each past quarter-end (GET /api/companies/{t}/value-history, ADR 029). */
+export type ValueHistory = G.ValueHistoryOut
+export type ValuePoint = G.ValuePointOut
+/** Value-vs-price backtest (GET /api/companies/{t}/value-backtest). */
+export type ValueBacktest = G.ValueBacktestOut
+export type PortfolioBacktest = G.PortfolioBacktestOut
+export type Sweep = G.SweepOut
+export type TradeWalk = G.WalkOut
+/** Value per share traced to us-gaap tags and EDGAR filings (GET /api/companies/{t}/provenance, #107, ADR 030). */
+export type Provenance = G.Provenance
+export type ProvNode = G.ProvNode
+export type ProvSource = G.ProvSource
+/** Altman Z / Z'', Beneish M and Piotroski F with every component (#105). */
+export type QualityReport = G.QualityReport
+export type QualityScore = G.Score
+export type QualityComponent = G.Component
+/** Altman Z'' and Piotroski F percentiles among industry peers (#105). */
+export type QualityPeers = G.QualityPeersOut
+export type PeerRank = G.PeerRankOut
+/** ROIC tree, reinvestment and implied sustainable growth (#118). */
+export type RoicTree = G.RoicTree
+export type RoicYear = G.RoicYear
+/** Decision journal (#116). */
+export type JournalEntry = G.JournalEntryOut
+export type JournalEntryIn = G.JournalEntryIn
+export type Calibration = G.CalibrationReport
+
+// ---- Portable valuation files (mosa.valuation/1, #23)
+export type ValuationFile = G.MosaValuationFile
+export type FileMonteCarlo = G.FileMonteCarlo
+/** A file re-run on today's data; value_now equals file.result.value_per_share when the data is unchanged. */
+export type ImportedValuation = G.Imported

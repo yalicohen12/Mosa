@@ -1,13 +1,22 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useRef } from 'react'
 import type { CompanyRI, RIAssumptions, RIValuation } from '../api/types'
 import { riBounds } from '../bounds'
-import { fmtPct, fmtSignedPct, fmtUsd, upsideClass } from '../format'
+import { fmtPct, fmtSignedPct, fmtUsd, mosClass } from '../format'
 import { historySeries, roeGapPt, sumPv } from '../ri'
-import { useRI, type ScenarioName } from '../store'
-import { useChartTheme, useEChart } from '../theme'
+import { useRI } from '../store'
+import { axisText, categoryAxis, fmtAxisPct, fmtAxisUsd, tooltip, valueAxis } from '../charts/kit'
+import { useChartTheme, useCompact, useEChart } from '../theme'
+import { ChartFrame, chartHeight } from './ChartFrame'
+import type { Note } from '../dataQuality'
+import { Card, CardTitle } from '@/components/ui/card'
+import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table'
+import { AnimatedNumber, SPRING } from '../motion'
+import { PanelTitle, BridgeTable, ReverseTable, Section, Sub, ToggleField, TvBar, type BridgeRow } from './Bits'
+import { CompanyHeaderView } from './Header'
+import { ScenarioPicker } from './ScenarioStatus'
 import { SliderField, type Unit } from './SliderField'
 
-type NumKey = { [K in keyof RIAssumptions]: RIAssumptions[K] extends number ? K : never }[keyof RIAssumptions]
+type NumKey = { [K in keyof RIAssumptions]-?: RIAssumptions[K] extends number ? K : never }[keyof RIAssumptions]
 interface Spec { key: NumKey; label: string; step: number; unit: Unit }
 const P = (key: NumKey, label: string, step = 0.001): Spec => ({ key, label, step, unit: 'pct' })
 const RETURNS: Spec[] = [P('roe_start', 'ROE, first forecast year'), P('roe_end', 'ROE, sustainable (end of fade)'), P('payout', 'Payout (dividends + buybacks) / NI', 0.005)]
@@ -28,150 +37,122 @@ export function RIPanel({ company, errors }: { company: CompanyRI; errors: Recor
         onChange={(v) => set(s.key, v)} onReset={() => resetField(s.key)} />
     )
   }
-  const scen: [ScenarioName, string][] = [['bear', 'Bear'], ['base', 'Base'], ['bull', 'Bull']]
   return (
-    <aside className="panel" aria-label="Assumptions">
-      <h2>Assumptions <span className="muted">residual income</span></h2>
-      <div className="scenario-picker" role="group" aria-label="Scenario">
-        {scen.map(([k, l]) => <button key={k} type="button" aria-pressed={scenario === k} onClick={() => applyScenario(k as 'bear')}>{l}</button>)}
-        <button type="button" aria-pressed={scenario === 'custom'} disabled={scenario !== 'custom'}>Custom</button>
-        <button type="button" className="link" onClick={reset}>Reset</button>
-      </div>
-      {errors._ && <div className="err" role="alert">{errors._}</div>}
-      <details open className="section"><summary>Returns & payout</summary>
+    <Card as="aside" aria-label="Assumptions" className="sticky top-[calc(var(--verdict-bar-h,0px)+8px)] max-h-[calc(100vh-16px-var(--verdict-bar-h,0px)-var(--notice-h,0px))] overflow-y-auto p-3.5 max-[1099px]:static max-[1099px]:max-h-none">
+      <PanelTitle>Assumptions <Sub className="normal-case tracking-normal">residual income</Sub></PanelTitle>
+      <ScenarioPicker scenario={scenario} onPick={applyScenario} onReset={reset} />
+      {errors._ && <div className="text-[.8rem] text-destructive">{errors._}</div>}
+      <Section title="Returns & payout">
         <SliderField id="horizon_years" label="Forecast horizon (years)" unit="int" step={1} min={5} max={10} value={a.horizon_years} def={def.horizon_years}
           provenance={prov.horizon_years} onChange={(v) => set('horizon_years', v)} onReset={() => resetField('horizon_years')} />
         {RETURNS.map(field)}
-      </details>
-      <details open className="section"><summary>Cost of equity</summary>{DISCOUNT.map(field)}</details>
-      <details open className="section"><summary>Terminal value & book basis</summary>
+      </Section>
+      <Section title="Cost of equity">{DISCOUNT.map(field)}</Section>
+      <Section title="Terminal value & book basis">
         {TERMINAL.map(field)}
-        <label className="check" title={prov.use_tangible}>
-          <input type="checkbox" checked={a.use_tangible} onChange={(e) => set('use_tangible', e.target.checked)} /> Tangible book (else total common equity)
-        </label>
-        {prov.use_tangible && <div className="muted">{prov.use_tangible}</div>}
-      </details>
-    </aside>
+        <ToggleField id="use-tangible" checked={a.use_tangible} onChange={(v) => set('use_tangible', v)} title={prov.use_tangible}>Tangible book (else total common equity)</ToggleField>
+        {prov.use_tangible && <Sub className="block">{prov.use_tangible}</Sub>}
+      </Section>
+    </Card>
   )
 }
 
-export function RIHeader({ company, result }: { company: CompanyRI; result?: RIValuation }) {
-  const { scenario, applyScenario } = useRI()
-  const sv = company.scenario_values
+export function RIHeader({ company, result, notes, invalid }: { company: CompanyRI; result?: RIValuation; notes: Note[]; invalid?: boolean }) {
+  const store = useRI()
   const up = result && company.price ? result.value_per_share / company.price - 1 : null
   return (
-    <header className="company-head">
-      <div>
-        <h1>{company.ticker} <span className="name">{company.name}</span></h1>
-        <div className="muted">{company.sector} · {company.industry} · as of {company.as_of}</div>
-      </div>
-      <div className="price"><span className="muted">Price</span><strong>{fmtUsd(company.price)}</strong></div>
-      <div className="chips" aria-label="Scenario values">
-        {(['bear', 'base', 'bull'] as const).map((k) => (
-          <button key={k} type="button" className="chip" aria-pressed={scenario === k} onClick={() => applyScenario(k)}>
-            {k[0].toUpperCase() + k.slice(1)} <strong>{fmtUsd(sv[k], 0)}</strong>
-          </button>
-        ))}
-        <span className="chip static" title="Probability-weighted blend">Blended <strong>{fmtUsd(sv.blended, 0)}</strong></span>
-      </div>
-      <div className="tile" aria-live="polite">
-        <div><span className="muted">RI value</span><strong className="big">{fmtUsd(result?.value_per_share)}</strong></div>
-        <div><span className="muted">Upside</span><strong className={upsideClass(up)}>{fmtSignedPct(up)}</strong></div>
-        <div><span className="muted">Margin of safety</span><strong className={upsideClass(result?.margin_of_safety)}>{fmtSignedPct(result?.margin_of_safety)}</strong></div>
-        {result && result.tv_share > TV_WARN && <span className="badge warn" title="Terminal value share of the value per share">TV {fmtPct(result.tv_share, 0)}</span>}
-      </div>
-    </header>
+    <CompanyHeaderView
+      company={company} notes={notes} store={store} model="ri" invalid={invalid}
+      value={result?.value_per_share} upside={up} mos={result?.margin_of_safety}
+      tvBadge={result?.tv_share != null && result.tv_share > TV_WARN ? `Terminal value is ${fmtPct(result.tv_share, 0)} of the value` : null}
+    />
   )
 }
 
 export function RISummary({ r, price }: { r: RIValuation; price: number }) {
-  const rows: [string, ReactNode, string?][] = [
+  const rows: BridgeRow[] = [
     ['Opening book value / share', fmtUsd(r.bv0)],
     ['Σ PV of residual income', fmtUsd(sumPv(r.rows))],
     ['PV of terminal residual income', fmtUsd(r.tv_pv)],
-    ['Value per share', fmtUsd(r.value_per_share), 'total'],
+    ['Value per share', <AnimatedNumber value={r.value_per_share} format={fmtUsd} spring={SPRING.track} />, true],
     ['Price', fmtUsd(price)],
-    ['Margin of safety', <span className={upsideClass(r.margin_of_safety)}>{fmtSignedPct(r.margin_of_safety)}</span>, 'total'],
+    ['Margin of safety', <span className={mosClass(r.margin_of_safety)}><AnimatedNumber value={r.margin_of_safety} format={fmtSignedPct} spring={SPRING.track} eps={5e-5} /></span>, true],
   ]
   return (
-    <section className="card">
-      <h3>Valuation <span className="muted">USD per share</span></h3>
-      <table className="bridge"><tbody>{rows.map(([l, v, c]) => <tr key={l} className={c}><th scope="row">{l}</th><td>{v}</td></tr>)}</tbody></table>
-      <div className={`tvbar ${r.tv_share > TV_WARN ? 'warn' : ''}`}>
-        <div className="muted">Terminal value is {fmtPct(r.tv_share, 0)} of value per share {r.tv_share > TV_WARN && <span className="badge warn">high</span>}</div>
-        <div className="bar" role="img" aria-label={`Terminal value ${fmtPct(r.tv_share, 0)} of value per share`}><i style={{ width: `${Math.min(100, Math.max(0, r.tv_share) * 100)}%` }} /></div>
-      </div>
-    </section>
+    <Card>
+      <CardTitle>Valuation <Sub>USD per share</Sub></CardTitle>
+      <BridgeTable rows={rows} label="Valuation" />
+      {r.tv_share != null && (  // null when the value per share is not positive: no meaningful share
+        <TvBar share={r.tv_share} warnAt={TV_WARN} text={`Terminal value is ${fmtPct(r.tv_share, 0)} of value per share`} aria={`Terminal value ${fmtPct(r.tv_share, 0)} of value per share`} />
+      )}
+    </Card>
   )
 }
 
 export function RIForecastTable({ r }: { r: RIValuation }) {
   return (
-    <section className="card">
-      <h3>Residual income forecast <span className="muted">USD per share; RI = (ROE − Ke) × opening book</span></h3>
-      <div className="scroll">
-        <table className="forecast">
-          <thead><tr><th scope="col">Year</th><th scope="col">ROE</th><th scope="col">Opening BV</th><th scope="col">RI</th><th scope="col">PV</th></tr></thead>
-          <tbody>
-            {r.rows.map((x) => (
-              <tr key={x.year}>
-                <th scope="row">Y{x.year}</th><td>{fmtPct(x.roe)}</td><td>{fmtUsd(x.bv_open)}</td>
-                <td className={x.ri < 0 ? 'neg' : ''}>{fmtUsd(x.ri)}</td><td className={x.pv < 0 ? 'neg' : ''}>{fmtUsd(x.pv)}</td>
-              </tr>
-            ))}
-            <tr className="term"><th scope="row">Terminal</th><td /><td /><td /><td>{fmtUsd(r.tv_pv)}</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <Card>
+      <CardTitle>Residual income forecast <Sub>USD per share; RI = (ROE − Ke) × opening book</Sub></CardTitle>
+      <Table aria-label="Residual income forecast" className="whitespace-nowrap text-[.82rem]">
+        <thead><tr className="border-b border-border"><TableHead scope="col">Year</TableHead><TableHead scope="col">ROE</TableHead><TableHead scope="col">Opening BV</TableHead><TableHead scope="col">RI</TableHead><TableHead scope="col">PV</TableHead></tr></thead>
+        <TableBody>
+          {r.rows.map((x) => (
+            <TableRow key={x.year}>
+              <TableHead scope="row" className="text-left">Y{x.year}</TableHead><TableCell>{fmtPct(x.roe)}</TableCell><TableCell>{fmtUsd(x.bv_open)}</TableCell>
+              <TableCell>{fmtUsd(x.ri)}</TableCell><TableCell>{fmtUsd(x.pv)}</TableCell>
+            </TableRow>
+          ))}
+          <TableRow className="italic"><TableHead scope="row" className="text-left">Terminal</TableHead><TableCell /><TableCell /><TableCell /><TableCell>{fmtUsd(r.tv_pv)}</TableCell></TableRow>
+        </TableBody>
+      </Table>
+    </Card>
   )
 }
 
 export function RIReverseCard({ r, a, price }: { r: RIValuation; a: RIAssumptions; price: number }) {
-  const imp = (r.reverse?.roe_end?.solved ? r.reverse.roe_end.implied : null)
+  const imp = (r.reverse?.roe_end?.solved ? r.reverse.roe_end.implied ?? null : null)
   const gap = roeGapPt(imp, a.roe_end)
   return (
-    <section className="card">
-      <h3>Reverse RI <span className="muted">what the {fmtUsd(price)} price implies</span></h3>
-      <table className="reverse"><thead><tr><th scope="col">Variable</th><th scope="col">Market-implied</th><th scope="col">Yours</th><th scope="col">Δ</th></tr></thead>
-        <tbody><tr>
-          <th scope="row">Sustainable ROE</th>
-          {imp != null && gap != null
-            ? <><td>{fmtPct(imp, 2)}</td><td>{fmtPct(a.roe_end, 2)}</td><td className={gap > 0 ? 'up' : 'down'}>{gap > 0 ? '▲' : '▼'} {Math.abs(gap).toFixed(2)} pt</td></>
-            : <><td className="muted">No solution</td><td>{fmtPct(a.roe_end, 2)}</td><td /></>}
-        </tr></tbody>
-      </table>
-    </section>
+    <Card>
+      <CardTitle>Reverse RI <Sub>what the {fmtUsd(price)} price implies</Sub></CardTitle>
+      <ReverseTable label="Reverse RI" rows={[{ key: 'roe_end', label: 'Sustainable ROE', implied: imp, current: a.roe_end, delta: gap }]} />
+    </Card>
   )
 }
 
 export function RIHistoryChart({ company }: { company: CompanyRI }) {
-  const t = useChartTheme()
+  const box = useRef<HTMLDivElement>(null) // the chart mounts here; its theme is read here (#359)
+  const t = useChartTheme(box)
+  const compact = useCompact()
   const s = useMemo(() => historySeries(company.history), [company.history])
   const option = useMemo(() => {
     const line = (name: string, data: (number | null)[], color: string, y: 0 | 1) => ({
-      name, type: 'line', yAxisIndex: y, data, connectNulls: false, symbolSize: 6, itemStyle: { color },
+      id: name, name, type: 'line', yAxisIndex: y, data, connectNulls: false, symbolSize: 6, itemStyle: { color },
       lineStyle: { color, width: 2, type: y ? 'dashed' : 'solid' },
     })
-    const axis = (fmt: (v: number) => string, split: boolean) => ({ type: 'value', scale: true, axisLabel: { color: t.muted, formatter: fmt }, splitLine: { show: split, lineStyle: { color: t.border, opacity: 0.5 } } })
+    const axis = (fmt: (v: number) => string, split: boolean) => valueAxis(t, fmt, { scale: true, splitLine: { show: split, lineStyle: { color: t.border, opacity: 0.45 } } })
     return {
-      animation: false,
-      grid: { left: 48, right: 48, top: 30, bottom: 24 },
-      legend: { top: 0, textStyle: { color: t.muted } },
-      tooltip: { trigger: 'axis', valueFormatter: (v: number | null) => (v == null ? '–' : Math.abs(v) < 2 ? fmtPct(v) : fmtUsd(v)) },
-      xAxis: { type: 'category', data: s.labels, axisLine: { lineStyle: { color: t.border } }, axisLabel: { color: t.muted } },
-      yAxis: [axis((v) => `$${v}`, true), axis((v) => `${Math.round(v * 100)}%`, false)],
+      grid: { left: 48, right: 48, top: 36, bottom: 24 },
+      legend: { top: 0, itemWidth: 14, itemHeight: 8, textStyle: axisText(t) },
+      tooltip: tooltip(t, { trigger: 'axis', valueFormatter: (v: number | null) => (v == null ? '–' : Math.abs(v) < 2 ? fmtPct(v) : fmtUsd(v)) }),
+      xAxis: categoryAxis(t, s.labels),
+      yAxis: [axis(fmtAxisUsd, true), axis(fmtAxisPct, false)],
       series: [
         line('Book value / sh', s.bv, t['chart-line'], 0), line('Tangible BV / sh', s.tbv, t.accent, 0),
-        line('ROE', s.roe, t.pos, 1), line('ROTCE', s.rotce, t.warn, 1), line('Payout', s.payout, t.muted, 1),
+        line('ROE', s.roe, t.accent, 1), line('ROTCE', s.rotce, t.warn, 1), line('Payout', s.payout, t.muted, 1),
       ],
     }
   }, [t, s])
-  const ref = useEChart(option)
+  const ref = useEChart(option, undefined, box)
   return (
-    <section className="card">
-      <h3>Book value, ROE and payout <span className="muted">fiscal years; solid = $/share (left), dashed = % (right)</span></h3>
-      <div ref={ref} className="chart" role="img" aria-label={`Book value per share, ROE, ROTCE and payout history for ${company.ticker}`} />
-    </section>
+    <ChartFrame
+      chartRef={ref} option={option} height={chartHeight(compact)} status={s.labels.length ? 'ready' : 'empty'} message="No book-value history."
+      title="Book value, ROE and payout" sub="fiscal years; solid = $/share (left), dashed = % (right)"
+      aria={`Book value per share, ROE, ROTCE and payout history for ${company.ticker}`}
+      table={{
+        caption: `Book value, ROE and payout history for ${company.ticker}`, head: ['Fiscal year', 'Book value / sh', 'Tangible BV / sh', 'ROE', 'ROTCE', 'Payout'],
+        rows: s.labels.map((l, i) => [l, fmtUsd(s.bv[i]), fmtUsd(s.tbv[i]), fmtPct(s.roe[i]), fmtPct(s.rotce[i]), fmtPct(s.payout[i])]),
+      }}
+    />
   )
 }

@@ -76,6 +76,12 @@ Company -> Damodaran industry via `app/data/industry_map.py` (Yahoo industry, el
 - **Beta** is only a fallback when the 5y regression fails: Damodaran unlevered beta x (1 + (1 - tax) x D/E), with the same market D/E (debt + leases over market cap, debt weight capped 60%) and tax rate used elsewhere. Simplification: no cash adjustment, current rather than target D/E.
 - A data-quality **info** note states the industry used and any clamp. Financials (residual income) keep their own inputs.
 
+## 6d. Durable-compounder rules (PLACEHOLDER, general to all sectors)
+Found by the tech-bias diagnosis ([decomposition](../validation/tech-bias-decomposition.md)): the biggest gap vs price is a high CAPM discount rate (tech WACC 10.8% vs 6.4% implied) plus a growth fade that gives no credit for durable excess returns.
+- **Terminal beta reversion** (`TERMINAL_BETA = 1.0`): in the stable-growth terminal stage a beta above 1.0 reverts to 1.0 (high beta is largely growth-stage and operating-leverage risk). Only the Gordon terminal value uses the lower rate (`Assumptions.terminal_wacc_delta` = -(beta-1) x ERP x (1-D/V), floored at -5 pts); the explicit period and the discounting of the terminal value use the full WACC. Betas below 1.0 are not raised (business-model property: utilities, staples).
+- **Growth hold** (`GROWTH_HOLD_ROIC_MULT = 1.5`, `GROWTH_HOLD_YEARS = 3`): if the company is not cyclical, ROIC (TTM EBIT x (1-tax) over last-FY equity + debt + leases + NCI - cash) exceeds 1.5 x WACC and g1 > 5%, growth stays at g1 for 3 extra years before the linear fade (`Assumptions.growth_hold_years`). Firms with durable excess returns keep reinvesting at high returns for longer; negative or missing invested capital gives no hold. Known limit: buyback-shrunk equity inflates ROIC (AAPL).
+Effect on the universe: tech median base/price 0.49 -> 0.55; no other sector moves out of its band.
+
 ## 7. Every judgement number in one place (change these if you disagree)
 
 | Number | Where | Meaning |
@@ -95,6 +101,8 @@ Company -> Damodaran industry via `app/data/industry_map.py` (Yahoo industry, el
 | 25/50/25 | blend weights | |
 | D&A x (1+g) | utility terminal capex (`is_utility`) | rate base grows with g |
 | 6-25x | exit multiple clamp | applied to Damodaran industry EV/EBITDA |
+| 1.0 | `TERMINAL_BETA` | placeholder: terminal-stage beta cap |
+| 1.5 x WACC / 3 years | `GROWTH_HOLD_ROIC_MULT` / `GROWTH_HOLD_YEARS` | placeholder: ROIC gate and extra years of year-1 growth |
 | 5 years, 6 FY | history windows | shorter than a full memory cycle |
 
 ## 8. Questions for review
@@ -105,3 +113,29 @@ Company -> Damodaran industry via `app/data/industry_map.py` (Yahoo industry, el
 5. Energy: apply the same through-cycle treatment?
 6. Is a 10% loss-maker placeholder reasonable? Per-industry targets (e.g. software 20%, autos 6%)?
 7. Replace all of this with analyst-style per-company overrides, or a backtested rule?
+
+
+## Reliability signal
+
+`GET /api/companies/{t}` returns `reliability: {"level": "ok" | "low" | "unusable", "reasons": [...]}` for every `status: "ready"` payload. It is derived from `data_quality` and the scenario values; the numbers are never floored or hidden.
+
+- `low`: any `critical` data_quality item (a missing core input such as total_debt, capex or ebit; RI sanity checks: tangible equity <= 0, book value per share < 1% of price, |net income / equity| > 100%); or base <= 0 for a loss-making company; or bear/base/bull not ordered.
+- `unusable`: a bear/base/bull value is not finite, or base <= 0 for a profitable company ("not meaningful": check the inputs and whether the model fits the business).
+- `ok`: none of the above.
+
+## Unsupported by design
+
+`status: "unsupported"` (HTTP 200, with `reason`) is returned for: REITs (SIC 6798), insurers (SIC 63xx, residual income is out of scope), foreign private issuers with no us-gaap facts (IFRS filers), and filers with no usable US-GAAP revenue / share count / common equity. Unknown or delisted tickers stay a 404 (`ticker_not_found`). Asset managers (SIC 628x) are valued with the FCFF model; broker/dealers (6211, incl. BLK) stay on residual income, and a non-positive tangible equity falls back to total book with a critical flag.
+
+## 6e. Capex fade for growth capex, and share-count cross-check (2026-11-20)
+
+- **Capex:** when 3y mean capex exceeds D&A by more than 15% and growth is above terminal, the terminal capex ratio is `D&A + (capex - D&A) x (terminal g / year-1 g)`. Net investment scales with growth, so it cannot stay at the AI/build-out level for 10 years plus the terminal year (ORCL held 40% of revenue in perpetuity: $7 vs a $103 price; now $147). Utilities keep their own D&A x (1+g) rule. Universe effect: |log(base/price)| > ln 3 outliers 38 -> 34, median 0.90 -> 0.94, tech 0.55 -> 0.60, profitable-but-negative 5 -> 3 (report: docs/validation/universe-2026-11-20-capex.md).
+- **Shares:** if the SEC share count differs from Yahoo market cap / price by more than 1.5x either way, the implied count is used and a warning added (Visa's XBRL has one share class only: $1,651 -> $396 vs a $407 price).
+
+## 6f. ROIC-linked terminal value (supersedes the growth-hold rule of 6d) (2026-11-20)
+
+Modelled on Damodaran's published NVDA sheet (terminal reinvestment rate = g / ROIC; stable growth <= risk-free).
+- `terminal_roic` = current ROIC clamped to [WACC, WACC + 3 pts]; terminal FCFF = NOPAT x (1 - g / ROIC). Replaces "capex >= D&A, NWC" in the terminal year when set (legacy path kept for `terminal_roic=None`).
+- Terminal growth default = risk-free - 0.25% (was min(2.5%, ...)). Alone, the ROIC charge pushed the universe median to 0.78 and flagged staples/utilities biased low; together with higher g: median 0.98, only utilities (n=5) outside [0.6, 1.6]. Report: docs/validation/universe-2026-11-20-roic-g.md.
+- Growth hold removed (it stacked with the beta reversion to take NVDA from $188 to $307). Terminal beta reversion kept.
+- Not done: industry-margin blend for extreme margins; sales-to-capital reinvestment in the explicit period.

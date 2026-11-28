@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta
 import httpx
 
 from app import config
+from app.core import observability as obs
 from app.data import cache
 from app.data.errors import MacroUnavailable
 from app.data.models import Flag, IndustryRow, Macro
@@ -33,7 +34,8 @@ def parse_fred(text: str) -> tuple[date, float]:
 
 
 def fetch_fred_dgs10() -> tuple[date, float]:
-    r = httpx.get(FRED_URL, timeout=30, follow_redirects=True)  # FRED stalls on custom User-Agents; httpx default works
+    with obs.timed_upstream("fred") as up:
+        r = up.done(httpx.get(FRED_URL, timeout=30, follow_redirects=True))  # FRED stalls on custom User-Agents; httpx default works
     r.raise_for_status()
     return parse_fred(r.text)
 

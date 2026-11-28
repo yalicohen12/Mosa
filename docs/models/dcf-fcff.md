@@ -8,7 +8,7 @@
 - **SBC is treated as a real cost** (not added back) by default; toggle available.
 
 ## Discounting
-- WACC = E/V·Ke + D/V·Kd(1−t). Ke = rf + β·ERP (+ optional size/specific premium). Defaults: rf from FRED, ERP from Damodaran, β regression vs SPY (shrunk toward 1 or industry beta). User can override WACC directly.
+- WACC = E/V·Ke + D/V·Kd(1−t). Ke = rf + β·ERP (+ optional size/specific premium). Defaults: rf from FRED, ERP from Damodaran, β regression vs SPY (shrunk toward 1 or industry beta), Kd = rf + default spread of the synthetic rating implied by interest coverage (ADR 026). User can override WACC directly.
 - Mid-year convention toggle.
 
 ## Terminal value
@@ -16,7 +16,11 @@
 - Always display **TV share of EV**.
 
 ## Bridge to per-share
-EV − debt − leases − minorities − preferred + cash & investments = equity; ÷ diluted shares (treasury-method for options, RSUs).
+EV − debt − leases − minorities − preferred − pension deficit × (1 − tax) + cash & investments + equity-method investments = equity; ÷ diluted shares (latest weighted-average diluted count, ADR 007; treasury method deferred, ADR 024).
+
+- **Preferred**: `PreferredStockValue` (permanent equity). Redeemable preferred in temporary equity is already counted with redeemable NCI.
+- **Equity-method investments** (`EquityMethodInvestments`) are added at book. Their income is excluded from EBIT (derived EBIT strips it, and reported operating income omits it), so the stake would otherwise go unvalued.
+- **Pension and retiree medical**: the net liability recognised on the balance sheet is deducted after tax, because contributions are tax-deductible when paid. It is computed as noncurrent pension + OPEB liabilities (combined tag first, else the sum of the components, else `PostemploymentBenefitsLiabilityNoncurrent`), minus overfunded plan assets (`DefinedBenefitPlanAssetsForPlanBenefitsNoncurrent`), with `DefinedBenefitPlanFundedStatusOfPlan` as the fallback. A surplus is not added. These items are usually reported only in the 10-K, so the TTM bridge uses the latest fiscal year's value when the quarter omits them.
 
 ## Reverse DCF
 Solve (root-find) the single assumption (e.g. growth, margin or WACC) that makes value = market price.
@@ -31,3 +35,4 @@ Flagged by SIC (`defaults.CYCLICAL_SIC`: oil/mining, chemicals, refining, metals
 - A peak margin falls to target over **3 years** (`CYCLICAL_PEAK_CONVERGE`, placeholder) instead of 5.
 - Profitable cyclical with loss years in history: target floored at the loss-maker placeholder (10%).
 All numbers above are judgement, labelled as such in the UI provenance; none is calibrated against outcomes (backtest idea: roadmap/ideas.md).
+- Terminal-stage WACC = WACC + `terminal_wacc_delta` (<= 0, beta reversion to 1.0 at maturity, see default-assumptions 6d); growth can be held at year-1 level for `growth_hold_years` before the linear fade.

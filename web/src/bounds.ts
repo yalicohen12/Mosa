@@ -20,6 +20,8 @@ export function bounds(
 }
 
 export const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, v))
+/** The value sits outside its (possibly dynamic) bounds, so the server will reject it (#168). */
+export const outOfBounds = (v: number, [lo, hi]: [number, number]) => v < lo - 1e-9 || v > hi + 1e-9
 
 /** Slider limits for the residual-income panel (the /company response carries none for RI). */
 export const RI_LIMITS: Record<string, [number, number]> = {
@@ -33,3 +35,5 @@ export function riBounds(field: keyof RIAssumptions, a: RIAssumptions, minSpread
   if (field === 'cost_of_equity') lo = Math.max(lo, a.terminal_growth + minSpread)
   return [lo, Math.max(lo, hi)]
 }
+/** Per-year growth-path bounds when the API payload predates `limits.growth_path` (mirrors app/engine/schemas.py LIMITS). */
+export const GROWTH_PATH_LIMITS: [number, number] = [-0.5, 1.0]

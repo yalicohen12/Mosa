@@ -17,13 +17,13 @@ describe('RI components render against the fixtures', () => {
     expect(useRI.getState().assumptions?.cost_of_equity).toBeCloseTo(0.1)
     fireEvent.click(screen.getByLabelText(/Tangible book/))
     expect(useRI.getState().assumptions?.use_tangible).toBe(false)
-    fireEvent.click(screen.getByRole('button', { name: 'Bear' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Bear' }))
     expect(useRI.getState().assumptions).toEqual(co.default_assumptions.bear)
   })
   it('summary, forecast and reverse tables show the response', () => {
     const a = co.default_assumptions.base
-    const { container } = render(<><RISummary r={val} price={co.price} /><RIForecastTable r={val} /><RIReverseCard r={val} a={a} price={co.price} /></>)
-    expect(container.querySelectorAll('table.forecast tbody tr')).toHaveLength(val.rows.length + 1)
+    render(<><RISummary r={val} price={co.price} /><RIForecastTable r={val} /><RIReverseCard r={val} a={a} price={co.price} /></>)
+    expect(screen.getByRole('table', { name: 'Residual income forecast' }).querySelectorAll('tbody tr')).toHaveLength(val.rows.length + 1)
     expect(screen.getByText(/Terminal value is/)).toBeTruthy()
     expect(screen.getByText(/pt$/)).toBeTruthy()
   })

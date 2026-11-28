@@ -1,39 +1,50 @@
-import { useMemo } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import type { AnyReady } from '../api/types'
+import { priceValueOption } from '../charts/options'
 import { fmtUsd } from '../format'
-import { useChartTheme, useEChart } from '../theme'
+import { useValueHistory } from '../hooks'
+import { useChartTheme, useCompact, useEChart } from '../theme'
+import { chartHeight, ChartFrame } from './ChartFrame'
+import { ValueBacktest } from './ValueBacktest'
 
-export function PriceValueChart({ company, live, label = 'DCF' }: { company: AnyReady; live?: number; label?: string }) {
-  const t = useChartTheme()
+const position = (p: number, bear: number, bull: number) =>
+  p > bull ? 'the price is above even the bull case' : p < bear ? 'the price is below even the bear case' : 'the price sits inside the range'
+
+/** Memoised: re-renders when the live value changes, not on every slider frame (#77). */
+/** `label` is the headline value's canonical name (mosaValue.valueName): "Mosa value" or "Your value". */
+export const PriceValueChart = memo(function PriceValueChart({ company, live, label = 'Mosa value' }: { company: AnyReady; live?: number; label?: string }) {
+  const box = useRef<HTMLDivElement>(null) // the chart mounts here; its theme is read here (#359)
+  const t = useChartTheme(box)
+  const compact = useCompact()
+  const height = chartHeight(compact)
   const sv = company.scenario_values
-  const option = useMemo(() => {
-    const line = (y: number, label: string, color: string, type: 'solid' | 'dashed', position: 'insideEndTop' | 'insideStartTop' = 'insideEndTop') => ({
-      yAxis: y, label: { formatter: label, color, position, fontSize: 11 },
-      lineStyle: { color, type, width: type === 'solid' ? 1.5 : 1 },
-    })
-    const lines = [line(sv.bull, `Bull ${fmtUsd(sv.bull, 0)}`, t.muted, 'dashed'), line(sv.base, `Base ${fmtUsd(sv.base, 1)}`, t.muted, 'solid'), line(sv.bear, `Bear ${fmtUsd(sv.bear, 0)}`, t.muted, 'dashed')]
-    if (live != null) lines.push(line(live, `Your ${label} ${fmtUsd(live, 1)}`, t.accent, 'solid', 'insideStartTop'))
-    return {
-      animation: false,
-      grid: { left: 48, right: 16, top: 12, bottom: 24 },
-      tooltip: { trigger: 'axis', valueFormatter: (v: number) => fmtUsd(v) },
-      xAxis: { type: 'time', axisLine: { lineStyle: { color: t.border } }, axisLabel: { color: t.muted } },
-      yAxis: { type: 'value', scale: true, axisLabel: { color: t.muted, formatter: '${value}' }, splitLine: { lineStyle: { color: t.border, opacity: 0.5 } } },
-      series: [
-        { name: 'Price', type: 'line', showSymbol: false, data: company.price_history, lineStyle: { color: t['chart-line'], width: 1.5 }, itemStyle: { color: t['chart-line'] }, areaStyle: { color: t['chart-line'], opacity: 0.08 } },
-        {
-          name: 'Value', type: 'line', data: [], silent: true,
-          markLine: { symbol: 'none', silent: true, data: lines },
-          markArea: { silent: true, itemStyle: { color: t.accent, opacity: 0.06 }, data: [[{ yAxis: sv.bear }, { yAxis: sv.bull }]] },
-        },
-      ],
-    }
-  }, [t, sv, company.price_history, live, label])
-  const ref = useEChart(option)
-  return (
-    <section className="card">
-      <h3>Price vs value <span className="muted">5y weekly</span></h3>
-      <div ref={ref} className="chart" role="img" aria-label={`Price history against bear, base and bull values for ${company.ticker}`} />
-    </section>
+  const vh = useValueHistory(company.ticker).data
+  const history = useMemo(() => (vh?.points.length ? vh.points.map((p) => ({ date: p.date, bear: p.bear, base: p.base, bull: p.bull })) : undefined), [vh])
+  const option = useMemo(
+    () => priceValueOption({ t, prices: company.price_history, sv, live, label, price: company.price, compact, height, history }),
+    [t, sv, company.price_history, company.price, live, label, compact, height, history],
   )
-}
+  const ref = useEChart(option, undefined, box)
+  // monthly closes (every 4th weekly point, newest first) keep the table readable; the chart has the weekly detail
+  const table = useMemo(() => (vh?.points.length
+    ? { caption: `${company.ticker} price against the value Mosa's default assumptions gave at each quarter-end`, head: ['Quarter-end', 'Price', 'Bear', 'Base', 'Bull'],
+      rows: [...vh.points].reverse().map((p) => [p.date, fmtUsd(p.price), fmtUsd(p.bear, 0), fmtUsd(p.base, 0), fmtUsd(p.bull, 0)]) }
+    : { caption: `${company.ticker} monthly closing price`, head: ['Week of', 'Close'],
+      rows: company.price_history.filter((_, i, a) => (a.length - 1 - i) % 4 === 0).reverse().map(([d, c]) => [d, fmtUsd(c)]) }),
+  [company.ticker, company.price_history, vh])
+  return (
+    <>
+    <ChartFrame
+      chartRef={ref} option={option} title="Price vs value" sub="5y weekly" height={height} status={company.price_history.length ? 'ready' : 'empty'}
+      message="No price history for this ticker."
+      aria={`Price history against bear ${fmtUsd(sv.bear, 0)}, base ${fmtUsd(sv.base, 0)} and bull ${fmtUsd(sv.bull, 0)} values for ${company.ticker}; current price ${fmtUsd(company.price)}${live != null ? `, ${label.toLowerCase()} ${fmtUsd(live, 0)}` : ''}`}
+      summary={<>Price {fmtUsd(company.price, 0)} against a bear-to-bull range of {fmtUsd(sv.bear, 0)} to {fmtUsd(sv.bull, 0)}{live != null && <>; {label.toLowerCase()} {fmtUsd(live, 0)}</>}; {position(company.price, sv.bear, sv.bull)}.</>}
+      table={table}
+    >
+      {history && <p className="mt-1.5 text-[.78rem] text-muted-foreground">{vh?.method}</p>}
+      {vh && !history && vh.reason && <p className="mt-1.5 text-[.78rem] text-muted-foreground">No value history for {company.ticker} ({vh.reason}); the lines show today's values only.</p>}
+    </ChartFrame>
+    <ValueBacktest key={company.ticker} ticker={company.ticker} />
+    </>
+  )
+})

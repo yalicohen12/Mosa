@@ -1,0 +1,97 @@
+ticker,sector
+AAPL,Technology
+ABBV,Healthcare
+ADBE,Technology
+AEP,Utilities
+AMAT,Technology
+AMD,Technology
+AMGN,Healthcare
+AMZN,Consumer Cyclical
+AVGO,Technology
+AWK,Utilities
+BA,Industrials
+BMY,Healthcare
+CAT,Industrials
+CCL,Consumer Cyclical
+CEG,Utilities
+CHWY,Consumer Cyclical
+CMG,Consumer Cyclical
+COST,Consumer Defensive
+CRM,Technology
+CVX,Energy
+DE,Industrials
+DG,Consumer Defensive
+DIS,Communication Services
+DPZ,Consumer Cyclical
+DUK,Utilities
+ECL,Basic Materials
+ETN,Industrials
+FCX,Basic Materials
+FIX,Industrials
+GEHC,Healthcare
+GEV,Industrials
+GM,Consumer Cyclical
+GOOGL,Communication Services
+HAL,Energy
+HCA,Healthcare
+HD,Consumer Cyclical
+HUN,Basic Materials
+IBM,Technology
+ITW,Industrials
+J,Industrials
+KDP,Consumer Defensive
+KEX,Industrials
+KMB,Consumer Defensive
+KMI,Energy
+KO,Consumer Defensive
+LIN,Basic Materials
+LMT,Industrials
+LOW,Consumer Cyclical
+LYB,Basic Materials
+MA,Financial Services
+MATX,Industrials
+MCD,Consumer Cyclical
+MDT,Healthcare
+META,Communication Services
+MHK,Consumer Cyclical
+MMM,Industrials
+MO,Consumer Defensive
+MOS,Basic Materials
+MRK,Healthcare
+MSFT,Technology
+NFLX,Communication Services
+NUE,Basic Materials
+NVDA,Technology
+ORCL,Technology
+OXY,Energy
+PFE,Healthcare
+PG,Consumer Defensive
+PM,Consumer Defensive
+PYPL,Financial Services
+QCOM,Technology
+RBLX,Communication Services
+REGN,Healthcare
+RS,Basic Materials
+RTX,Industrials
+SBUX,Consumer Cyclical
+SHW,Basic Materials
+SLB,Energy
+SNAP,Communication Services
+SO,Utilities
+STLD,Basic Materials
+T,Communication Services
+TGT,Consumer Defensive
+TJX,Consumer Cyclical
+TMO,Healthcare
+TMUS,Communication Services
+TXN,Technology
+UBER,Technology
+UNP,Industrials
+UPS,Industrials
+VRTX,Healthcare
+VST,Utilities
+W,Consumer Cyclical
+WM,Industrials
+WMT,Consumer Defensive
+XOM,Energy
+YUM,Consumer Cyclical

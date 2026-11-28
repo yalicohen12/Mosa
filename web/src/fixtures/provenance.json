@@ -1,0 +1,252 @@
+{
+ "ticker": "AAPL",
+ "root": "vps",
+ "basis": "Base scenario with default assumptions, not the sliders. Amounts are USD millions unless marked.",
+ "nodes": [
+  {
+   "id": "rev_fcff",
+   "label": "Revenue, trailing twelve months (forecast starting point)",
+   "value": 13382.255776000002,
+   "unit": "usd_m",
+   "formula": null,
+   "children": [],
+   "source": {
+    "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "accn": "0000320193-26-000001",
+    "form": "10-Q",
+    "filed": "2026-01-30",
+    "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/0000320193-26-000001-index.htm",
+    "fy": 2025,
+    "fp": "FY",
+    "fallback": false,
+    "derived": false,
+    "note": null
+   }
+  },
+  {
+   "id": "pv_fcff",
+   "label": "PV of forecast free cash flow (10 years)",
+   "value": 16885.72047481558,
+   "unit": "usd_m",
+   "formula": "sum of FCFF(t) / (1 + WACC)^t with WACC 8.74%; revenue grows 4.50% in year 1 and the EBIT margin moves to 20.10%",
+   "children": [
+    "rev_fcff"
+   ],
+   "source": null
+  },
+  {
+   "id": "rev_tv",
+   "label": "Revenue, trailing twelve months (forecast starting point)",
+   "value": 13382.255776000002,
+   "unit": "usd_m",
+   "formula": null,
+   "children": [],
+   "source": {
+    "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "accn": "0000320193-26-000001",
+    "form": "10-Q",
+    "filed": "2026-01-30",
+    "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/0000320193-26-000001-index.htm",
+    "fy": 2025,
+    "fp": "FY",
+    "fallback": false,
+    "derived": false,
+    "note": null
+   }
+  },
+  {
+   "id": "pv_tv",
+   "label": "PV of terminal value",
+   "value": 22050.481010068816,
+   "unit": "usd_m",
+   "formula": "FCFF(N+1) / (WACC - g) discounted 10 years; g 4.25%",
+   "children": [
+    "rev_tv"
+   ],
+   "source": null
+  },
+  {
+   "id": "ev",
+   "label": "Enterprise value",
+   "value": 38936.2014848844,
+   "unit": "usd_m",
+   "formula": "PV of forecast FCFF + PV of terminal value",
+   "children": [
+    "pv_fcff",
+    "pv_tv"
+   ],
+   "source": null
+  },
+  {
+   "id": "debt_current",
+   "label": "Current debt",
+   "value": 267.64511552000005,
+   "unit": "usd_m",
+   "formula": null,
+   "children": [],
+   "source": {
+    "tag": "DebtCurrent",
+    "accn": "0000320193-26-000001",
+    "form": "10-Q",
+    "filed": "2026-01-30",
+    "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/0000320193-26-000001-index.htm",
+    "fy": 2025,
+    "fp": "FY",
+    "fallback": false,
+    "derived": false,
+    "note": null
+   }
+  },
+  {
+   "id": "debt_noncurrent",
+   "label": "Long-term debt",
+   "value": 2676.451155200001,
+   "unit": "usd_m",
+   "formula": null,
+   "children": [],
+   "source": {
+    "tag": "LongTermDebtNoncurrent",
+    "accn": "0000320193-26-000001",
+    "form": "10-Q",
+    "filed": "2026-01-30",
+    "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/0000320193-26-000001-index.htm",
+    "fy": 2025,
+    "fp": "FY",
+    "fallback": true,
+    "derived": false,
+    "note": null
+   }
+  },
+  {
+   "id": "debt",
+   "label": "Debt (deducted)",
+   "value": 2944.0962707200006,
+   "unit": "usd_m",
+   "formula": null,
+   "children": [
+    "debt_current",
+    "debt_noncurrent"
+   ],
+   "source": null
+  },
+  {
+   "id": "op_leases",
+   "label": "Operating lease liabilities",
+   "value": 267.64511552000005,
+   "unit": "usd_m",
+   "formula": null,
+   "children": [],
+   "source": {
+    "tag": "OperatingLeaseLiability",
+    "accn": "0000320193-26-000001",
+    "form": "10-Q",
+    "filed": "2026-01-30",
+    "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/0000320193-26-000001-index.htm",
+    "fy": 2025,
+    "fp": "FY",
+    "fallback": false,
+    "derived": false,
+    "note": null
+   }
+  },
+  {
+   "id": "leases",
+   "label": "Leases (deducted)",
+   "value": 267.64511552000005,
+   "unit": "usd_m",
+   "formula": "leases are debt (ADR 009)",
+   "children": [
+    "op_leases"
+   ],
+   "source": null
+  },
+  {
+   "id": "cash_only",
+   "label": "Cash and equivalents",
+   "value": 1338.2255776000004,
+   "unit": "usd_m",
+   "formula": null,
+   "children": [],
+   "source": {
+    "tag": "CashAndCashEquivalentsAtCarryingValue",
+    "accn": "0000320193-26-000001",
+    "form": "10-Q",
+    "filed": "2026-01-30",
+    "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/0000320193-26-000001-index.htm",
+    "fy": 2025,
+    "fp": "FY",
+    "fallback": false,
+    "derived": false,
+    "note": null
+   }
+  },
+  {
+   "id": "cash",
+   "label": "Cash and investments (added)",
+   "value": 1338.2255776000004,
+   "unit": "usd_m",
+   "formula": null,
+   "children": [
+    "cash_only"
+   ],
+   "source": null
+  },
+  {
+   "id": "bridge",
+   "label": "Enterprise value to equity bridge",
+   "value": -1873.515808639997,
+   "unit": "usd_m",
+   "formula": "- debt - leases - minorities - preferred - pension + cash + investments",
+   "children": [
+    "debt",
+    "leases",
+    "cash"
+   ],
+   "source": null
+  },
+  {
+   "id": "equity",
+   "label": "Equity value",
+   "value": 37062.6856762444,
+   "unit": "usd_m",
+   "formula": "Enterprise value + bridge",
+   "children": [
+    "ev",
+    "bridge"
+   ],
+   "source": null
+  },
+  {
+   "id": "shares",
+   "label": "Diluted shares (millions)",
+   "value": 1000.0,
+   "unit": "shares_m",
+   "formula": "latest weighted-average diluted shares",
+   "children": [],
+   "source": {
+    "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+    "accn": "0000320193-26-000001",
+    "form": "10-Q",
+    "filed": "2026-01-30",
+    "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/0000320193-26-000001-index.htm",
+    "fy": 2025,
+    "fp": "Q1",
+    "fallback": false,
+    "derived": false,
+    "note": null
+   }
+  },
+  {
+   "id": "vps",
+   "label": "Value per share",
+   "value": 37.0626856762444,
+   "unit": "usd_per_share",
+   "formula": "Equity value / diluted shares",
+   "children": [
+    "equity",
+    "shares"
+   ],
+   "source": null
+  }
+ ]
+}

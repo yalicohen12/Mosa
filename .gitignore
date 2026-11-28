@@ -7,3 +7,4 @@ web/dist/
 .pytest_cache/
 *.pyc
 .DS_Store
+.hypothesis/

@@ -91,9 +91,8 @@ def test_mc_ordering_repro_centre():
 
 
 def test_mc_constraints():
-    from app.engine.ri_montecarlo import default_config
     from app.engine.montecarlo import sample
-    from app.engine.ri_montecarlo import _valid
+    from app.engine.ri_montecarlo import _valid, default_config
     a = A(terminal_growth=0.03, cost_of_equity=0.045)
     d, rej = sample(a, default_config(a), 3000, np.random.default_rng(1), valid=_valid, pin={})
     assert (d["cost_of_equity"] - d["terminal_growth"] >= 0.01 - 1e-9).all() and (d["terminal_growth"] <= a.risk_free).all() and rej > 0

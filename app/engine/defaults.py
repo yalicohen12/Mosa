@@ -4,8 +4,8 @@ from __future__ import annotations
 import statistics
 from dataclasses import dataclass
 
-from app.data.models import Fundamentals, PeriodData
-from app.data.normalize import build_ttm
+from app.engine.credit import LARGE_FIRM_TABLE, SPREADS_AS_OF, synthetic_rating
+from app.engine.fundamentals import Fundamentals, PeriodData, build_ttm
 from app.engine.inputs import BaseInputs
 from app.engine.schemas import LIMITS, MIN_SPREAD, Assumptions, ScenarioSet
 
@@ -17,6 +17,7 @@ class MacroInputs:
     beta_adjusted: float | None = None
     industry_beta: float | None = None  # Damodaran UNLEVERED beta; relevered to the company's D/E in derive_assumptions
     industry_ev_ebitda: float | None = None
+    damodaran_asof: str | None = None  # ISO date of the Damodaran tables (erp.csv year, published 1 Jan); feeds `damodaran:<table>:<date>` provenance
 
 
 BREAKEVEN = 0.02  # target margins below this count as loss-making; low but steady margins (WMT 4%, COST 4%) keep their own
@@ -33,6 +34,11 @@ COMMODITY_SIC = [(1000, 1499), (2900, 2999)]  # oil/gas, mining, refining: reven
 COMMODITY_GROWTH_CAP = 0.04  # placeholder ~ nominal GDP: the 5y CAGR starts at the 2020 trough
 SECULAR_CAGR = 0.25  # placeholder: above this (and always profitable) a cyclical-SIC name is not treated as cyclical
 CYCLICAL_PEAK_CONVERGE = 3  # years for a peak margin to fall to target (default 5)
+
+
+# PLACEHOLDERS (judgement, not calibrated; see docs/models/default-assumptions.md section 6d)
+TERMINAL_BETA = 1.0  # a firm in stable growth looks like the market: betas above this revert to it in the terminal stage only
+TERMINAL_ROIC_SPREAD = 0.03  # terminal ROIC <= WACC + 3 pts: durable but not unlimited excess returns
 
 
 def is_cyclical(sic: int | None) -> bool:
@@ -81,12 +87,38 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     debts = [p.balance.total_debt for p in fy[-3:] if p.balance.total_debt is not None]
     avg_debt = _mean(debts + ([ttm.balance.total_debt] if ttm and ttm.balance.total_debt is not None else []))
     interest = ttm.income.interest_expense if ttm else None
-    kd_raw = _ratio(interest, avg_debt)
-    if kd_raw is None or not avg_debt:
-        kd, prov["cost_of_debt_pretax"] = rf + 0.015, "no interest/debt data: risk-free + 1.5%"
+    kd_raw = _ratio(interest, avg_debt)  # historical coupon: shown as a cross-check only
+    # market cost of debt (#318): rf + default spread of the synthetic rating implied by interest coverage
+    int_src = "TTM"
+    if not interest:  # some filers stop tagging interest (AAPL after FY2023): use the latest fiscal year that has it
+        recent = fy[-2:]  # an older figure is stale: debt and rates move (GM's last tagged interest is FY2020)
+        past = [p for p in recent if p.income.interest_expense]
+        if past:
+            interest, int_src = past[-1].income.interest_expense, f"FY{past[-1].period.fiscal_year}"
+    # through-cycle coverage, as rating agencies look at it: average EBIT of the last three fiscal years. A single trough
+    # year (2020) would otherwise rate a solid issuer CCC and push its WACC to 13%
+    ebits = [p.income.ebit for p in fy[-3:] if p.income.ebit is not None]
+    ebit_now = _mean(ebits) if ebits else (ttm.income.ebit if ttm else None)
+    if not avg_debt:
+        kd, prov["cost_of_debt_pretax"] = rf + 0.015, "no debt reported: risk-free + 1.5% (debt weight is ~0, so it barely matters)"
+    elif interest and interest > 0 and ebit_now is not None and ebit_now <= 0:
+        # coverage is meaningless for a loss-maker (it would read as D, a 19% spread, for BA or INTC, which still borrow
+        # at investment-grade or high-yield rates): assume a mid high-yield B spread instead and say so
+        rating, spread = "B", dict((r, s) for _, r, s in LARGE_FIRM_TABLE)["B"]
+        kd = rf + spread
+        prov["cost_of_debt_pretax"] = (f"3-year average EBIT is not positive, so interest coverage is not meaningful: risk-free {rf:.2%} + "
+                                       f"{spread:.2%} ({rating} spread, assumed; override if the company's actual borrowing rate is known)")
+    elif interest and interest > 0 and ebit_now is not None:
+        cov = ebit_now / interest
+        rating, spread = synthetic_rating(cov)
+        kd = rf + spread
+        prov["cost_of_debt_pretax"] = (f"risk-free {rf:.2%} + {spread:.2%} default spread for a synthetic {rating} rating "
+                                       f"(interest coverage {cov:.1f}x = 3-year average EBIT / {int_src} interest; Damodaran table {SPREADS_AS_OF})"
+                                       + (f"; historical interest / debt {kd_raw:.1%}" if kd_raw is not None else ""))
     else:
-        kd = _clamp(kd_raw, rf + 0.005, rf + 0.06)
-        prov["cost_of_debt_pretax"] = f"TTM interest / average debt = {kd_raw:.1%}" + (" (clamped)" if kd != kd_raw else "")
+        rating, spread = "BBB", dict((r, s) for _, r, s in LARGE_FIRM_TABLE)["BBB"]
+        kd = rf + spread
+        prov["cost_of_debt_pretax"] = f"no interest expense reported: risk-free {rf:.2%} + {spread:.2%} ({rating} spread, assumed)"
 
     # lease treatment (ADR 009): leases are debt in the bridge, so add the lease interest back to EBIT
     lease_adj = base.leases * kd  # $M; ponytail: approximates the interest part of operating lease cost
@@ -96,14 +128,17 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
 
     # --- growth
     cagr = None
-    if len(fy) >= 6:
-        cagr, label = (fy[-1].income.revenue / fy[-6].income.revenue) ** (1 / 5) - 1, "5y CAGR"
-    elif len(fy) >= 4:
-        cagr, label = (fy[-1].income.revenue / fy[-4].income.revenue) ** (1 / 3) - 1, "3y CAGR"
+    k = 5 if len(fy) >= 6 else 3 if len(fy) >= 4 else 0
+    if k:
+        r0, r1 = fy[-k - 1].income.revenue, fy[-1].income.revenue
+        if r0 and r1 and r1 / r0 > 0:  # a non-positive ratio has no real k-th root (Python returns a complex number)
+            cagr, label = (r1 / r0) ** (1 / k) - 1, f"{k}y CAGR"
+        else:
+            note("revenue_growth_y1", f"{k}y revenue CAGR undefined (non-positive revenue in history); using recent growth only")
     prev = build_ttm(f.quarterly[-8:-4]) if len(f.quarterly) >= 8 else None
-    yoy = _ratio(ttm.income.revenue, prev.income.revenue) - 1 if ttm and prev and prev.income.revenue else None
+    yoy = _ratio(ttm.income.revenue, prev.income.revenue) - 1 if ttm and prev and prev.income.revenue and ttm.income.revenue is not None else None
     cyc = is_cyclical(f.sic)
-    if cyc and cagr is not None and cagr > SECULAR_CAGR and all(p.income.revenue and p.income.ebit / p.income.revenue > 0 for p in fy):
+    if cyc and cagr is not None and cagr > SECULAR_CAGR and all(p.income.revenue and p.income.ebit is not None and p.income.ebit / p.income.revenue > 0 for p in fy):
         # secular grower in a cyclical SIC (e.g. NVDA): profitable every year and compounding fast, so a through-cycle mean would understate it
         cyc = False
         note("revenue_growth_y1", f"SIC {f.sic} is cyclical but 5y CAGR {cagr:.0%} with profit every year: treated as a secular grower", "info")
@@ -186,8 +221,9 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         if pretax and pretax > 0 and p.income.income_tax is not None:
             rates.append(p.income.income_tax / pretax)
     if rates:
-        tax = _clamp(sum(rates) / len(rates), 0.10, 0.35)
-        prov["tax_rate"] = f"mean effective rate {sum(rates) / len(rates):.1%} over {len(rates)} FY (clamped to 10-35%)"
+        raw_tax = sum(rates) / len(rates)
+        tax = _clamp(raw_tax, 0.10, 0.35)
+        prov["tax_rate"] = f"mean effective rate {raw_tax:.1%} over {len(rates)} FY" + (" (clamped to 10-35%)" if tax != raw_tax else "")
     else:
         tax, prov["tax_rate"] = 0.21, "no profitable years: 21% statutory"
         note("tax_rate", "no positive pretax income in the last 3 FY; using 21%")
@@ -211,18 +247,26 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
     cx_end = cx
     if is_utility(f.sic):
         # rate-base build-out: capex >> D&A today can't be perpetual (a perpetuity of it gives negative FCFF); fade to D&A x (1+g)
-        cx_end = da * (1 + _clamp(min(0.025, rf - 0.0025), *LIMITS["terminal_growth"]))
+        cx_end = da * (1 + _clamp(rf - 0.0025, *LIMITS["terminal_growth"]))
         cx = max(cx, da)  # also floors tag-gap capex (AEP) at D&A
         prov["capex_pct_rev_start"] = f"utility: max(3y mean capex, D&A) / revenue = {cx:.1%}"
         prov["capex_pct_rev_end"] = f"utility: D&A x (1 + terminal growth) = {cx_end:.1%}"
         note("capex", "regulated utility: capex fades from the current build-out to D&A x (1+g) over the horizon", "info")
+    elif cx > da * 1.15 and g1 > 0.025:
+        # growth capex scales with growth: net investment (capex - D&A) shrinks in proportion as growth fades to the terminal rate
+        gT = _clamp(rf - 0.0025, *LIMITS["terminal_growth"])
+        cx_end = da + (cx - da) * _clamp(gT / g1, 0.0, 1.0)
+        prov["capex_pct_rev_end"] = f"D&A + net capex x (terminal g / year-1 g) = {cx_end:.1%} (3y mean capex {cx:.1%})"
+        note("capex", f"capex {cx:.1%} of revenue is above D&A {da:.1%}; net investment fades with growth to {cx_end:.1%} by the terminal year", "info")
 
-    # --- NWC = (current assets ex cash - current liabilities ex current debt)
+    # --- NWC = (current assets ex cash - current liabilities ex current debt). Only current cash items: long-term securities
+    # are cash-like in the bridge (cash_and_investments) but are not part of current assets.
     nwcs = []
     for p in fy[-5:]:
         b = p.balance
         if None not in (b.current_assets, b.current_liabilities):
-            nwcs.append((p.income.revenue, b.current_assets - (b.cash_and_investments or 0) - (b.current_liabilities - (b.debt_current or 0))))
+            cash_cur = (b.cash or 0) + (b.short_term_investments or 0)
+            nwcs.append((p.income.revenue, b.current_assets - cash_cur - (b.current_liabilities - (b.debt_current or 0))))
     ratios = [(n1 - n0) / (r1 - r0) for (r0, n0), (r1, n1) in zip(nwcs, nwcs[1:]) if r1 != r0][-4:]
     if ratios:
         nwc = _clamp(statistics.median(ratios), -0.20, 0.40)
@@ -242,31 +286,48 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         note("beta", "no regression or industry beta; using 1.0")
     beta = _clamp(beta, *LIMITS["beta"])
     prov["beta"] = ("Blume-adjusted 5y weekly regression vs SPY" if macro.beta_adjusted is not None else
-                    "Damodaran industry unlevered beta relevered at market D/E" if macro.industry_beta is not None else "1.0 fallback")
+                    f"damodaran:industry_beta:{macro.damodaran_asof} (unlevered, relevered at market D/E)" if macro.industry_beta is not None else "1.0 fallback")
+    # terminal-stage beta reversion (stable growth => beta -> market): lowers only the terminal discount rate
+    twd = -(beta - TERMINAL_BETA) * macro.erp * (1 - dw) if beta > TERMINAL_BETA else 0.0
+    twd = _clamp(twd, -0.05, 0.0)
+    if twd:
+        prov["terminal_wacc_delta"] = f"PLACEHOLDER: terminal beta reverts {beta:.2f} -> {TERMINAL_BETA:.2f}, terminal WACC {twd:+.1%} vs forecast WACC"
     prov["debt_weight"] = "(debt + leases) / (debt + leases + market cap), capped at 60%"
     prov["risk_free"] = "FRED 10y Treasury"
-    prov["equity_risk_premium"] = "Damodaran implied ERP" if macro.erp != 0.045 else "default 4.5% (no Damodaran file)"
+    prov["equity_risk_premium"] = (f"damodaran:erp:{macro.damodaran_asof} (implied ERP)" if macro.damodaran_asof else "Damodaran implied ERP") if macro.erp != 0.045 else "default 4.5% (no Damodaran file)"
 
-    tg = _clamp(min(0.025, rf - 0.0025), *LIMITS["terminal_growth"])
-    prov["terminal_growth"] = "min(2.5%, risk-free - 0.25%)"
+    tg = _clamp(rf - 0.0025, *LIMITS["terminal_growth"])
+    prov["terminal_growth"] = "risk-free - 0.25% (Damodaran: stable growth <= risk-free); ROIC-linked reinvestment pays for it"
     em = _clamp(macro.industry_ev_ebitda if macro.industry_ev_ebitda else 12.0, 6.0, 25.0)
-    prov["exit_ebitda_multiple"] = "Damodaran industry EV/EBITDA" if macro.industry_ev_ebitda else "default 12x (no industry data)"
+    prov["exit_ebitda_multiple"] = f"damodaran:ev_ebitda:{macro.damodaran_asof} (industry)" if macro.industry_ev_ebitda else "default 12x (no industry data)"
+
+    # terminal ROIC (Damodaran): growth in perpetuity must be paid for; excess returns fade toward WACC (competition)
+    bs = fy[-1].balance if fy else None
+    ic = None if bs is None else sum(x or 0.0 for x in (bs.equity, bs.total_debt, bs.operating_leases, bs.finance_leases, bs.nci)) - (bs.cash_and_investments or 0.0)
+    roic = start * (1 - tax) * base.revenue_ttm * 1e6 / ic if ic and ic > 0 else None  # base.revenue_ttm is $M, balance sheet is $
+    wacc_est = (1 - dw) * (rf + beta * macro.erp) + dw * kd * (1 - tax)
+    roic_t = _clamp(roic if roic is not None else wacc_est + TERMINAL_ROIC_SPREAD, wacc_est, wacc_est + TERMINAL_ROIC_SPREAD)
+    prov["terminal_roic"] = (f"PLACEHOLDER: current ROIC {'n/a' if roic is None else f'{roic:.0%}'} faded to WACC {wacc_est:.1%} + at most "
+                             f"{TERMINAL_ROIC_SPREAD:.0%}; terminal reinvestment = g / ROIC x NOPAT")
 
     def lim(name, x):
         lo, hi = LIMITS[name]
         return _clamp(x, lo, hi)
 
-    a = Assumptions(
+    kw = dict(
         horizon_years=10, revenue_growth_y1=lim("revenue_growth_y1", g1), revenue_growth_end=None,
         ebit_margin_start=lim("ebit_margin_start", start), ebit_margin_target=lim("ebit_margin_target", target), margin_converge_years=converge,
         tax_rate=tax, da_pct_rev_start=lim("da_pct_rev_start", da), da_pct_rev_end=lim("da_pct_rev_end", da),
         capex_pct_rev_start=lim("capex_pct_rev_start", cx), capex_pct_rev_end=lim("capex_pct_rev_end", cx_end),
         nwc_pct_delta_rev=nwc, sbc_pct_rev=lim("sbc_pct_rev", sbc), risk_free=lim("risk_free", rf), beta=beta,
         equity_risk_premium=lim("equity_risk_premium", macro.erp), cost_of_debt_pretax=lim("cost_of_debt_pretax", kd), debt_weight=dw,
-        terminal_growth=tg, exit_ebitda_multiple=em)
-    if a.wacc - a.terminal_growth < MIN_SPREAD:  # keep the default valid
-        a = a.model_copy(update={"terminal_growth": a.wacc - MIN_SPREAD})
+        terminal_growth=tg, exit_ebitda_multiple=em, terminal_wacc_delta=twd, terminal_roic=roic_t)
+    # fix g up BEFORE validating: the Assumptions validator rejects a spread under 0.5 pt, so checking afterwards never ran
+    w = Assumptions.model_construct(**kw).wacc
+    if w + twd - tg < MIN_SPREAD:  # keep the default valid
+        kw["terminal_growth"] = w + twd - MIN_SPREAD - 1e-9
         note("terminal_growth", "terminal growth lowered to stay 0.5 pt below WACC")
+    a = Assumptions(**kw)
     if a.wacc < 0.06:
         note("wacc", f"computed WACC {a.wacc:.1%} is low; consider a higher discount rate", "warn")
     return Assumptions.model_validate(a.model_dump()), prov, dq, anchors
@@ -279,7 +340,7 @@ def scenarios(base: Assumptions, margins: tuple[float, float] | None = None) -> 
         wacc = _clamp(base.wacc + dw, *LIMITS["wacc_override"])
         tg = _clamp(base.terminal_growth + dtg, LIMITS["terminal_growth"][0], base.risk_free)
         if base.terminal_method == "gordon":
-            tg = min(tg, wacc - MIN_SPREAD)
+            tg = min(tg, wacc + base.terminal_wacc_delta - MIN_SPREAD - 1e-9)  # epsilon: float rounding sat exactly on the bound
         return base.model_copy(update={
             "revenue_growth_y1": _clamp(base.revenue_growth_y1 + dg, lo, hi),
             "ebit_margin_target": _clamp(base.ebit_margin_target + dm if m is None else m, *LIMITS["ebit_margin_target"]),

@@ -1,110 +1,46 @@
-"""Relative valuation endpoints. Thin: gathers data, calls app.engine.relative."""
-import time
+"""Relative valuation controller (ADR 019): request/response shapes and wiring only; RelativeService does the work."""
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 
-from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
-
-from app.api import routes
-from app.data import multiples, peers, prices, service
-from app.data.errors import DataError
-from app.engine import relative
-from app.engine.ri_defaults import ri_base_from_financials
-from app.engine.inputs import base_from_fundamentals, ttm_metrics
+from app.api.deps import Relatives
+from app.api.limits import compute_limit
+from app.api.models import PeersPutResult, PeersView, RelativeView
+from app.api.params import Ticker, TickerItem
+from app.engine import residual_income as ri_eng
+from app.engine.schemas import Assumptions
 
 router = APIRouter(prefix="/api")
-TTL = 3600
-_cache: dict[str, tuple[float, dict]] = {}  # per-ticker everything except the dcf_weight blend
 
 
 class PeersBody(BaseModel):
-    tickers: list[str] | None = None  # None/[] -> reset to default
+    tickers: list[TickerItem] | None = Field(default=None, max_length=15)  # None/[] -> reset to default; same cap as the store
 
 
-def _hist_key(k: str) -> str:
-    return "ev_fcff" if k == "ev_fcf" else k
+class RelativeRequest(BaseModel):
+    """The user's live assumptions (either model's) and the DCF/RI weight of the blend."""
+    assumptions: Assumptions | ri_eng.RIAssumptions
+    dcf_weight: float = Field(0.5, ge=0, le=1)
 
 
-def _build(ticker: str) -> dict:
-    f = service.get_fundamentals(ticker)
-    px = prices.get_prices(ticker)
-    base = base_from_fundamentals(f, px.last_price, px.splits)
-    metrics = ttm_metrics(f)
-    cur = relative.current_multiples(metrics, base, px.last_price)
-    pr = peers.resolve(ticker)
-    pst = relative.peer_stats(pr["rows"])
-    series = [{"date": p.date.isoformat(), **{k: getattr(p, _hist_key(k)) for k in relative.MULTIPLES}} for p in multiples.historical_multiples(f, px)]
-    hst = relative.history_stats(series, cur)
-    p_imp, h_imp = relative.implied_all(pst, metrics, base), relative.implied_all(hst, metrics, base)
-    cutoff = px.last_date.replace(year=px.last_date.year - 1)
-    yr = [b for b in px.bars if b.date >= cutoff]
-    return {"base": base, "px": px, "metrics": metrics, "p_imp": p_imp, "h_imp": h_imp, "week52": (min(b.low for b in yr), max(b.high for b in yr)) if yr else None,
-            "payload": {"ticker": ticker, "price": px.last_price, "as_of": px.last_date.isoformat(), "metrics": metrics, "multiples": cur,
-                        "peers": {**pr, "stats": pst}, "history": {"series": series, "stats": hst},
-                        "implied": {"peers": p_imp, "history": h_imp}, "relative_value": relative.composite(p_imp),
-                        "warnings": list(base.warnings)}}
+@router.get("/companies/{ticker}/relative", response_model=RelativeView, response_model_exclude_unset=True)
+def relative_view(ticker: Ticker, svc: Relatives, dcf_weight: float = Query(0.5, ge=0, le=1)):
+    """Defaults only: the DCF side is the default bear/base/bull scenario values. POST uses the user's live assumptions."""
+    return svc.view(ticker, dcf_weight)
 
 
-def _build_ri(ticker: str) -> dict:
-    f = service.get_fundamentals(ticker)
-    px = prices.get_prices(ticker)
-    if f.financials is None:
-        raise ValueError("no financials block for a residual-income company")
-    base = ri_base_from_financials(f.financials, px.last_price, px.splits, f.shares_outstanding)
-    metrics = relative.fin_metrics(f.financials, base)
-    cur = relative.fin_multiples(metrics, px.last_price)
-    pr = peers.resolve(ticker, "residual_income")
-    K = relative.FIN_MULTIPLES
-    pst = relative.peer_stats(pr["rows"], K)
-    series = relative.fin_history(f.financials, px, f.fiscal_year_end_month)
-    hst = relative.history_stats(series, cur, K, min_n=5)  # annual points only: ~10 max, so a lower floor than the quarterly 8
-    p_imp, h_imp = relative.fin_implied(pst, metrics), relative.fin_implied(hst, metrics)
-    cutoff = px.last_date.replace(year=px.last_date.year - 1)
-    yr = [b for b in px.bars if b.date >= cutoff]
-    return {"px": px, "p_imp": p_imp, "h_imp": h_imp, "week52": (min(b.low for b in yr), max(b.high for b in yr)) if yr else None,
-            "payload": {"ticker": ticker, "price": px.last_price, "as_of": px.last_date.isoformat(), "metrics": metrics, "multiples": cur,
-                        "peers": {**pr, "stats": pst}, "history": {"series": series, "stats": hst},
-                        "implied": {"peers": p_imp, "history": h_imp}, "relative_value": relative.composite(p_imp, relative.FIN_CORE),
-                        "warnings": list(base.warnings)}}
+@router.post("/companies/{ticker}/relative", response_model=RelativeView, response_model_exclude_unset=True,
+              dependencies=[Depends(compute_limit)])
+def relative_live(ticker: Ticker, req: RelativeRequest, svc: Relatives):
+    """Same view, with the DCF (or RI) side valued from the user's live assumptions. Peers and history stay cached;
+    only one valuation runs per request."""
+    return svc.live(ticker, req.assumptions, req.dcf_weight)
 
 
-@router.get("/companies/{ticker}/relative")
-def relative_view(ticker: str, dcf_weight: float = Query(0.5, ge=0, le=1)):
-    t = ticker.upper()
-    ctx = routes._get(t)  # also gives the unsupported-sector payload and the DCF scenario values
-    ri = ctx.payload.get("model") == "ri"  # financials: P/E, P/B, P/TBV; dcf_weight is the residual-income weight
-    if ctx.payload["status"] != "ready":
-        return {k: ctx.payload[k] for k in ("status", "reason", "ticker", "name", "sector_model")}
-    hit = _cache.get(t)
-    if hit is None or time.time() - hit[0] > TTL:
-        try:
-            hit = _cache[t] = (time.time(), (_build_ri if ri else _build)(t))
-        except DataError as e:
-            raise routes._http(e) from e
-        except ValueError as e:
-            raise HTTPException(422, str(e)) from e
-    d = hit[1]
-    sv = ctx.payload["scenario_values"]
-    dcf = {"low": sv["bear"], "mid": sv["base"], "high": sv["bull"]}
-    rel = d["payload"]["relative_value"]
-    bl = relative.blend(dcf, rel, dcf_weight)
-    ff = (relative.football_field(dcf, d["p_imp"], d["h_imp"], d["week52"], d["px"].last_price, bl, relative.FIN_MULTIPLES, "Residual income (bear-bull)")
-          if ri else relative.football_field(dcf, d["p_imp"], d["h_imp"], d["week52"], d["px"].last_price, bl))
-    return {"status": "ready", **d["payload"], "dcf": dcf, "football_field": ff, "blended": {**bl, "dcf_weight": bl["dcf_weight"], "relative": rel}}
+@router.get("/companies/{ticker}/peers", response_model=PeersView)
+def get_peers(ticker: Ticker, svc: Relatives):
+    return svc.peers_view(ticker)
 
 
-@router.get("/companies/{ticker}/peers")
-def get_peers(ticker: str):
-    t = ticker.upper()
-    r = peers.resolve(t, "residual_income" if routes._get(t).payload.get("model") == "ri" else "fcff")
-    return {"source": r["source"], "tickers": [x["ticker"] for x in r["rows"]], "skipped": r["skipped"], "override": peers.get_override(t)}
-
-
-@router.put("/companies/{ticker}/peers")
-def put_peers(ticker: str, body: PeersBody):
-    t = ticker.upper()
-    try:
-        saved = peers.set_override(t, body.tickers)
-    except ValueError as e:
-        raise HTTPException(422, str(e)) from e
-    _cache.pop(t, None)
-    return {"source": "custom" if saved else "default", "override": saved}
+@router.put("/companies/{ticker}/peers", response_model=PeersPutResult)
+def put_peers(ticker: Ticker, body: PeersBody, svc: Relatives):
+    return svc.set_peers(ticker, body.tickers)

@@ -1,0 +1,157 @@
+"""Portfolio backtest controller: HTTP shape only; the simulation lives in PortfolioBacktestService."""
+from datetime import date
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
+
+from app.api.deps import ContainerDep
+from app.api.params import Ticker
+from app.backtest.portfolio import Policy, Result
+from app.services.portfolio_backtest import HORIZONS, HorizonResult, PortfolioBacktestService
+
+router = APIRouter(prefix="/api", tags=["portfolio-backtest"])
+
+METHOD = ("Historical and in-sample. Equal-weight slots; buys a stock when its price is below Mosa's blended value by the buy "
+          "threshold and sells above it by the sell threshold, checked daily against the value as of the latest quarter-end. "
+          "Only companies whose value Mosa rates reliable, so it ignores failed companies and anything the model cannot value "
+          "(survivorship bias: the list is today's companies). No costs or taxes. In the settings comparison, trust a setting that wins in both "
+          "halves of the period, not the best whole-period number.")
+MAX_POINTS = 260
+
+Level = Annotated[float, Query(ge=0, le=1)]
+Scope = Literal["all", "sp500", "nasdaq100", "both"]
+
+
+class TradeOut(BaseModel):
+    ticker: str
+    buy_date: date
+    buy_price: float
+    sell_date: date | None
+    sell_price: float | None
+    open: bool
+    mark: float | None
+
+
+class StatsOut(BaseModel):
+    total_return: float
+    annualised: float
+    max_drawdown: float
+    pct_invested: float
+    avg_positions: float
+    equity: list[tuple[date, float]]
+    trades: list[TradeOut]
+
+
+class HorizonOut(BaseModel):
+    years: int
+    start: date
+    portfolio: StatsOut
+    benchmark: StatsOut
+    indices: dict[str, StatsOut]  # SPY and QQQ held over the same days
+
+
+class PortfolioBacktestOut(BaseModel):
+    used: list[str]
+    skipped: dict[str, str]
+    pending: list[str]
+    horizons: list[HorizonOut]
+    sectors: dict[str, str]
+    scopes: dict[str, int]
+    method: str = METHOD
+
+
+class SweepRowOut(BaseModel):
+    slots: int
+    w_conviction: float
+    buy_below: float
+    sell_above: float
+    total_return: float
+    annualised: float
+    max_drawdown: float
+    trades: int
+    first_return: float
+    last_return: float
+
+
+class SweepOut(BaseModel):
+    years: int
+    split: date
+    benchmark_return: float
+    benchmark_first: float
+    benchmark_last: float
+    rows: list[SweepRowOut]
+
+
+class WalkPointOut(BaseModel):
+    date: date
+    close: float
+    bear: float
+    value: float
+    bull: float
+
+
+class WalkOut(BaseModel):
+    ticker: str
+    points: list[WalkPointOut]  # price and the Mosa value in force, to draw one trade against
+
+
+def _thin(eq: list[tuple[date, float]]) -> list[tuple[date, float]]:
+    step = max(-(-len(eq) // MAX_POINTS), 1)
+    return eq[::step] + ([eq[-1]] if eq and (len(eq) - 1) % step else [])
+
+
+def _stats(r: Result, trades: bool = True) -> StatsOut:
+    return StatsOut(total_return=r.total_return, annualised=r.annualised, max_drawdown=r.max_drawdown, pct_invested=r.pct_invested,
+                    avg_positions=r.avg_positions, equity=_thin(r.equity), trades=[TradeOut(**t.__dict__) for t in r.trades] if trades else [])
+
+
+def _horizon(h: HorizonResult) -> HorizonOut:
+    return HorizonOut(years=h.years, start=h.start, portfolio=_stats(h.portfolio), benchmark=_stats(h.benchmark, trades=False),
+                      indices={k: _stats(v, trades=False) for k, v in h.indices.items()})
+
+
+def service(c: ContainerDep) -> PortfolioBacktestService:
+    return c.portfolio
+
+
+Svc = Annotated[PortfolioBacktestService, Depends(service)]
+
+
+def _tickers(tickers: str | None) -> list[str] | None:
+    return [t.strip().upper() for t in tickers.split(",") if t.strip()][:25] if tickers else None
+
+
+def _policy(slots: int, buy_below: float, sell_above: float, w_conviction: float, sector_cap: int | None, invert: bool = False) -> Policy:
+    return Policy(slots=slots, buy_below=buy_below, sell_above=sell_above, w_conviction=w_conviction, sector_cap=sector_cap, invert=invert)
+
+
+@router.get("/portfolio-backtest", response_model=PortfolioBacktestOut)
+def portfolio_backtest(svc: Svc, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10,
+                       buy_below: Level = 0.2, sell_above: Level = 0.2, w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0,
+                       sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all") -> PortfolioBacktestOut:
+    """No tickers means the market (the reliable-ticker universe). Tickers still being prepared come back as `pending`.
+    `invert` runs the mirror rule (buy above value, sell below it) as a control. `scope` narrows the market to an index."""
+    r = svc.get(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert), scope)
+    return PortfolioBacktestOut(used=r.used, skipped=r.skipped, pending=r.pending, horizons=[_horizon(h) for h in r.horizons], sectors=r.sectors, scopes=r.scopes)
+
+
+@router.get("/portfolio-backtest/sweep", response_model=SweepOut | None)
+def sweep(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = None,
+          sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all") -> SweepOut | None:
+    """Slots x ranking x buy x sell: what each combination would have returned, over the window and in its two parts."""
+    o = svc.sweep(_tickers(tickers), _policy(10, 0.2, 0.2, 0.0, sector_cap, invert), years if years in HORIZONS else 5, scope)
+    if o is None:
+        return None
+    rows = [SweepRowOut(slots=r.slots, w_conviction=r.w_conviction, buy_below=r.buy_below, sell_above=r.sell_above, total_return=r.full.total_return,
+                        annualised=r.full.annualised, max_drawdown=r.full.max_drawdown, trades=len(r.full.trades),
+                        first_return=r.first.total_return, last_return=r.last.total_return) for r in o.rows]
+    return SweepOut(years=o.years, split=o.split, benchmark_return=o.benchmark[0], benchmark_first=o.benchmark[1], benchmark_last=o.benchmark[2], rows=rows)
+
+
+@router.get("/portfolio-backtest/walk/{ticker}", response_model=WalkOut)
+def walk(svc: Svc, ticker: Ticker, years: Annotated[int, Query()] = 5) -> WalkOut:
+    """Price and value of one stock already in the backtest (empty if it has not been loaded)."""
+    pts = [WalkPointOut(date=d, close=c, bear=b, value=v, bull=u) for d, c, b, v, u in svc.stock_walk(ticker, years if years in HORIZONS else 5)]
+    step = max(-(-len(pts) // MAX_POINTS), 1)
+    return WalkOut(ticker=ticker.upper(), points=pts[::step] + ([pts[-1]] if pts and (len(pts) - 1) % step else []))

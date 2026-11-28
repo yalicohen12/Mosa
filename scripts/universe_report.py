@@ -25,7 +25,8 @@ def _num(x):
 
 def run_one(ticker: str) -> dict:
     """Never raises: failures become model='error' with the exception class/message."""
-    from app.api import routes
+    from app.container import get_container
+    from app.core.errors import RateLimited
     from app.data.errors import TickerNotFound
     from app.engine import residual_income as ri_eng
     from app.engine.dcf import value
@@ -33,7 +34,12 @@ def run_one(ticker: str) -> dict:
     r = dict.fromkeys(FIELDS, "")
     r["ticker"] = ticker
     try:
-        c = routes._build(ticker)
+        while True:  # the service caps how fast cold companies open (#36); wait it out rather than fail the row
+            try:
+                c = get_container().companies.get(ticker)
+                break
+            except RateLimited as e:
+                time.sleep(e.retry_after + 0.1)
         p = c.payload
         r.update(sector=p.get("sector") or "", industry=p.get("industry") or "", status=p.get("status", ""), price=p.get("price") or "")
         if p.get("status") != "ready":

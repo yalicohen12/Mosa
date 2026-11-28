@@ -61,6 +61,7 @@ class BalanceSheet(BaseModel):
     current_liabilities: float | None = None
     preferred: float | None = None             # PreferredStockValue (permanent equity); redeemable preferred sits in nci
     equity_investments: float | None = None    # EquityMethodInvestments (income excluded from EBIT, so valued at book)
+    other_investments: float | None = None     # non-traded stakes + listed filers' separate debt securities, at carrying value
     pension_net_liability: float | None = None # noncurrent pension + retiree-medical liabilities - overfunded plan assets
     receivables: float | None = None           # quality scores (#105): Beneish DSRI
     ppe_net: float | None = None               # Beneish AQI / DEPI

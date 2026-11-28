@@ -5,7 +5,7 @@ What Mosa pre-fills for **revenue growth** and **EBIT margin**, per type of comp
 Defaults are a starting point: every number is editable in the UI, and each shows its provenance on hover.
 
 ## 1. How a forecast is built from the two inputs
-- **Revenue growth:** year-1 growth `g1`, then a straight-line fade to the terminal growth rate (2.5% default) by year 10. A custom per-year path can replace it.
+- **Revenue growth:** year-1 growth `g1`, then a straight-line fade to the terminal growth rate (min(rf - 0.25%, 3%), 2% for a shrinking business; see 6g) by year 10. A custom per-year path can replace it.
 - **EBIT margin:** starts at today's (TTM) margin and moves in a straight line to the **target margin** over `converge` years (5 normally).
 - So the rules below only choose `g1`, the target margin, and `converge`.
 
@@ -37,11 +37,12 @@ Margins are lease-adjusted (lease interest added back to EBIT).
 
 | | Growth `g1` | Margin | Also |
 |---|---|---|---|
-| Bear | base - 3 pts | base - 2 pts | WACC +1.0, terminal growth -0.5, exit multiple ×0.8 |
+| Bear | base - 3 pts | base - 2 pts | exit multiple ×0.8 |
 | Base | default | default | |
-| Bull | base + 3 pts | base + 2 pts | WACC -0.5, terminal growth +0.25, exit multiple ×1.2 |
+| Bull | base + 3 pts | base + 2 pts | exit multiple ×1.2 |
 
 For a cyclical with today's margin >10 pts from its median, margins are not ±2: **bear = the through-cycle median, bull = today's margin minus 5 pts** (peak case; in a trough case bull = the median).
+Scenarios change operating assumptions only: WACC and terminal growth are identical in all three (the discount rate is market-determined; DEFAULTS_VERSION 2, 2026-11-28).
 Blended value = 25% bear + 50% base + 25% bull.
 
 ## 5. Which companies count as cyclical
@@ -73,12 +74,12 @@ Utilities spend 1.5-2.5x D&A on rate-base build-out (DUK capex 44% of revenue vs
 ## 6c. Damodaran industry inputs (beta fallback, exit multiple)
 Company -> Damodaran industry via `app/data/industry_map.py` (Yahoo industry, else SIC range, else none; see [sources](../data/sources.md)). With a match:
 - **Exit multiple** = industry EV/EBITDA (positive-earnings firms, median), clamped to **6-25x**; 12x when unmatched or the industry has no EV/EBITDA. It only drives the **exit-multiple terminal method** (and the scenario/Monte Carlo legs that use it). The default terminal method is Gordon, so **the headline base/blended value does not change**. Many industry medians sit above the cap (semis 34.8x, software/internet 30x, autos 47.8x -> 25x) and a few below (E&P 5.1x -> 6x).
-- **Beta** is only a fallback when the 5y regression fails: Damodaran unlevered beta x (1 + (1 - tax) x D/E), with the same market D/E (debt + leases over market cap, debt weight capped 60%) and tax rate used elsewhere. Simplification: no cash adjustment, current rather than target D/E.
+- **Beta** (since DEFAULTS_VERSION 2) = 2/3 x own Blume-adjusted regression + 1/3 x industry beta (`BETA_REGRESSION_WEIGHT`); with no regression the industry beta alone. Industry beta: Damodaran unlevered beta x (1 + (1 - tax) x D/E), with the same market D/E (debt + leases over market cap, debt weight capped 60%) and tax rate used elsewhere. Simplification: no cash adjustment, current rather than target D/E.
 - A data-quality **info** note states the industry used and any clamp. Financials (residual income) keep their own inputs.
 
 ## 6d. Durable-compounder rules (PLACEHOLDER, general to all sectors)
 Found by the tech-bias diagnosis ([decomposition](../validation/tech-bias-decomposition.md)): the biggest gap vs price is a high CAPM discount rate (tech WACC 10.8% vs 6.4% implied) plus a growth fade that gives no credit for durable excess returns.
-- **Terminal beta reversion** (`TERMINAL_BETA = 1.0`): in the stable-growth terminal stage a beta above 1.0 reverts to 1.0 (high beta is largely growth-stage and operating-leverage risk). Only the Gordon terminal value uses the lower rate (`Assumptions.terminal_wacc_delta` = -(beta-1) x ERP x (1-D/V), floored at -5 pts); the explicit period and the discounting of the terminal value use the full WACC. Betas below 1.0 are not raised (business-model property: utilities, staples).
+- **Terminal beta reversion** (`TERMINAL_BETA = 1.0`): in the stable-growth terminal stage a beta above 1.0 reverts to 1.0 (high beta is largely growth-stage and operating-leverage risk). Only the Gordon terminal value uses the lower rate (`Assumptions.terminal_wacc_delta` = -(beta-1) x ERP x (1-D/V), floored at -5 pts); the explicit period and the discounting of the terminal value use the full WACC. Since DEFAULTS_VERSION 2 the reversion is symmetric: a beta below 1.0 also moves to 1.0 in the terminal stage (delta positive, capped at +5 pts), see 6g.
 - **Growth hold** (`GROWTH_HOLD_ROIC_MULT = 1.5`, `GROWTH_HOLD_YEARS = 3`): if the company is not cyclical, ROIC (TTM EBIT x (1-tax) over last-FY equity + debt + leases + NCI - cash) exceeds 1.5 x WACC and g1 > 5%, growth stays at g1 for 3 extra years before the linear fade (`Assumptions.growth_hold_years`). Firms with durable excess returns keep reinvesting at high returns for longer; negative or missing invested capital gives no hold. Known limit: buyback-shrunk equity inflates ROIC (AAPL).
 Effect on the universe: tech median base/price 0.49 -> 0.55; no other sector moves out of its band.
 
@@ -139,3 +140,15 @@ Modelled on Damodaran's published NVDA sheet (terminal reinvestment rate = g / R
 - Terminal growth default = risk-free - 0.25% (was min(2.5%, ...)). Alone, the ROIC charge pushed the universe median to 0.78 and flagged staples/utilities biased low; together with higher g: median 0.98, only utilities (n=5) outside [0.6, 1.6]. Report: docs/validation/universe-2026-11-20-roic-g.md.
 - Growth hold removed (it stacked with the beta reversion to take NVDA from $188 to $307). Terminal beta reversion kept.
 - Not done: industry-margin blend for extreme margins; sales-to-capital reinvestment in the explicit period.
+
+## 6g. Discount-rate model (DEFAULTS_VERSION 2, 2026-11-28; supersedes parts of 4, 6c, 6d, 6f)
+Why: large mature companies (T, TMUS, DG, BMY, HCA) were valued 2-4x price because WACC was too low (regression betas 0.5-0.6) and terminal g (rf - 0.25% = 4.6%) left a WACC-minus-g gap of 1-2 pts, and the bear/bull cases moved WACC and g too (bull 3-10x bear).
+- **Beta** = `BETA_REGRESSION_WEIGHT` (2/3) x Blume-adjusted regression + 1/3 x industry unlevered beta relevered at the company's market D/E and tax (Hamada). Regression missing: relevered industry beta. Neither: 1.0. The point-in-time path uses the Damodaran industry chosen by SIC only (Yahoo's industry is not point-in-time) and today's table.
+- **Terminal beta** reverts to `TERMINAL_BETA` 1.0 from either side: `terminal_wacc_delta` = -(beta - 1) x ERP x (1 - D/V), clamped to +-5 pts.
+- **Terminal growth** = min(rf - 0.25%, 3%) (`TERMINAL_GROWTH_CAP`), and min(that, 2%) when the 5y revenue CAGR is negative (`TERMINAL_GROWTH_SHRINKING`).
+- **Scenarios** (section 4) no longer move WACC or terminal growth.
+- **Terminal ROIC** = WACC + premium; premium = min(3 pts, half of (3y median ROIC - WACC)) from the ROIC tree (`app/engine/roic.py`), 0 when below WACC or with fewer than 3 years of ROIC.
+- **D&A** = min(3y mean, TTM) of revenue (acquired-intangible amortisation rolling off must not carry forward).
+- **Tax** = pooled: sum of taxes / sum of pretax income over the profitable fiscal years of the last three, clamped 10-35% as before.
+- **Start margin**: for non-cyclicals, when the TTM EBIT margin is more than `MARGIN_DISTORTION` (8 pts) below the 3-fiscal-year median, one-off charges (acquired IPR&D, impairments, restructuring) are assumed and the median is used. SEC-tag-based exclusion of those items was not built (new normalizer tags + schema change; the median rule covers the same cases without a normalizer version bump). Only downward distortions are treated: a higher TTM margin is usually real growth (NVDA).
+- Saved value histories carry `DEFAULTS_VERSION` and are recomputed when it changes.

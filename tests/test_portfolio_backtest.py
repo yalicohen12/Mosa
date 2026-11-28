@@ -1,0 +1,241 @@
+from datetime import date, timedelta
+from types import SimpleNamespace
+
+import pytest
+
+from app.backtest.portfolio import Policy
+from app.services.portfolio_backtest import PortfolioBacktestService
+from app.services.value_history import ValueHistory, ValuePoint
+
+TODAY = date(2026, 11, 21)
+START = TODAY - timedelta(days=400)
+
+
+class Hist:
+    """Value 100 always (bear 80, bull 120); an unknown ticker has no points."""
+
+    def __init__(self, ready=None):
+        self.ready, self.gets = ready if ready is not None else set(), []
+
+    def peek(self, t, years=5):
+        return self._h(t) if t in self.ready else None
+
+    def get(self, t, years=5):
+        self.gets.append(t)
+        self.ready.add(t)
+        return self._h(t)
+
+    def _h(self, t):
+        if t == "NOVAL":
+            return ValueHistory(t, [], "model residual_income")
+        return ValueHistory(t, [ValuePoint(START, 100, 80, 100, 120, 100)])
+
+
+class Mkt:
+    def prices(self, t):
+        closes = [100 + (i % 2) * 0 if t != "CHEAP" else (70 if i < 200 else 100) for i in range(400)]
+        bars = [SimpleNamespace(date=START + timedelta(days=i), close=c, adj_close=c) for i, c in enumerate(closes)]
+        return SimpleNamespace(bars=bars)
+
+
+MEMBERS = {"CHEAP": (True, False), "FLAT": (False, True), "NOVAL": (True, True)}  # (S&P 500, Nasdaq-100)
+
+
+def svc(ready=None):
+    s = PortfolioBacktestService(Hist(ready), Mkt(), universe={"CHEAP": "Tech", "FLAT": "Tech", "NOVAL": "Fin"}, today=lambda: TODAY, background=False, members=MEMBERS)
+    return s
+
+
+def test_runs_all_horizons_and_reports_coverage():
+    r = svc().get(["CHEAP", "FLAT", "NOVAL"], Policy(slots=2, buy_below=0.2, sell_above=0.2))
+    assert [h.years for h in r.horizons] == [1, 3, 5, 10]
+    assert r.used == ["CHEAP", "FLAT"] and r.skipped == {"NOVAL": "model residual_income"} and r.pending == []
+    h1 = r.horizons[0]
+    assert h1.portfolio.trades[0].ticker == "CHEAP" and h1.portfolio.total_return > 0
+    assert h1.benchmark is not None
+
+
+def test_market_means_the_universe_file_tickers():
+    r = svc().get(None, Policy(slots=1))
+    assert set(r.used) == {"CHEAP", "FLAT"}
+
+
+def test_not_ready_tickers_are_pending_and_never_block(monkeypatch):
+    s = PortfolioBacktestService(Hist(), Mkt(), universe={"CHEAP": "Tech"}, today=lambda: TODAY, background=True)
+    s._submit = lambda t: s._queued.add(t)  # do not start threads in the test
+    r = s.get(["CHEAP"], Policy(slots=1))
+    assert r.pending == ["CHEAP"] and r.used == [] and r.horizons == []
+
+
+def test_endpoints_shape():
+    from fastapi.testclient import TestClient
+
+    from app.container import build_container, get_container
+    from app.main import app
+
+    c = build_container()
+    c.portfolio = svc()
+    app.dependency_overrides[get_container] = lambda: c
+    try:
+        cl = TestClient(app)
+        r = cl.get("/api/portfolio-backtest?tickers=cheap,flat,noval&slots=2").json()
+        assert r["used"] == ["CHEAP", "FLAT"] and r["skipped"] == {"NOVAL": "model residual_income"} and r["pending"] == []
+        assert [h["years"] for h in r["horizons"]] == [1, 3, 5, 10]
+        h = r["horizons"][0]
+        assert h["portfolio"]["trades"][0]["ticker"] == "CHEAP" and len(h["portfolio"]["equity"]) <= 262 and h["benchmark"]["trades"] == []
+        assert set(h["indices"]) == {"SPY", "RSP", "QQQ"} and r["sectors"]["CHEAP"] == "Tech"
+        sw = cl.get("/api/portfolio-backtest/sweep?years=1&tickers=CHEAP,FLAT").json()
+        assert len(sw["rows"]) == 96 and {"first_return", "last_return", "slots"} <= set(sw["rows"][0])
+        pl = cl.get("/api/portfolio-backtest/placebo?years=1&tickers=CHEAP,FLAT&slots=2").json()
+        assert pl["runs"] == 30 and 0 <= pl["beats"] <= 30 and pl["placebo_p10"] <= pl["placebo_median"] <= pl["placebo_p90"]
+        assert cl.get("/api/portfolio-backtest?buy_below=2").status_code == 422
+    finally:
+        app.dependency_overrides.pop(get_container, None)
+
+
+def test_horizons_carry_index_comparisons_and_sectors():
+    r = svc().get(["CHEAP", "FLAT"], Policy(slots=2))
+    h = r.horizons[0]
+    assert set(h.indices) == {"SPY", "RSP", "QQQ"} and h.indices["SPY"].equity[0][0] == h.start
+    assert r.sectors == {"CHEAP": "Tech", "FLAT": "Tech"}
+
+
+def test_a_missing_index_is_left_out_not_fatal():
+    class NoQQQ(Mkt):
+        def prices(self, t):
+            if t == "QQQ":
+                raise RuntimeError("no data")
+            return super().prices(t)
+
+    s = PortfolioBacktestService(Hist(), NoQQQ(), universe={"CHEAP": "Tech"}, today=lambda: TODAY, background=False)
+    assert set(s.get(["CHEAP"], Policy(slots=1)).horizons[0].indices) == {"SPY", "RSP"}
+
+
+def test_sweep_covers_slots_ranking_and_thresholds_with_two_sub_periods():
+    out = svc().sweep(["CHEAP", "FLAT"], Policy(slots=2), years=1)
+    assert len(out.rows) == 3 * 2 * 16 and out.split < TODAY
+    row = next(x for x in out.rows if x.slots == 5 and x.w_conviction == 0 and x.buy_below == 0.2 and x.sell_above == 0.2)
+    assert row.full.total_return > 0 and row.first.total_return is not None and row.last.total_return is not None
+    assert svc().sweep(["CHEAP", "FLAT"], Policy(slots=2), years=1).rows[0] == out.rows[0]
+
+
+def test_inverted_rule_reaches_the_service_and_api():
+    r = svc().get(["CHEAP"], Policy(slots=1))
+    assert r.horizons[0].portfolio.trades  # CHEAP trades at 70 against a value of 100
+    r2 = svc().get(["CHEAP"], Policy(slots=1, invert=True))
+    assert r2.horizons[0].portfolio.trades == []  # nothing is ever 20% above its value
+    from fastapi.testclient import TestClient
+
+    from app.container import build_container, get_container
+    from app.main import app
+
+    c = build_container()
+    c.portfolio = svc()
+    app.dependency_overrides[get_container] = lambda: c
+    try:
+        cl = TestClient(app)
+        assert cl.get("/api/portfolio-backtest?tickers=CHEAP&slots=1&invert=true").json()["horizons"][0]["portfolio"]["trades"] == []
+        assert len(cl.get("/api/portfolio-backtest/sweep?years=1&tickers=CHEAP&invert=true").json()["rows"]) == 96
+    finally:
+        app.dependency_overrides.pop(get_container, None)
+
+
+def test_sweep_cache_is_not_shared_between_the_rule_and_its_inverse():
+    s = svc()
+    a = s.sweep(["CHEAP", "FLAT"], Policy(slots=2), years=1)
+    b = s.sweep(["CHEAP", "FLAT"], Policy(slots=2, invert=True), years=1)
+    assert a.rows[0].full.total_return != b.rows[0].full.total_return
+
+
+def test_scope_narrows_the_market_but_not_chosen_tickers():
+    s = svc()
+    assert set(s.get(None, Policy(slots=1), scope="sp500").used) == {"CHEAP"}  # NOVAL is in the index but has no value history
+    assert set(s.get(None, Policy(slots=1), scope="nasdaq100").used) == {"FLAT"}
+    assert set(s.get(None, Policy(slots=1), scope="both").used) == {"CHEAP", "FLAT"}
+    assert set(s.get(["FLAT"], Policy(slots=1), scope="sp500").used) == {"FLAT"}  # typed tickers ignore the scope
+    assert s.scope_sizes() == {"all": 3, "sp500": 2, "nasdaq100": 2, "both": 3}
+
+
+def test_scope_reaches_the_api():
+    from fastapi.testclient import TestClient
+
+    from app.container import build_container, get_container
+    from app.main import app
+
+    c = build_container()
+    c.portfolio = svc()
+    app.dependency_overrides[get_container] = lambda: c
+    try:
+        cl = TestClient(app)
+        r = cl.get("/api/portfolio-backtest?scope=nasdaq100").json()
+        assert r["used"] == ["FLAT"] and r["scopes"] == {"all": 3, "sp500": 2, "nasdaq100": 2, "both": 3}
+        assert cl.get("/api/portfolio-backtest?scope=dow").status_code == 422
+        assert len(cl.get("/api/portfolio-backtest/sweep?years=1&scope=sp500").json()["rows"]) == 96
+    finally:
+        app.dependency_overrides.pop(get_container, None)
+
+
+def test_stock_walk_gives_price_and_value_for_one_ticker_over_a_horizon():
+    s = svc()
+    s.get(["CHEAP"], Policy(slots=1))  # loads it
+    pts = s.stock_walk("cheap", years=1)
+    assert pts[0][0] >= TODAY.replace(year=TODAY.year - 1) - timedelta(days=1) and pts[-1][0] == START + timedelta(days=399)
+    assert pts[0][1:] == (70, 80.0, 100.0, 120.0)  # close, bear, value, bull
+    assert s.stock_walk("NOVAL", years=1) == []  # no value history: nothing to draw, not an error
+    assert svc().stock_walk("CHEAP", years=1)[0][1] == 70  # not loaded yet (server restarted): loaded on demand
+
+
+def test_walk_endpoint():
+    from fastapi.testclient import TestClient
+
+    from app.container import build_container, get_container
+    from app.main import app
+
+    c = build_container()
+    c.portfolio = svc()
+    c.portfolio.get(["CHEAP"], Policy(slots=1))
+    app.dependency_overrides[get_container] = lambda: c
+    try:
+        r = TestClient(app).get("/api/portfolio-backtest/walk/CHEAP?years=1").json()
+        assert r["ticker"] == "CHEAP" and r["points"][0] == {"date": r["points"][0]["date"], "close": 70, "bear": 80.0, "value": 100.0, "bull": 120.0}
+        assert len(r["points"]) <= 262
+    finally:
+        app.dependency_overrides.pop(get_container, None)
+
+
+def test_placebo_keeps_prices_and_scrambles_which_stock_gets_which_value():
+    from app.backtest.portfolio import Stock, shuffled
+    days = [(START + timedelta(days=i), 100.0 + i, 100.0 + i) for i in range(5)]
+    a = Stock("A", "T", days, [(START, 40, 50, 60)])  # value/price 0.5
+    b = Stock("B", "T", days, [(START, 160, 200, 240)])  # value/price 2.0
+    out = shuffled([a, b], seed=1)
+    assert [s.days for s in out] == [days, days]
+    ratios = sorted(v[0][2] / days[0][1] for v in (s.values for s in out))
+    assert ratios in ([0.5, 0.5], [2.0, 2.0], [0.5, 2.0])  # every value path is some stock's own ratio, bear < blended < bull kept
+    assert all(s.values[0][1] < s.values[0][2] < s.values[0][3] for s in out)
+
+
+def test_placebo_endpoint_reports_the_rule_against_shuffled_runs():
+    from app.api.portfolio_backtest import router  # noqa: F401
+    r = svc().placebo(["CHEAP", "FLAT"], Policy(slots=2), 1)
+    real, runs = r
+    assert len(runs) == 30 and runs == sorted(runs) and isinstance(real, float)
+
+
+def test_today_picks_qualifying_by_score_with_sector_cap_and_misses():
+    class H(Hist):
+        def _h(self, t):
+            return ValueHistory(t, [ValuePoint(START, 100, 80, 100, 120, 100)])
+
+    class M:
+        def prices(self, t):
+            px = {"A": 60, "B": 70, "C": 75, "D": 85, "E": 95}[t]  # discount 40/30/25/15/5%
+            return SimpleNamespace(bars=[SimpleNamespace(date=START + timedelta(days=i), close=px, adj_close=px) for i in range(400)])
+
+    uni = {"A": "Tech", "B": "Tech", "C": "Fin", "D": "Fin", "E": "Fin"}
+    s = PortfolioBacktestService(H(), M(), universe=uni, today=lambda: TODAY, background=False, members={})
+    r = s.today(None, Policy(slots=2, buy_below=0.2, sector_cap=1))
+    assert [c.ticker for c in r.picks] == ["A", "C"] and r.qualified == 3 and r.candidates == 5
+    reasons = dict((c.ticker, why) for c, why in r.near_misses)
+    assert "sector cap" in reasons["B"] and "short of the buy line" in reasons["D"] and "E" not in reasons
+    assert r.as_of == START + timedelta(days=399)

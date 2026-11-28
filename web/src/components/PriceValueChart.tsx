@@ -5,6 +5,7 @@ import { fmtUsd } from '../format'
 import { useValueHistory } from '../hooks'
 import { useChartTheme, useCompact, useEChart } from '../theme'
 import { chartHeight, ChartFrame } from './ChartFrame'
+import { ValueBacktest } from './ValueBacktest'
 
 const position = (p: number, bear: number, bull: number) =>
   p > bull ? 'the price is above even the bull case' : p < bear ? 'the price is below even the bear case' : 'the price sits inside the range'
@@ -32,6 +33,7 @@ export const PriceValueChart = memo(function PriceValueChart({ company, live, la
       rows: company.price_history.filter((_, i, a) => (a.length - 1 - i) % 4 === 0).reverse().map(([d, c]) => [d, fmtUsd(c)]) }),
   [company.ticker, company.price_history, vh])
   return (
+    <>
     <ChartFrame
       chartRef={ref} option={option} title="Price vs value" sub="5y weekly" height={height} status={company.price_history.length ? 'ready' : 'empty'}
       message="No price history for this ticker."
@@ -40,6 +42,9 @@ export const PriceValueChart = memo(function PriceValueChart({ company, live, la
       table={table}
     >
       {history && <p className="mt-1.5 text-[.78rem] text-muted-foreground">{vh?.method}</p>}
+      {vh && !history && vh.reason && <p className="mt-1.5 text-[.78rem] text-muted-foreground">No value history for {company.ticker} ({vh.reason}); the lines show today's values only.</p>}
     </ChartFrame>
+    <ValueBacktest key={company.ticker} ticker={company.ticker} />
+    </>
   )
 })

@@ -19,6 +19,21 @@ export function priorYear(cols: StatementColumn[], i: number): StatementColumn |
   return cols.slice(0, i).reverse().find((p) => p.kind === c.kind && p.fiscal_year === c.fiscal_year - 1 && p.fiscal_quarter === c.fiscal_quarter) ?? null
 }
 
+/** Median of the non-null values; null when there are none. */
+export function median(xs: (number | null)[]): number | null {
+  const v = xs.filter((x): x is number => x != null).sort((a, b) => a - b)
+  if (!v.length) return null
+  const m = v.length >> 1
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2
+}
+
+/** Year-over-year change in percent of a plotted series (one value per column), null where there is no prior-year column or base. */
+export const growthSeries = (cols: StatementColumn[], data: (number | null)[]): (number | null)[] =>
+  data.map((v, i) => {
+    const j = cols.indexOf(priorYear(cols, i) as StatementColumn), p = j < 0 ? null : data[j]
+    return v == null || !p ? null : ((v - p) / Math.abs(p)) * 100
+  })
+
 /** The number a cell shows in a mode, or null when it does not apply (no base, no prior period, a share count in common size). */
 export function cell(line: StatementLine, cols: StatementColumn[], i: number, mode: Mode): number | null {
   const v = cols[i].values[line.key] ?? null

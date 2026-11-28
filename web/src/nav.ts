@@ -4,6 +4,8 @@ export interface NavItem { to: string; label: string; palette: string }
 
 export const NAV: readonly NavItem[] = [
   { to: '/', label: 'Home', palette: 'Home: search and watchlist' },
+  { to: '/backtest', label: 'Backtest', palette: 'Backtest: buy below value, sell above, across the market' },
+  { to: '/portfolio', label: 'Portfolio', palette: 'Portfolio: what the Mosa value rule would hold today' },
   { to: '/journal', label: 'Journal', palette: 'Journal: theses and calibration' },
   { to: '/methodology', label: 'Methodology', palette: 'Methodology: how values are calculated' },
   { to: '/glossary', label: 'Glossary', palette: 'Glossary' },

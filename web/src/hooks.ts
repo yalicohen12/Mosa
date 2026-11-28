@@ -6,7 +6,7 @@ import { useMedia } from './media'
 import { useDragging, useSettled } from './drag'
 import { useCoalesced } from './live'
 import { buildSearch, parseSearch, type Origin, type Rec } from './urlstate'
-import { getBaseRates, getCompany, getFinancials, getProvenance, getValueHistory, getQuality, getQualityPeers, getRelative, getRoic, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
+import { getBaseRates, getCompany, getFinancials, getProvenance, getValueHistory, getValueBacktest, getPortfolioBacktest, getPortfolioToday, getSweep, getPlacebo, getTradeWalk, type PortfolioParams, getQuality, getQualityPeers, getRelative, getRoic, getRIValuation, getSensitivity, getValuation, searchTickers } from './api/client'
 import type { Assumptions, AxisSpec, RIAssumptions, SensParam } from './api/types'
 
 export function useDebouncedValue<T>(value: T, ms: number): T {
@@ -20,7 +20,7 @@ export function useDebouncedValue<T>(value: T, ms: number): T {
 
 /** Outside-view base rates for the slider strips: the universe changes weekly, so one fetch per ticker per session is plenty. */
 export const useBaseRates = (ticker: string, enabled = true) =>
-  useQuery({ queryKey: ['baserates', ticker], queryFn: ({ signal }) => getBaseRates(ticker, signal), enabled, staleTime: 3600e3, retry: false, refetchOnReconnect: false })
+  useQuery({ queryKey: ['baserates', ticker], queryFn: ({ signal }) => getBaseRates(ticker, signal), enabled, placeholderData: keepPreviousData, staleTime: 3600e3, retry: false, refetchOnReconnect: false })
 
 /** Quality scores for the Quality tab (#105); like statements, they change only with a new filing. */
 export const useQuality = (ticker: string) =>
@@ -190,3 +190,29 @@ export function useRelative(ticker: string, live: Assumptions | RIAssumptions | 
   settle(q.isFetching)
   return { ...q, stale: pending || (q.isFetching && !q.isPending) }
 }
+
+/** Value-vs-price backtest; fetched only when the section is opened (`enabled`), since it walks 5 years of daily prices. */
+export const useValueBacktest = (ticker: string, buy: number, sell: number, enabled: boolean) =>
+  useQuery({ queryKey: ['value-backtest', ticker, buy, sell], queryFn: ({ signal }) => getValueBacktest(ticker, buy, sell, signal), enabled, placeholderData: keepPreviousData, staleTime: 3600e3, retry: false, refetchOnReconnect: false })
+
+/** The market (or chosen tickers) as one portfolio. While companies are still being prepared the server returns what is ready and lists the rest as pending, so poll until none are. */
+export const usePortfolioBacktest = (p: PortfolioParams) =>
+  useQuery({ queryKey: ['portfolio-backtest', p], queryFn: ({ signal }) => getPortfolioBacktest(p, signal), placeholderData: keepPreviousData, staleTime: 300e3, retry: false,
+    refetchInterval: (q) => (q.state.data?.pending.length ? 4000 : false) })
+
+/** Today's portfolio under the backtest rule; polls while companies are still being prepared. */
+export const usePortfolioToday = (p: PortfolioParams) =>
+  useQuery({ queryKey: ['portfolio-today', p], queryFn: ({ signal }) => getPortfolioToday(p, signal), placeholderData: keepPreviousData, staleTime: 300e3, retry: false,
+    refetchInterval: (q) => (q.state.data?.pending.length ? 4000 : false) })
+
+/** Every slots x ranking x threshold combination over one window; opt-in, since it runs the portfolio ~300 times. */
+export const useSweep = (p: PortfolioParams, years: number, enabled: boolean) =>
+  useQuery({ queryKey: ['portfolio-sweep', p.tickers, p.scope, p.invert, p.sectorCap, p.cost, p.maxDrift, years], queryFn: ({ signal }) => getSweep(p, years, signal), enabled, staleTime: 300e3, retry: false })
+
+/** Random-signal control for the selected horizon (30 shuffled runs, so slower than the main query). */
+export const usePlacebo = (p: PortfolioParams, years: number | undefined) =>
+  useQuery({ queryKey: ['portfolio-placebo', p, years], queryFn: ({ signal }) => getPlacebo(p, years!, signal), enabled: years != null, placeholderData: keepPreviousData, staleTime: 300e3, retry: false })
+
+/** Price and Mosa value of one stock in the backtest, to draw a single trade against. */
+export const useTradeWalk = (ticker: string | null, years: number) =>
+  useQuery({ queryKey: ['portfolio-walk', ticker, years], queryFn: ({ signal }) => getTradeWalk(ticker!, years, signal), enabled: !!ticker, staleTime: 300e3, retry: false })

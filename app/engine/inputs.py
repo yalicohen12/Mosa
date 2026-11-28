@@ -6,6 +6,9 @@ import numpy as np
 from app.engine.errors import Unsupported
 from app.engine.fundamentals import Fundamentals
 
+# assumed tax on non-traded investments: much of their carrying value is untaxed gain and cost basis is not used
+OTHER_INVESTMENT_TAX = 0.21
+
 
 @dataclass(frozen=True)
 class BaseInputs:  # $M / M shares
@@ -22,7 +25,7 @@ class BaseInputs:  # $M / M shares
     warnings: tuple[str, ...] = ()
     # Dispersion of the company's own reported history (population sd over the annual periods, >= 3 observations);
     # None when the history is too short. Used to size Monte Carlo widths (ADR 023).
-    equity_investments: float = 0.0  # equity-method stakes at book: their income is outside EBIT, so add them to equity
+    equity_investments: float = 0.0  # stakes outside EBIT, added to equity: equity-method at book + other investments after tax
     pension_deficit: float = 0.0     # pre-tax net pension + retiree-medical liability (>= 0); the engine deducts it after tax
     growth_vol: float | None = None   # annual revenue growth
     margin_vol: float | None = None   # annual EBIT margin
@@ -83,7 +86,7 @@ def base_from_fundamentals(f: Fundamentals, price: float | None, splits=(), mark
         return v or 0.0
     return BaseInputs(
         growth_vol=growth_vol, margin_vol=margin_vol, norm_margin=normalized_margin(f),
-        equity_investments=latest("equity_investments") / 1e6,
+        equity_investments=(latest("equity_investments") + latest("other_investments") * (1 - OTHER_INVESTMENT_TAX)) / 1e6,
         pension_deficit=max(0.0, latest("pension_net_liability")) / 1e6,
         revenue_ttm=revenue / 1e6, fiscal_year_end=(f.annual[-1].period.end.year if f.annual else ttm.period.end.year),
         debt=(b.total_debt or 0.0) / 1e6, leases=leases / 1e6, minorities=(b.nci or 0.0) / 1e6, preferred=latest("preferred") / 1e6,

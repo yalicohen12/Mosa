@@ -1,4 +1,4 @@
-import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Provenance, ValueHistory, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
+import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Provenance, ValueHistory, ValueBacktest, PortfolioBacktest, PortfolioToday, Placebo, Sweep, TradeWalk, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
 
 import * as S from './gen/schemas'
 
@@ -487,4 +487,55 @@ export async function getCalibration(signal?: AbortSignal): Promise<Calibration>
       band_expected: 0.8, widen_bands: false, message: `Resolve ${Math.max(0, 5 - pairs.length)} more theses to see your calibration.` }
   }
   return req('/api/journal/calibration', S.journalCalibrationResponse, { signal })
+}
+
+export async function getValueBacktest(ticker: string, buy: number, sell: number, signal?: AbortSignal): Promise<ValueBacktest> {
+  if (FIX) return check(S.ValueBacktestOut, { ...(await import('../fixtures/value-backtest.json')).default, ticker }, 'fixture value-backtest.json')
+  return req(`/api/companies/${encodeURIComponent(ticker)}/value-backtest?buy_below=${buy}&sell_above=${sell}`, S.valueBacktestResponse, { signal })
+}
+
+export type Scope = 'all' | 'sp500' | 'nasdaq100' | 'both'
+export interface PortfolioParams { tickers: string; scope: Scope; invert: boolean; slots: number; buy: number; sell: number; conviction: number; sectorCap: number | null; cost: number; maxDrift: number | null }
+const portfolioQuery = (p: PortfolioParams) => {
+  const q = new URLSearchParams({ slots: String(p.slots), buy_below: String(p.buy), sell_above: String(p.sell), w_conviction: String(p.conviction) })
+  if (p.tickers.trim()) q.set('tickers', p.tickers.replace(/\s+/g, ''))
+  else if (p.scope !== 'all') q.set('scope', p.scope)
+  if (p.sectorCap) q.set('sector_cap', String(p.sectorCap))
+  if (p.invert) q.set('invert', 'true')
+  if (p.cost) q.set('cost', String(p.cost))
+  if (p.maxDrift != null) q.set('max_drift', String(p.maxDrift))
+  return q
+}
+
+export async function getPortfolioBacktest(p: PortfolioParams, signal?: AbortSignal): Promise<PortfolioBacktest> {
+  if (FIX) return check(S.PortfolioBacktestOut, (await import('../fixtures/portfolio-backtest.json')).default, 'fixture portfolio-backtest.json')
+  return req(`/api/portfolio-backtest?${portfolioQuery(p)}`, S.portfolioBacktestResponse, { signal })
+}
+
+export async function getPortfolioToday(p: PortfolioParams, signal?: AbortSignal): Promise<PortfolioToday> {
+  if (FIX) return check(S.TodayOut, (await import('../fixtures/portfolio-today.json')).default, 'fixture portfolio-today.json')
+  return req(`/api/portfolio/today?${portfolioQuery(p)}`, S.portfolioTodayResponse, { signal })
+}
+
+export async function getSweep(p: PortfolioParams, years: number, signal?: AbortSignal): Promise<Sweep | null> {
+  if (FIX) return null
+  const q = new URLSearchParams({ years: String(years) })
+  if (p.tickers.trim()) q.set('tickers', p.tickers.replace(/\s+/g, ''))
+  else if (p.scope !== 'all') q.set('scope', p.scope)
+  if (p.sectorCap) q.set('sector_cap', String(p.sectorCap))
+  if (p.invert) q.set('invert', 'true')
+  if (p.cost) q.set('cost', String(p.cost))
+  if (p.maxDrift != null) q.set('max_drift', String(p.maxDrift))
+  return req(`/api/portfolio-backtest/sweep?${q}`, S.sweepResponse, { signal })
+}
+
+/** A shuffled signal on the same companies: is the rule's result more than luck of the pick? */
+export async function getPlacebo(p: PortfolioParams, years: number, signal?: AbortSignal): Promise<Placebo | null> {
+  if (FIX) return check(S.PlaceboOut, (await import('../fixtures/portfolio-placebo.json')).default, 'fixture portfolio-placebo.json')
+  return req(`/api/portfolio-backtest/placebo?years=${years}&${portfolioQuery(p)}`, S.placeboResponse, { signal })
+}
+
+export async function getTradeWalk(ticker: string, years: number, signal?: AbortSignal): Promise<TradeWalk> {
+  if (FIX) return { ticker, points: [] }
+  return req(`/api/portfolio-backtest/walk/${encodeURIComponent(ticker)}?years=${years}`, S.walkResponse, { signal })
 }

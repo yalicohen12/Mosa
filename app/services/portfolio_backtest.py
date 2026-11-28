@@ -1,0 +1,285 @@
+"""Portfolio value-vs-price backtest: the simulator (app.backtest.portfolio) over many tickers and four horizons.
+
+Value histories (10 years, quarterly) are slow, so they are built in the background and kept on disk by
+ValueHistoryService; a request only uses tickers that are ready and reports the rest as `pending`, so the page can
+poll. "Market" is the reliable-ticker universe file (app/backtest/market_universe.csv).
+"""
+import csv
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field, replace
+from datetime import date
+from pathlib import Path
+
+from app.backtest.portfolio import Day, Market, Policy, Result, Stock, equal_weight_hold, hold_one, shuffled, simulate
+from app.repositories.market_data import MarketData
+from app.services.value_history import ValueHistoryService
+
+HORIZONS = (1, 3, 5, 10)
+LEVELS = (0.0, 0.1, 0.2, 0.3)
+YEARS = max(HORIZONS)
+INDICES = {"SPY": "S&P 500", "RSP": "S&P 500 equal weight", "QQQ": "Nasdaq 100"}
+PLACEBO_RUNS = 30
+SWEEP_SLOTS = (5, 10, 20)
+SWEEP_RANKS = (0.0, 1.0)
+TRAIN_SHARE = 0.6
+UNIVERSE_FILE = Path(__file__).resolve().parents[1] / "backtest" / "market_universe.csv"
+MEMBERS_FILE = UNIVERSE_FILE.with_name("index_members.csv")
+SCOPES = ("all", "sp500", "nasdaq100", "both")  # both = in either index
+
+
+def load_universe(path: Path = UNIVERSE_FILE) -> dict[str, str]:
+    with open(path, newline="") as f:
+        return {r["ticker"]: r["sector"] for r in csv.DictReader(f)}
+
+
+def load_members(path: Path = MEMBERS_FILE) -> dict[str, tuple[bool, bool]]:
+    """ticker -> (in the S&P 500, in the Nasdaq-100), today's membership (scripts/make_index_members.py)."""
+    with open(path, newline="") as f:
+        return {r["ticker"]: (r["sp500"] == "1", r["nasdaq100"] == "1") for r in csv.DictReader(f)}
+
+
+@dataclass(frozen=True)
+class HorizonResult:
+    years: int
+    start: date  # first day actually walked: later than asked when the data is shorter
+    portfolio: Result
+    benchmark: Result
+    indices: dict[str, Result] = field(default_factory=dict)  # symbol -> buy-and-hold over the same days
+
+
+@dataclass(frozen=True)
+class PortfolioBacktest:
+    used: list[str]
+    skipped: dict[str, str]
+    pending: list[str]
+    horizons: list[HorizonResult] = field(default_factory=list)
+    sectors: dict[str, str] = field(default_factory=dict)
+    scopes: dict[str, int] = field(default_factory=dict)  # companies in the market list per scope
+
+
+@dataclass(frozen=True)
+class Candidate:
+    ticker: str
+    sector: str
+    price: float
+    price_date: date
+    value_asof: date
+    bear: float
+    value: float
+    bull: float
+    score: float
+    drift: float | None
+
+
+@dataclass(frozen=True)
+class TodayPortfolio:
+    as_of: date | None
+    picks: list[Candidate]
+    near_misses: list[tuple[Candidate, str]]  # qualified but not chosen, or just short of the buy line, with why
+    candidates: int  # companies with a value and a price
+    qualified: int
+    skipped: dict[str, str]
+    pending: list[str]
+    sectors: dict[str, str]
+    scopes: dict[str, int]
+
+
+@dataclass(frozen=True)
+class SweepRow:
+    slots: int
+    w_conviction: float
+    buy_below: float
+    sell_above: float
+    full: Result
+    first: Result  # first 60% of the window
+    last: Result  # last 40%, a fresh portfolio: a setting that wins in both halves is not just one lucky stretch
+
+
+@dataclass(frozen=True)
+class Sweep:
+    years: int
+    split: date
+    rows: list[SweepRow]  # best whole-window return first
+    benchmark: tuple[float, float, float]  # holding the same companies: full, first, last
+
+
+class PortfolioBacktestService:
+    def __init__(self, history: ValueHistoryService, market: MarketData, *, universe: dict[str, str] | None = None,
+                 today=date.today, background: bool = True, members: dict[str, tuple[bool, bool]] | None = None):
+        self._history, self._market, self._today = history, market, today
+        self._universe = load_universe() if universe is None else universe
+        self._background = background
+        self._members = load_members() if members is None else members
+        self._stocks: dict[str, Stock] = {}
+        self._skipped: dict[str, str] = {}
+        self._queued: set[str] = set()
+        self._day = today()
+        self._pool: ThreadPoolExecutor | None = None
+        self._index_days: dict[str, list[Day]] = {}
+        self._sweeps: dict[tuple, Sweep] = {}
+        self._placebos: dict[tuple, tuple[float, list[float]]] = {}
+
+    # -- loading -------------------------------------------------------------------------------------------------
+    def _build(self, t: str) -> None:
+        try:
+            h = self._history.get(t, YEARS)
+            if not h.points:
+                self._skipped[t] = h.reason or "no value history"
+                return
+            bars = self._market.prices(t).bars
+            self._stocks[t] = Stock(t, self._universe.get(t, "Unknown"), [(b.date, b.close, b.adj_close) for b in bars],
+                                    [(p.asof, p.bear, p.blended, p.bull) for p in h.points])
+        except Exception as e:  # one broken ticker must not stop the rest (DataError, network)
+            self._skipped[t] = f"{type(e).__name__}: {e}"[:200]
+        finally:
+            self._queued.discard(t)
+
+    def _submit(self, t: str) -> None:
+        if t in self._queued:
+            return
+        self._queued.add(t)
+        if self._pool is None:
+            self._pool = ThreadPoolExecutor(max_workers=2)  # ponytail: two workers keep us under the SEC and Yahoo rate limits
+        self._pool.submit(self._build, t)
+
+    def _in_scope(self, t: str, scope: str) -> bool:
+        sp, nq = self._members.get(t, (False, False))
+        return {"all": True, "sp500": sp, "nasdaq100": nq, "both": sp or nq}[scope]
+
+    def scope_sizes(self) -> dict[str, int]:
+        return {k: sum(self._in_scope(t, k) for t in self._universe) for k in SCOPES}
+
+    def _stocks_for(self, tickers: list[str] | None, scope: str = "all") -> tuple[list[Stock], dict[str, str], list[str]]:
+        if self._today() != self._day:  # a new day: histories and prices are stale
+            self._stocks.clear(), self._skipped.clear(), self._index_days.clear(), self._sweeps.clear(), self._placebos.clear()
+            self._day = self._today()
+        names = [t.upper() for t in tickers] if tickers else [t for t in self._universe if self._in_scope(t, scope)]
+        for t in names:
+            if t not in self._stocks and t not in self._skipped:
+                if self._background:
+                    self._submit(t)
+                else:
+                    self._build(t)
+        used = [self._stocks[t] for t in names if t in self._stocks]
+        skipped = {t: self._skipped[t] for t in names if t in self._skipped}
+        pending = [t for t in names if t not in self._stocks and t not in self._skipped]
+        return used, skipped, pending
+
+    # -- runs ----------------------------------------------------------------------------------------------------
+    def _start(self, years: int) -> date:
+        return date.fromordinal(self._today().toordinal() - round(365.25 * years))
+
+    def _index(self, symbol: str) -> list[Day] | None:
+        if symbol not in self._index_days:
+            try:
+                self._index_days[symbol] = [(b.date, b.close, b.adj_close) for b in self._market.prices(symbol).bars]
+            except Exception:  # an index that cannot be fetched is left out of the comparison, never fatal
+                return None
+        return self._index_days[symbol]
+
+    def get(self, tickers: list[str] | None, policy: Policy, scope: str = "all") -> PortfolioBacktest:
+        stocks, skipped, pending = self._stocks_for(tickers, scope)
+        if not stocks:
+            return PortfolioBacktest([], skipped, pending, scopes=self.scope_sizes())
+        m = Market(stocks)
+        out = []
+        for y in HORIZONS:
+            s = self._start(y)
+            p, b = simulate(m, policy, start=s), equal_weight_hold(m, start=s)
+            if p.equity:
+                idx = {k: hold_one(d, p.equity[0][0], p.equity[-1][0]) for k in INDICES if (d := self._index(k))}
+                out.append(HorizonResult(y, p.equity[0][0], p, b, idx))
+        return PortfolioBacktest([s.ticker for s in stocks], skipped, pending, out, {s.ticker: s.sector for s in stocks}, self.scope_sizes())
+
+    def today(self, tickers: list[str] | None, p: Policy, scope: str = "all", near: float = 0.05, max_near: int = 10) -> TodayPortfolio:
+        """Day one: the backtest's entry rule applied to each stock's latest close and latest point-in-time value row
+        (not a live re-valuation). Qualify: close <= value*(1-buy_below) and, if set, the value moved <= max_drift in a year."""
+        stocks, skipped, pending = self._stocks_for(tickers, scope)
+        cands, almost, as_of = [], [], None
+        for s in stocks:
+            if not s.days or not s.values or s.values[-1][2] <= 0:
+                continue
+            d, close, _ = s.days[-1]
+            as_of = max(as_of or d, d)
+            asof, bear, value, bull = s.values[-1]
+            dr = s.drift.get(d)
+            c = Candidate(s.ticker, s.sector, close, d, asof, bear, value, bull,
+                          p.w_discount * (1 - close / value) + p.w_conviction * (bear / close - 1) + p.w_quality * s.quality, dr)
+            if close <= value * (1 - p.buy_below):
+                if p.max_drift is None or (dr is not None and abs(dr) <= p.max_drift):
+                    cands.append(c)
+                else:
+                    almost.append((c, "value moved too much over the last year" if dr is not None else "less than a year of value history"))
+            elif close <= value * (1 - p.buy_below + near):
+                almost.append((c, f"price is {close / value - 1 + p.buy_below:.1%} short of the buy line"))
+        picks, n_sec, misses = [], {}, []
+        for c in sorted(cands, key=lambda c: -c.score):
+            if len(picks) >= p.slots:
+                misses.append((c, f"ranked below the {p.slots} slots"))
+            elif p.sector_cap is not None and n_sec.get(c.sector, 0) >= p.sector_cap:
+                misses.append((c, f"sector cap ({p.sector_cap} in {c.sector})"))
+            else:
+                picks.append(c)
+                n_sec[c.sector] = n_sec.get(c.sector, 0) + 1
+        almost.sort(key=lambda x: -x[0].score)
+        return TodayPortfolio(as_of, picks,
+                              (misses + almost)[:max_near], sum(1 for s in stocks if s.values and s.days), len(cands), skipped, pending,
+                              {s.ticker: s.sector for s in stocks}, self.scope_sizes())
+
+    def sweep(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all") -> Sweep | None:
+        """Every combination of slots, ranking and thresholds over the window, each also run on its first 60% and last 40%."""
+        stocks, _, pending = self._stocks_for(tickers, scope)
+        if not stocks:
+            return None
+        key = (tuple(s.ticker for s in stocks), years, policy.sector_cap, policy.invert, policy.cost, policy.max_drift)
+        if key in self._sweeps:
+            return self._sweeps[key]
+        m = Market(stocks)
+        start = self._start(years)
+        days = m.window(start, None)
+        if len(days) < 10:
+            return None
+        split = days[int(len(days) * TRAIN_SHARE)]
+        after = next(d for d in days if d > split)
+        rows = []
+        for n in SWEEP_SLOTS:
+            for w in SWEEP_RANKS:
+                for b in LEVELS:
+                    for s in LEVELS:
+                        p = replace(policy, slots=n, w_conviction=w, buy_below=b, sell_above=s)
+                        rows.append(SweepRow(n, w, b, s, simulate(m, p, start=start), simulate(m, p, start=start, end=split), simulate(m, p, start=after)))
+        rows.sort(key=lambda r: -r.full.total_return)
+        bm = (equal_weight_hold(m, start=start).total_return, equal_weight_hold(m, start=start, end=split).total_return, equal_weight_hold(m, start=after).total_return)
+        out = Sweep(years, split, rows, bm)
+        if not pending:  # a partial run would be cached as if it were complete
+            self._sweeps[key] = out
+        return out
+
+    def placebo(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all") -> tuple[float, list[float]] | None:
+        """(the rule's return, sorted returns of the same rule on PLACEBO_RUNS shuffled value signals) over the window.
+        Tells how much of the result a random signal on the same companies would also have produced."""
+        stocks, _, pending = self._stocks_for(tickers, scope)
+        if not stocks:
+            return None
+        key = (tuple(s.ticker for s in stocks), years, policy)
+        if key in self._placebos:
+            return self._placebos[key]
+        start = self._start(years)
+        real = simulate(Market(stocks), policy, start=start).total_return
+        runs = sorted(simulate(Market(shuffled(stocks, i)), policy, start=start).total_return for i in range(PLACEBO_RUNS))
+        if not pending:
+            self._placebos[key] = (real, runs)
+        return real, runs
+
+    def stock_walk(self, ticker: str, years: int) -> list[tuple[date, float, float, float, float]]:
+        """(date, close, bear, value, bull) for one already-loaded stock over the horizon, to draw a trade against its value.
+        A ticker that is not loaded yet (e.g. the server restarted while the page kept its trades) is loaded now, from the
+        on-disk histories; one that cannot be loaded gives []: nothing to draw."""
+        t = ticker.upper()
+        if t not in self._stocks and t not in self._skipped:
+            self._build(t)
+        st = self._stocks.get(t)
+        if st is None:
+            return []
+        start = self._start(years)
+        return [(d, r[0], r[2], r[3], r[4]) for d, r in sorted(st.rows.items()) if d >= start]

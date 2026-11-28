@@ -1,6 +1,8 @@
 """Offline tests on synthetic companyfacts."""
 from datetime import date
 
+import pytest
+
 from app.data.normalize import normalize, sector_model
 
 
@@ -190,6 +192,41 @@ def test_bridge_balance_items():
     from app.engine.inputs import base_from_fundamentals
     base = base_from_fundamentals(f.model_copy(update={"shares_outstanding": 1e6}), 10.0)
     assert base.preferred == 300 / 1e6 and base.equity_investments == 400 / 1e6 and base.pension_deficit == 1000 / 1e6
+
+
+HOLDINGS = [INST("EquityMethodInvestments", [("2024-12-31", 400)]),
+            INST("EquitySecuritiesWithoutReadilyDeterminableFairValueAmount", [("2024-12-31", 1000)]),
+            INST("AvailableForSaleSecuritiesDebtSecurities", [("2024-12-31", 2000)])]
+
+
+@pytest.mark.parametrize("ticker,other", [("T", 1000), ("AMZN", 3000), ("amzn", 3000)])
+def test_other_investments_added_after_tax(ticker, other, monkeypatch):
+    from app.data.overrides import DEBT_SECURITIES_OUTSIDE_CASH
+    from app.engine.inputs import base_from_fundamentals
+    monkeypatch.setitem(DEBT_SECURITIES_OUTSIDE_CASH, "AMZN", date(2024, 12, 31))  # the synthetic facts are dated 2024
+    f = normalize(mk(HOLDINGS), ticker=ticker, cik=1, today=date(2025, 6, 1))
+    assert f.annual[-1].balance.other_investments == other
+    assert f.annual[-1].balance.equity_investments == 400
+    base = base_from_fundamentals(f.model_copy(update={"shares_outstanding": 1e6}), 10.0)
+    assert base.equity_investments == pytest.approx((400 + 0.79 * other) / 1e6)
+
+
+def test_listed_debt_securities_ignored_before_the_checked_date():
+    """AMZN's 2017-18 filings use the same tag for securities already inside cash and short-term investments."""
+    old = [INST("AvailableForSaleSecuritiesDebtSecurities", [("2017-12-31", 2000), ("2025-12-31", 3000)]),
+           INST("EquityMethodInvestments", [("2017-12-31", 400), ("2025-12-31", 400)])]
+    from app.data.normalize import _Ctx
+    from app.data.overrides import DEBT_SECURITIES_OUTSIDE_CASH
+    ctx = _Ctx(mk(old), DEBT_SECURITIES_OUTSIDE_CASH["AMZN"])
+    assert ctx.balance(date(2017, 12, 31)).other_investments is None
+    assert ctx.balance(date(2025, 12, 31)).other_investments == 3000
+
+
+def test_other_investments_absent_or_equity_only():
+    f = normalize(mk(), ticker="AMZN", cik=1, today=date(2025, 6, 1))
+    assert f.annual[-1].balance.other_investments is None
+    g = normalize(mk(HOLDINGS[:2]), ticker="AMZN", cik=1, today=date(2025, 6, 1))
+    assert g.annual[-1].balance.other_investments == 1000
 
 
 def test_pension_liability_tag_precedence():

@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react'
 import type { StatementColumn } from '../api/types'
+import { growthSeries, median } from '../financials'
 import { statementOption, type StatementSeries } from '../charts/statementOption'
 import { useChartTheme, useCompact, useEChart } from '../theme'
 import { chartHeight, ChartFrame } from './ChartFrame'
@@ -29,7 +30,9 @@ const SPECS: Spec[] = [
     lines: (c) => [['Net margin', ratio(get(c, 'net_income'), get(c, 'revenue'))], ['FCF margin', ratio(get(c, 'fcf'), get(c, 'revenue'))]] },
 ]
 
-function StatementChart({ spec, cols }: { spec: Spec; cols: StatementColumn[] }) {
+interface Show { growth: boolean; median: boolean }
+
+function StatementChart({ spec, cols, show }: { spec: Spec; cols: StatementColumn[]; show: Show }) {
   const box = useRef<HTMLDivElement>(null) // the chart mounts here; its theme is read here (#359)
   const t = useChartTheme(box)
   const compact = useCompact()
@@ -42,9 +45,12 @@ function StatementChart({ spec, cols }: { spec: Spec; cols: StatementColumn[] })
       const names = f(cols[0]).map(([n]) => n)
       return names.map((name, i) => ({ name, color: tones[i % tones.length], data: cols.map((c) => f(c)[i][1]) }))
     }
-    return { labels, bars: collect(spec.bars), lines: collect(spec.lines) }
+    const bars = collect(spec.bars), lines = collect(spec.lines)
+    // growth = YoY % of the first bar series (margins and share counts have no growth view); median = of the first plotted series
+    if (show.growth && bars.length) lines.push({ name: `${bars[0].name} growth (YoY)`, color: t.warn, data: growthSeries(cols, bars[0].data) })
+    return { labels, bars, lines, median: show.median ? median((bars[0] ?? lines[0])?.data ?? []) : null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cols, spec, t])
+  }, [cols, spec, t, show])
   const option = useMemo(() => statementOption({ t, ...built, unit: spec.unit, compact, linesArePercent: !spec.plain }), [t, built, spec.unit, spec.plain, compact])
   const ref = useEChart(option, undefined, box)
   const all = [...built.bars, ...built.lines]
@@ -60,11 +66,11 @@ function StatementChart({ spec, cols }: { spec: Spec; cols: StatementColumn[] })
 }
 
 /** Charts of the statement table below, for the same periods; two per row on wide screens. */
-export function FinancialCharts({ cols }: { cols: StatementColumn[] }) {
+export function FinancialCharts({ cols, show }: { cols: StatementColumn[]; show: Show }) {
   if (cols.length === 0) return null
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5 min-[900px]:grid-cols-2">
-      {SPECS.map((s) => <StatementChart key={s.id} spec={s} cols={cols} />)}
+      {SPECS.map((s) => <StatementChart key={s.id} spec={s} cols={cols} show={show} />)}
     </div>
   )
 }

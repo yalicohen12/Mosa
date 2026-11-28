@@ -101,6 +101,13 @@ export type Financials = G.FinancialsOut
 /** What the default assumptions would have said at each past quarter-end (GET /api/companies/{t}/value-history, ADR 029). */
 export type ValueHistory = G.ValueHistoryOut
 export type ValuePoint = G.ValuePointOut
+/** Value-vs-price backtest (GET /api/companies/{t}/value-backtest). */
+export type ValueBacktest = G.ValueBacktestOut
+export type PortfolioBacktest = G.PortfolioBacktestOut
+export type PortfolioToday = G.TodayOut
+export type Sweep = G.SweepOut
+export type Placebo = G.PlaceboOut
+export type TradeWalk = G.WalkOut
 /** Value per share traced to us-gaap tags and EDGAR filings (GET /api/companies/{t}/provenance, #107, ADR 030). */
 export type Provenance = G.Provenance
 export type ProvNode = G.ProvNode

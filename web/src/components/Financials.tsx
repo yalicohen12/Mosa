@@ -31,17 +31,28 @@ export function FinancialsTab({ ticker }: { ticker: string }) {
 /** Period toggle, then charts of the statements, then the statement table at the bottom. */
 function FinancialsView({ f }: { f: Financials }) {
   const [period, setPeriod] = useState<Period>('annual')
+  const [growth, setGrowth] = useState(true)
+  const [med, setMed] = useState(true)
+  const show = useMemo(() => ({ growth, median: med }), [growth, med])
   const cols = useMemo(() => columnsFor(f, period), [f, period])
   return (
     <div className="flex min-w-0 flex-col gap-3.5">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-base font-semibold uppercase tracking-wider text-muted-foreground">Trends</h2>
+        <div className="flex items-center gap-2">
+          <Switch id="fin-growth" checked={growth} onCheckedChange={setGrowth} />
+          <Label htmlFor="fin-growth" className="text-[.82rem]">YoY growth</Label>
+        </div>
+        <div className="flex items-center gap-2">
+          <Switch id="fin-median" checked={med} onCheckedChange={setMed} />
+          <Label htmlFor="fin-median" className="text-[.82rem]">Median</Label>
+        </div>
         <ToggleGroup type="single" value={period} onValueChange={(v) => { if (v) setPeriod(v as Period) }} aria-label="Period">
           <ToggleGroupItem value="annual">Annual + TTM</ToggleGroupItem>
           <ToggleGroupItem value="quarterly">Quarterly</ToggleGroupItem>
         </ToggleGroup>
       </div>
-      <FinancialCharts cols={cols} />
+      <FinancialCharts cols={cols} show={show} />
       <Statements f={f} period={period} cols={cols} />
     </div>
   )

@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from app.core.errors import CompanyUnsupported
 from app.data.models import FactSource, Fundamentals, PeriodData
 from app.engine.dcf import value
-from app.engine.inputs import BaseInputs
+from app.engine.inputs import OTHER_INVESTMENT_TAX, BaseInputs
 from app.engine.schemas import Assumptions, ValuationResult
 from app.services.company_context import CompanyContextService
 
@@ -111,9 +111,14 @@ class _Builder:
                            self.bal("long_term_securities", "lt_sec", "Long-term securities")])
         pension = self.add("pension", "Pension deficit, after tax (deducted)", b.pension_deficit_after_tax,
                            formula="net pension liability x (1 - tax rate)") if b.pension_deficit_after_tax else None
+        book = self.bal("equity_investments", "equity_inv", "Equity-method investments (book value)")
+        other, carrying = None, self.bal("other_investments", "other_inv_carrying", "Non-traded investments (carrying value)")
+        if carrying:
+            other = self.add("other_inv", "Non-traded investments, after tax", (self.nodes[carrying].value or 0.0) * (1 - OTHER_INVESTMENT_TAX),
+                             formula=f"carrying value x (1 - {OTHER_INVESTMENT_TAX:.0%}, assumed tax)", children=[carrying])
+        stakes = self.group("stakes", "Investments and equity-method stakes (added)", b.equity_investments, [book, other])
         items = [debt, leases, self.bal("nci", "nci", "Minorities (deducted)") if b.minorities else None,
-                 self.bal("preferred", "preferred", "Preferred stock (deducted)") if b.preferred else None, pension, cash,
-                 self.bal("equity_investments", "equity_inv", "Equity-method investments (added)") if b.equity_investments else None]
+                 self.bal("preferred", "preferred", "Preferred stock (deducted)") if b.preferred else None, pension, cash, stakes]
         bridge = self.add("bridge", "Enterprise value to equity bridge", b.net_adjustments,
                           formula="- debt - leases - minorities - preferred - pension + cash + investments", children=[i for i in items if i])
         equity = self.add("equity", "Equity value", r.equity_value, formula="Enterprise value + bridge", children=[ev, bridge])

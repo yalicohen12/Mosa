@@ -4,7 +4,7 @@ import pytest
 
 from app.data.models import BalanceSheet, CashFlow, Fundamentals, IncomeStmt, Period, PeriodData
 from app.engine.dcf import value
-from app.engine.defaults import MacroInputs, derive_assumptions, scenarios
+from app.engine.defaults import BETA_REGRESSION_WEIGHT, MacroInputs, derive_assumptions, scenarios
 from app.engine.inputs import base_from_fundamentals
 
 MACRO = MacroInputs(risk_free=0.045, erp=0.05, beta_adjusted=1.1, industry_ev_ebitda=14)
@@ -44,7 +44,8 @@ def test_defaults_are_valid_and_scenarios_ordered(name, growth, margin):
     assert -0.10 <= a.revenue_growth_y1 <= 0.30
     s = scenarios(a)
     vals = [value(base, x, reverse=False).value_per_share for x in (s.bear, s.base, s.bull)]
-    assert s.bear.wacc > s.bull.wacc
+    assert s.bear.wacc == s.base.wacc == s.bull.wacc  # scenarios move operations, never the market-set discount rate
+    assert s.bear.terminal_growth == s.base.terminal_growth == s.bull.terminal_growth
     assert vals[0] < vals[1] < vals[2], (name, vals)  # loss-makers get a placeholder target margin, so ordering holds too
     if margin < 0:
         assert a.ebit_margin_target == 0.10 and a.margin_converge_years == 10 and "PLACEHOLDER" in prov["ebit_margin_target"]
@@ -186,9 +187,13 @@ def test_industry_beta_is_relevered_and_regression_wins():
     m = MacroInputs(risk_free=0.045, erp=0.05, industry_beta=0.8)
     a, prov, _, _ = derive_assumptions(f, m, base)
     de = (base.debt + base.leases) / (base.diluted_shares * 100.0)
-    assert a.beta == pytest.approx(0.8 * (1 + (1 - a.tax_rate) * de), rel=0.02) and "relevered" in prov["beta"]
-    b, _, _, _ = derive_assumptions(f, MacroInputs(risk_free=0.045, erp=0.05, beta_adjusted=1.1, industry_beta=0.8), base)
-    assert b.beta == 1.1
+    relevered = 0.8 * (1 + (1 - a.tax_rate) * de)
+    assert a.beta == pytest.approx(relevered, rel=0.02) and "relevered" in prov["beta"]  # no regression: industry beta alone
+    b, prov, _, _ = derive_assumptions(f, MacroInputs(risk_free=0.045, erp=0.05, beta_adjusted=1.1, industry_beta=0.8), base)
+    assert b.beta == pytest.approx(BETA_REGRESSION_WEIGHT * 1.1 + (1 - BETA_REGRESSION_WEIGHT) * relevered, rel=0.02)  # 2/3 own + 1/3 industry
+    assert "relevered" in prov["beta"] and "regression" in prov["beta"]
+    c, _, _, _ = derive_assumptions(f, MacroInputs(risk_free=0.045, erp=0.05, beta_adjusted=1.1), base)
+    assert c.beta == 1.1  # no industry row: regression alone
 
 
 def _derive(growth, margin, beta):
@@ -197,11 +202,38 @@ def _derive(growth, margin, beta):
     return derive_assumptions(f, m, base_from_fundamentals(f, 50.0))[:2]
 
 
-def test_terminal_beta_reverts_only_above_market():
+def test_terminal_beta_reverts_to_market_from_both_sides():
     hi, prov = _derive(0.08, 0.20, 1.4)
     assert -0.05 <= hi.terminal_wacc_delta < 0 and "PLACEHOLDER" in prov["terminal_wacc_delta"]
-    lo, _ = _derive(0.08, 0.20, 0.6)
-    assert lo.terminal_wacc_delta == 0  # low betas are a business-model property: no reversion
+    lo, prov = _derive(0.08, 0.20, 0.6)
+    assert 0 < lo.terminal_wacc_delta <= 0.05 and "PLACEHOLDER" in prov["terminal_wacc_delta"]  # a mature low-beta firm drifts up to 1.0 too
+    one, _ = _derive(0.08, 0.20, 1.0)
+    assert one.terminal_wacc_delta == 0
+
+
+def test_terminal_growth_is_capped_and_lower_for_shrinking_revenue():
+    f = company(0.04, 0.22)
+    base = base_from_fundamentals(f, 50.0)
+    a, prov, *_ = derive_assumptions(f, MacroInputs(risk_free=0.06, erp=0.05, beta_adjusted=1.1), base)
+    assert a.terminal_growth == 0.03 and "3%" in prov["terminal_growth"]  # rf - 0.25% = 5.75% is capped
+    low, _, *_ = derive_assumptions(f, MacroInputs(risk_free=0.02, erp=0.05, beta_adjusted=1.1), base)
+    assert low.terminal_growth == pytest.approx(0.0175)  # rf - 0.25% when that is below the cap
+    s = company(-0.03, 0.22)
+    a, prov, *_ = derive_assumptions(s, MacroInputs(risk_free=0.06, erp=0.05, beta_adjusted=1.1), base_from_fundamentals(s, 50.0))
+    assert a.terminal_growth == 0.02 and "negative" in prov["terminal_growth"]
+
+
+def test_terminal_roic_defaults_to_wacc_and_earns_a_premium_only_from_history():
+    f = company(0.04, 0.22)
+    a, prov, *_ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    assert a.terminal_roic == pytest.approx(a.wacc + 0.03) and "premium" in prov["terminal_roic"]  # ROIC ~60%: capped at +3 pts
+    poor = company(0.04, 0.03)
+    b, prov, *_ = derive_assumptions(poor, MACRO, base_from_fundamentals(poor, 50.0))
+    assert b.terminal_roic == pytest.approx(b.wacc)
+    short = company(0.04, 0.22)
+    short.annual = short.annual[-2:]
+    c, prov, *_ = derive_assumptions(short, MACRO, base_from_fundamentals(short, 50.0))
+    assert c.terminal_roic == pytest.approx(c.wacc) and "fewer than 3" in prov["terminal_roic"]
 
 
 def test_terminal_roic_charges_for_growth():
@@ -243,7 +275,7 @@ def test_bull_scenario_valid_when_terminal_growth_sits_on_the_spread_bound():
     a, *_ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
     a = a.model_copy(update={"wacc_override": 0.0602, "risk_free": 0.0507, "terminal_growth": 0.0482, "terminal_wacc_delta": 0.0})  # DUK-like: g near rf, low WACC
     s = scenarios(a)
-    assert s.bull.wacc + s.bull.terminal_wacc_delta - s.bull.terminal_growth >= 0.005
+    assert s.bull.wacc + s.bull.terminal_wacc_delta - s.bull.terminal_growth >= 0.005 and s.bear.wacc == s.bull.wacc
 
 
 def test_nwc_default_ignores_long_term_securities():
@@ -257,12 +289,13 @@ def test_nwc_default_ignores_long_term_securities():
     assert a1.nwc_pct_delta_rev == pytest.approx(a0.nwc_pct_delta_rev)
 
 
-def test_low_wacc_lowers_terminal_growth_instead_of_raising():
-    # high risk-free, minimum beta and ERP: WACC lands within 0.5 pt of the default g; the fix-up must run before validation (#194)
+def test_low_wacc_keeps_a_valid_spread():
+    # high risk-free, minimum beta and ERP: the fix-up runs before validation (#194). With g capped at 3% and the low beta reverting up
+    # in the terminal stage the spread is no longer tight here, so the default g stays; the fix-up remains as a guard.
     f = company(0.04, 0.22)
     a, prov, dq, _ = derive_assumptions(f, MacroInputs(risk_free=0.06, erp=0.02, beta_adjusted=0.2), base_from_fundamentals(f, 20.0))
     assert a.wacc + a.terminal_wacc_delta - a.terminal_growth >= 0.005 - 1e-9
-    assert any(d["field"] == "terminal_growth" for d in dq)
+    assert a.terminal_growth == 0.03
 
 
 def test_sign_flip_in_revenue_history_does_not_crash():
@@ -331,3 +364,43 @@ def test_damodaran_provenance_names_table_and_date():
     assert prov["beta"].startswith("damodaran:industry_beta:2026-01-01")
     _, prov, _, _ = derive_assumptions(f, MacroInputs(risk_free=0.045, erp=0.045, beta_adjusted=1.0), base_from_fundamentals(f, 50.0))
     assert "no Damodaran file" in prov["equity_risk_premium"] and "default 12x" in prov["exit_ebitda_multiple"]
+
+
+def test_ttm_without_revenue_does_not_crash_growth_default():
+    f = company(0.05, 0.2)
+    f.ttm = f.ttm.model_copy(update={"income": f.ttm.income.model_copy(update={"revenue": None})})
+    a, *_ = derive_assumptions(f, MACRO, base_from_fundamentals(f, price=50.0))  # was TypeError: None - 1 (Lennar's value history returned 500)
+    assert a.revenue_growth_y1 is not None
+
+
+def test_da_is_the_lower_of_3y_mean_and_ttm():
+    f = company(0.04, 0.22)  # fy() gives every period D&A = 3% of revenue
+    base = base_from_fundamentals(f, 50.0)
+    a, prov, *_ = derive_assumptions(f, MACRO, base)
+    assert a.da_pct_rev_start == pytest.approx(0.03) and "3y mean" in prov["da_pct_rev_start"]
+    f.ttm = f.ttm.model_copy(update={"income": f.ttm.income.model_copy(update={"da": f.ttm.income.revenue * 0.02})})
+    a, prov, *_ = derive_assumptions(f, MACRO, base)
+    assert a.da_pct_rev_start == pytest.approx(0.02) and "TTM" in prov["da_pct_rev_start"]
+    f.ttm = f.ttm.model_copy(update={"income": f.ttm.income.model_copy(update={"da": f.ttm.income.revenue * 0.05})})
+    a, *_ = derive_assumptions(f, MACRO, base)
+    assert a.da_pct_rev_start == pytest.approx(0.03)  # a higher TTM never raises it
+
+
+def test_tax_rate_is_pooled_not_a_mean_of_ratios():
+    f = company(0.04, 0.22)
+    last = f.annual[-3:]
+    for p, (pretax, tax) in zip(last, [(1000e6, 100e6), (1000e6, 100e6), (10e6, 9e6)]):  # a tiny year with a 90% rate must not drag the mean up
+        p.income = p.income.model_copy(update={"pretax_income": pretax, "income_tax": tax})
+    a, prov, *_ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    assert a.tax_rate == pytest.approx(209 / 2010) and "pooled" in prov["tax_rate"]
+
+
+def test_one_off_charge_in_ttm_margin_uses_the_3y_median_start_margin():
+    f = company(0.04, 0.22)
+    hit = f.ttm.income.model_copy(update={"ebit": f.ttm.income.revenue * 0.05})  # a 17 pt dip against 22% history
+    f.ttm = f.ttm.model_copy(update={"income": hit})
+    a, prov, dq, _ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    assert a.ebit_margin_start > 0.2 and "one-off" in prov["ebit_margin_start"] and any(d["field"] == "ebit_margin_start" for d in dq)
+    f.ttm = f.ttm.model_copy(update={"income": f.ttm.income.model_copy(update={"ebit": f.ttm.income.revenue * 0.45})})  # a jump up is not touched
+    a, *_ = derive_assumptions(f, MACRO, base_from_fundamentals(f, 50.0))
+    assert a.ebit_margin_start > 0.4

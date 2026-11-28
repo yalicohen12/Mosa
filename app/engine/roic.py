@@ -68,7 +68,8 @@ def invested_capital(p: PeriodData) -> tuple[float | None, str]:
     b = p.balance
     cash = b.cash_and_investments or 0.0
     if b.total_assets is not None and b.current_liabilities is not None:
-        ic = (b.total_assets - cash - (b.equity_investments or 0.0) - (b.current_liabilities - (b.debt_current or 0.0))
+        ic = (b.total_assets - cash - (b.equity_investments or 0.0) - (b.other_investments or 0.0)
+              - (b.current_liabilities - (b.debt_current or 0.0))
               - (b.operating_leases or 0.0))
         return ic, "operating"
     if b.equity is not None:

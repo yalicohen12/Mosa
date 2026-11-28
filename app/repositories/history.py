@@ -10,6 +10,7 @@ from typing import Protocol
 from app.backtest.runner import CompanyData
 from app.backtest.runner import MarketData as PitMarket
 from app.data import edgar
+from app.data.macro import load_damodaran
 from app.data.errors import DataError
 from app.repositories.market_data import MarketData
 
@@ -37,4 +38,4 @@ class LiveHistoryData:
         if px is None or index is None:
             raise DataError(f"no price history for {ticker}")
         return (CompanyData(ticker=ticker, cik=f.cik, sic=f.sic, facts=facts, prices=px),
-                PitMarket(index=index, rf=bt.load_rf(RATE_MAX_AGE_DAYS), erp=bt.load_erp()))
+                PitMarket(index=index, rf=bt.load_rf(RATE_MAX_AGE_DAYS), erp=bt.load_erp(), industry=load_damodaran()[2]))

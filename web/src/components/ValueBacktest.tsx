@@ -23,15 +23,37 @@ function Body({ r, onPick }: { r: Backtest; onPick: (buy: number, sell: number) 
     if (v) onPick(uniq(r.grid.map((g) => g.buy_below))[v[1]], uniq(r.grid.map((g) => g.sell_above))[v[0]])
   }, heatBox)
   useEChart(walk, undefined, walkBox)
+  const open = sel.trades.some((x) => x.open)
+  const gap = sel.total_return - bench.total_return
+  const rows: [string, string, string][] = [
+    ['Total return', fmtSignedPct(sel.total_return, 0), fmtSignedPct(bench.total_return, 0)],
+    ['Per year', fmtSignedPct(sel.annualised, 1), fmtSignedPct(bench.annualised, 1)],
+    ['Time invested', fmtPct(sel.pct_invested, 0), '100%'],
+    ['Worst drop', fmtSignedPct(sel.max_drawdown, 0), fmtSignedPct(bench.max_drawdown, 0)],
+    ['Trades', String(sel.trades.length), '1 (buy on day one)'],
+  ]
   return (
-    <div className="mt-2 flex flex-col gap-3">
-      <p className="text-sm">
-        Buy {fmtPct(sel.buy_below, 0)} below value, sell {fmtPct(sel.sell_above, 0)} above: <b>{fmtSignedPct(sel.total_return, 0)}</b> ({fmtSignedPct(sel.annualised, 1)}/yr, {sel.trades.length} trades,
-        invested {fmtPct(sel.pct_invested, 0)} of the time, max drawdown {fmtSignedPct(sel.max_drawdown, 0)}{sel.trades.some((x) => x.open) && '; the last position is still open, marked to the latest price'}) against buy-and-hold <b>{fmtSignedPct(bench.total_return, 0)}</b> ({fmtSignedPct(bench.annualised, 1)}/yr, max drawdown {fmtSignedPct(bench.max_drawdown, 0)}).
-      </p>
-      <p className="text-[.78rem] text-muted-foreground">Cells show return minus buy-and-hold; click one to see its trades.</p>
-      <div ref={heatBox} role="img" aria-label="Backtest return against buy-and-hold for each buy and sell threshold" style={{ height: compact ? 200 : 240 }} />
-      <div ref={walkBox} role="img" aria-label="Price, Mosa value and the selected strategy's buys and sells" style={{ height: compact ? 220 : 260 }} />
+    <div className="mt-2 flex flex-col gap-4">
+      <div>
+        <p className="text-sm">
+          If you had bought when the price was <b>{fmtPct(sel.buy_below, 0)} or more below</b> Mosa's value and sold when it was <b>{fmtPct(sel.sell_above, 0)} or more above</b> it, you would have {gap >= 0 ? 'beaten' : 'trailed'} simply holding by <b>{Math.abs(gap * 100).toFixed(0)} points</b>.
+          {open && ' The last position is still open, valued at the latest price.'}
+        </p>
+        <table className="mt-2 w-full max-w-md text-sm tabular-nums">
+          <thead><tr className="text-left text-muted-foreground"><th className="py-1 font-normal" /><th className="font-normal">This rule</th><th className="font-normal">Just hold</th></tr></thead>
+          <tbody>{rows.map(([k, a, h]) => <tr key={k} className="border-t"><td className="py-1 text-muted-foreground">{k}</td><td>{a}</td><td>{h}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <div>
+        <h4 className="text-sm font-medium">Which rule works best?</h4>
+        <p className="mb-1 text-[.78rem] text-muted-foreground">Each square is one rule: down the side, how far below value to buy; across the bottom, how far above to sell. The number is its return minus just holding. Blue = it beat holding, orange = it trailed. Click a square to see that rule below.</p>
+        <div ref={heatBox} role="img" aria-label="Backtest return against buy-and-hold for each buy and sell threshold" style={{ height: compact ? 200 : 240 }} />
+      </div>
+      <div>
+        <h4 className="text-sm font-medium">What the selected rule did</h4>
+        <p className="mb-1 text-[.78rem] text-muted-foreground">Black line = price, dashed green line = Mosa value (updated each quarter). ▲ = bought, ◆ = sold.</p>
+        <div ref={walkBox} role="img" aria-label="Price, Mosa value and the selected strategy's buys and sells" style={{ height: compact ? 220 : 260 }} />
+      </div>
       <p className="text-[.78rem] text-muted-foreground">{r.method}</p>
     </div>
   )

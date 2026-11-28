@@ -13,9 +13,8 @@ describe('backtestHeatmapOption', () => {
     const d = o.series[0].data
     expect(d).toHaveLength(4)
     expect(d[0].value.slice(0, 3)).toEqual([0, 0, 0.25]) // x = sell index, y = buy index
-    expect(d[0].itemStyle.color).toBe(t['heat-under'])
     expect(d[1].value[2]).toBeCloseTo(-0.15)
-    expect(d[1].itemStyle.color).toBe(t['heat-over'])
+    expect(o.visualMap.pieces).toEqual([{ gte: 0, color: t['heat-under'] }, { lt: 0, color: t['heat-over'] }])
   })
 })
 

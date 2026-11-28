@@ -12,7 +12,7 @@ export function backtestHeatmapOption({ t, grid, benchmark, compact }: { t: Char
   const buys = [...new Set(grid.map((g) => g.buy_below))], sells = [...new Set(grid.map((g) => g.sell_above))]
   const data = grid.map((g) => {
     const diff = g.total_return - benchmark.total_return, fill = diff >= 0 ? t['heat-under'] : t['heat-over']
-    return { value: [sells.indexOf(g.sell_above), buys.indexOf(g.buy_below), diff, g.total_return, g.trades.length], itemStyle: { color: fill }, label: { show: true, color: onColor(fill, t.text), fontSize: compact ? 10 : 12, formatter: fmtSignedPct(diff, 0) } }
+    return { value: [sells.indexOf(g.sell_above), buys.indexOf(g.buy_below), diff, g.total_return, g.trades.length], label: { show: true, color: onColor(fill, t.text), fontSize: compact ? 10 : 12, formatter: fmtSignedPct(diff, 0) } }
   })
   return {
     animation: false, textStyle: { fontFamily: FONT },
@@ -20,6 +20,8 @@ export function backtestHeatmapOption({ t, grid, benchmark, compact }: { t: Char
     tooltip: tooltip(t, { formatter: (p: { value: number[] }) => `Buy ${pct0(buys[p.value[1]])} below, sell ${pct0(sells[p.value[0]])} above<br/>Return <b>${fmtSignedPct(p.value[3], 0)}</b> (${fmtSignedPct(p.value[2], 0)} vs buy-and-hold), ${p.value[4]} trades` }),
     xAxis: { ...categoryAxis(t, sells.map(pct0)), name: 'Sell when price is above value by', nameLocation: 'middle', nameGap: 28, nameTextStyle: axisText(t, 11), splitArea: { show: false } },
     yAxis: { ...categoryAxis(t, buys.map(pct0)), name: 'Buy below by', nameLocation: 'middle', nameGap: compact ? 36 : 44, nameTextStyle: axisText(t, 11), inverse: true },
+    // heatmap needs a visualMap (ECharts throws without one); hidden, it just colours cells blue when ahead of buy-and-hold and orange when behind
+    visualMap: { type: 'piecewise', show: false, dimension: 2, pieces: [{ gte: 0, color: t['heat-under'] }, { lt: 0, color: t['heat-over'] }] },
     series: [{ type: 'heatmap', data, itemStyle: { borderColor: t.surface, borderWidth: 2 } }],
   }
 }

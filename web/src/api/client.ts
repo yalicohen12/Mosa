@@ -1,4 +1,4 @@
-import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Provenance, ValueHistory, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
+import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Provenance, ValueHistory, ValueBacktest, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
 
 import * as S from './gen/schemas'
 
@@ -487,4 +487,9 @@ export async function getCalibration(signal?: AbortSignal): Promise<Calibration>
       band_expected: 0.8, widen_bands: false, message: `Resolve ${Math.max(0, 5 - pairs.length)} more theses to see your calibration.` }
   }
   return req('/api/journal/calibration', S.journalCalibrationResponse, { signal })
+}
+
+export async function getValueBacktest(ticker: string, buy: number, sell: number, signal?: AbortSignal): Promise<ValueBacktest> {
+  if (FIX) return check(S.ValueBacktestOut, { ...(await import('../fixtures/value-backtest.json')).default, ticker }, 'fixture value-backtest.json')
+  return req(`/api/companies/${encodeURIComponent(ticker)}/value-backtest?buy_below=${buy}&sell_above=${sell}`, S.valueBacktestResponse, { signal })
 }

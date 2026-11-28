@@ -197,6 +197,10 @@ export const StepOut = z.object({ "group": z.string(), "label": z.string(), "val
 export type StepOut = z.infer<typeof StepOut>
 export const RerunOut = z.object({ "snapshot_id": z.string(), "ticker": z.string(), "created_at": z.string(), "then": RerunPoint, "now": RerunPoint, "steps": z.array(StepOut), "mos_value_effect": z.nullable(z.number()), "mos_price_effect": z.nullable(z.number()), "defaults_value_now": z.number(), "notes": z.array(z.string()) })
 export type RerunOut = z.infer<typeof RerunOut>
+export const TradeOut = z.object({ "buy_date": z.string(), "buy_price": z.number(), "sell_date": z.nullable(z.string()), "sell_price": z.nullable(z.number()), "open": z.boolean() })
+export type TradeOut = z.infer<typeof TradeOut>
+export const ResultOut = z.object({ "buy_below": z.number(), "sell_above": z.number(), "total_return": z.number(), "annualised": z.number(), "pct_invested": z.number(), "max_drawdown": z.number(), "trades": z.array(TradeOut) })
+export type ResultOut = z.infer<typeof ResultOut>
 export const RoicYear = z.object({ "fiscal_year": z.int(), "revenue": z.nullable(z.number()), "ebit": z.nullable(z.number()), "tax_rate": z.number(), "nopat": z.nullable(z.number()), "invested_capital": z.nullable(z.number()), "ic_method": z.string(), "avg_invested_capital": z.nullable(z.number()), "nopat_margin": z.nullable(z.number()), "capital_turnover": z.nullable(z.number()), "roic": z.nullable(z.number()), "reinvestment": z.nullable(z.number()), "reinvestment_rate": z.nullable(z.number()) })
 export type RoicYear = z.infer<typeof RoicYear>
 export const RoicTree = z.object({ "ticker": z.string(), "years": z.array(RoicYear), "latest_year": z.nullable(z.int()), "roic": z.nullable(z.number()), "nopat_margin": z.nullable(z.number()), "ebit_margin": z.nullable(z.number()), "tax_rate": z.nullable(z.number()), "capital_turnover": z.nullable(z.number()), "reinvestment_rate_3y": z.nullable(z.number()), "roiic": z.nullable(z.number()), "roiic_years": z.nullable(z.int()), "sustainable_growth": z.nullable(z.number()), "notes": z.array(z.string()) })
@@ -233,6 +237,10 @@ export const ValuationFileExport = z.object({ "assumptions": z.union([Assumption
 export type ValuationFileExport = z.infer<typeof ValuationFileExport>
 export const ValuationRequest = z.object({ "assumptions": z.union([Assumptions, RIAssumptions]) })
 export type ValuationRequest = z.infer<typeof ValuationRequest>
+export const WalkPointOut = z.object({ "date": z.string(), "close": z.number(), "value": z.number() })
+export type WalkPointOut = z.infer<typeof WalkPointOut>
+export const ValueBacktestOut = z.object({ "ticker": z.string(), "reason": z.nullable(z.string()), "grid": z.array(ResultOut), "benchmark": z.nullable(ResultOut), "selected": z.nullable(ResultOut), "walk": z.array(WalkPointOut), "method": z.string() })
+export type ValueBacktestOut = z.infer<typeof ValueBacktestOut>
 export const ValuePointOut = z.object({ "date": z.string(), "price": z.number(), "bear": z.number(), "base": z.number(), "bull": z.number(), "blended": z.number() })
 export type ValuePointOut = z.infer<typeof ValuePointOut>
 export const ValueHistoryOut = z.object({ "ticker": z.string(), "points": z.array(ValuePointOut), "reason": z.nullable(z.string()), "method": z.string() })
@@ -322,6 +330,9 @@ export type ValuationResponse = z.infer<typeof valuationResponse>
 /** POST /api/companies/{ticker}/valuation-file */
 export const exportValuationFileResponse = MosaValuationFile
 export type ExportValuationFileResponse = z.infer<typeof exportValuationFileResponse>
+/** GET /api/companies/{ticker}/value-backtest */
+export const valueBacktestResponse = ValueBacktestOut
+export type ValueBacktestResponse = z.infer<typeof valueBacktestResponse>
 /** GET /api/companies/{ticker}/value-history */
 export const valueHistoryResponse = ValueHistoryOut
 export type ValueHistoryResponse = z.infer<typeof valueHistoryResponse>

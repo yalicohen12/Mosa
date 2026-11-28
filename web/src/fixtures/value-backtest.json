@@ -1,0 +1,367 @@
+{
+ "ticker": "AAPL",
+ "reason": null,
+ "grid": [
+  {
+   "buy_below": 0.0,
+   "sell_above": 0.0,
+   "total_return": 0.1499999999999997,
+   "annualised": 0.16729727934270677,
+   "pct_invested": 0.6363636363636364,
+   "max_drawdown": -0.30000000000000004,
+   "trades": [
+    {
+     "buy_date": "2024-01-01",
+     "buy_price": 100.0,
+     "sell_date": "2024-07-29",
+     "sell_price": 115.0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "buy_below": 0.0,
+   "sell_above": 0.1,
+   "total_return": 0.24999999999999956,
+   "annualised": 0.280152664231031,
+   "pct_invested": 0.7272727272727273,
+   "max_drawdown": -0.30000000000000004,
+   "trades": [
+    {
+     "buy_date": "2024-01-01",
+     "buy_price": 100.0,
+     "sell_date": "2024-08-28",
+     "sell_price": 125.0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "buy_below": 0.0,
+   "sell_above": 0.2,
+   "total_return": 0.2999999999999996,
+   "annualised": 0.33694817895404383,
+   "pct_invested": 0.8181818181818182,
+   "max_drawdown": -0.30000000000000004,
+   "trades": [
+    {
+     "buy_date": "2024-01-01",
+     "buy_price": 100.0,
+     "sell_date": "2024-09-27",
+     "sell_price": 130.0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "buy_below": 0.0,
+   "sell_above": 0.3,
+   "total_return": 0.09999999999999964,
+   "annualised": 0.1112561475340248,
+   "pct_invested": 1.0,
+   "max_drawdown": -0.30000000000000004,
+   "trades": [
+    {
+     "buy_date": "2024-01-01",
+     "buy_price": 100.0,
+     "sell_date": null,
+     "sell_price": null,
+     "open": true
+    }
+   ]
+  },
+  {
+   "buy_below": 0.1,
+   "sell_above": 0.0,
+   "total_return": 0.4375,
+   "annualised": 0.4943187221002012,
+   "pct_invested": 0.45454545454545453,
+   "max_drawdown": -0.125,
+   "trades": [
+    {
+     "buy_date": "2024-03-01",
+     "buy_price": 80.0,
+     "sell_date": "2024-07-29",
+     "sell_price": 115.0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "buy_below": 0.1,
+   "sell_above": 0.1,
+   "total_return": 0.5625,
+   "annualised": 0.6387908437378083,
+   "pct_invested": 0.5454545454545454,
+   "max_drawdown": -0.125,
+   "trades": [
+    {
+     "buy_date": "2024-03-01",
+     "buy_price": 80.0,
+     "sell_date": "2024-08-28",
+     "sell_price": 125.0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "buy_below": 0.1,
+   "sell_above": 0.2,
+   "total_return": 0.625,
+   "annualised": 0.7114977732268457,
+   "pct_invested": 0.6363636363636364,
+   "max_drawdown": -0.125,
+   "trades": [
+    {
+     "buy_date": "2024-03-01",
+     "buy_price": 80.0,
+     "sell_date": "2024-09-27",
+     "sell_price": 130.0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "buy_below": 0.1,
+   "sell_above": 0.3,
+   "total_return": 0.375,
+   "annualised": 0.4225775179087947,
+   "pct_invested": 0.8181818181818182,
+   "max_drawdown": -0.15384615384615385,
+   "trades": [
+    {
+     "buy_date": "2024-03-01",
+     "buy_price": 80.0,
+     "sell_date": null,
+     "sell_price": null,
+     "open": true
+    }
+   ]
+  },
+  {
+   "buy_below": 0.2,
+   "sell_above": 0.0,
+   "total_return": 0.4375,
+   "annualised": 0.4943187221002012,
+   "pct_invested": 0.45454545454545453,
+   "max_drawdown": -0.125,
+   "trades": [
+    {
+     "buy_date": "2024-03-01",
+     "buy_price": 80.0,
+     "sell_date": "2024-07-29",
+     "sell_price": 115.0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "buy_below": 0.2,
+   "sell_above": 0.1,
+   "total_return": 0.5625,
+   "annualised": 0.6387908437378083,
+   "pct_invested": 0.5454545454545454,
+   "max_drawdown": -0.125,
+   "trades": [
+    {
+     "buy_date": "2024-03-01",
+     "buy_price": 80.0,
+     "sell_date": "2024-08-28",
+     "sell_price": 125.0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "buy_below": 0.2,
+   "sell_above": 0.2,
+   "total_return": 0.625,
+   "annualised": 0.7114977732268457,
+   "pct_invested": 0.6363636363636364,
+   "max_drawdown": -0.125,
+   "trades": [
+    {
+     "buy_date": "2024-03-01",
+     "buy_price": 80.0,
+     "sell_date": "2024-09-27",
+     "sell_price": 130.0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "buy_below": 0.2,
+   "sell_above": 0.3,
+   "total_return": 0.375,
+   "annualised": 0.4225775179087947,
+   "pct_invested": 0.8181818181818182,
+   "max_drawdown": -0.15384615384615385,
+   "trades": [
+    {
+     "buy_date": "2024-03-01",
+     "buy_price": 80.0,
+     "sell_date": null,
+     "sell_price": null,
+     "open": true
+    }
+   ]
+  },
+  {
+   "buy_below": 0.3,
+   "sell_above": 0.0,
+   "total_return": 0.6428571428571428,
+   "annualised": 0.7323266197564604,
+   "pct_invested": 0.2727272727272727,
+   "max_drawdown": 0.0,
+   "trades": [
+    {
+     "buy_date": "2024-04-30",
+     "buy_price": 70.0,
+     "sell_date": "2024-07-29",
+     "sell_price": 115.0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "buy_below": 0.3,
+   "sell_above": 0.1,
+   "total_return": 0.7857142857142856,
+   "annualised": 0.899809565947332,
+   "pct_invested": 0.36363636363636365,
+   "max_drawdown": 0.0,
+   "trades": [
+    {
+     "buy_date": "2024-04-30",
+     "buy_price": 70.0,
+     "sell_date": "2024-08-28",
+     "sell_price": 125.0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "buy_below": 0.3,
+   "sell_above": 0.2,
+   "total_return": 0.857142857142857,
+   "annualised": 0.9840969054096891,
+   "pct_invested": 0.45454545454545453,
+   "max_drawdown": 0.0,
+   "trades": [
+    {
+     "buy_date": "2024-04-30",
+     "buy_price": 70.0,
+     "sell_date": "2024-09-27",
+     "sell_price": 130.0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "buy_below": 0.3,
+   "sell_above": 0.3,
+   "total_return": 0.5714285714285712,
+   "annualised": 0.649158821671532,
+   "pct_invested": 0.6363636363636364,
+   "max_drawdown": -0.15384615384615397,
+   "trades": [
+    {
+     "buy_date": "2024-04-30",
+     "buy_price": 70.0,
+     "sell_date": null,
+     "sell_price": null,
+     "open": true
+    }
+   ]
+  }
+ ],
+ "benchmark": {
+  "buy_below": 0.0,
+  "sell_above": 0.0,
+  "total_return": 0.09999999999999964,
+  "annualised": 0.1112561475340248,
+  "pct_invested": 1.0,
+  "max_drawdown": -0.30000000000000004,
+  "trades": []
+ },
+ "selected": {
+  "buy_below": 0.2,
+  "sell_above": 0.2,
+  "total_return": 0.625,
+  "annualised": 0.7114977732268457,
+  "pct_invested": 0.6363636363636364,
+  "max_drawdown": -0.125,
+  "trades": [
+   {
+    "buy_date": "2024-03-01",
+    "buy_price": 80.0,
+    "sell_date": "2024-09-27",
+    "sell_price": 130.0,
+    "open": false
+   }
+  ]
+ },
+ "walk": [
+  {
+   "date": "2024-01-01",
+   "close": 100,
+   "value": 100.0
+  },
+  {
+   "date": "2024-01-31",
+   "close": 92,
+   "value": 100.0
+  },
+  {
+   "date": "2024-03-01",
+   "close": 80,
+   "value": 100.0
+  },
+  {
+   "date": "2024-03-31",
+   "close": 75,
+   "value": 100.0
+  },
+  {
+   "date": "2024-04-30",
+   "close": 70,
+   "value": 100.0
+  },
+  {
+   "date": "2024-05-30",
+   "close": 85,
+   "value": 105.0
+  },
+  {
+   "date": "2024-06-29",
+   "close": 100,
+   "value": 105.0
+  },
+  {
+   "date": "2024-07-29",
+   "close": 115,
+   "value": 105.0
+  },
+  {
+   "date": "2024-08-28",
+   "close": 125,
+   "value": 105.0
+  },
+  {
+   "date": "2024-09-27",
+   "close": 130,
+   "value": 105.0
+  },
+  {
+   "date": "2024-10-27",
+   "close": 120,
+   "value": 105.0
+  },
+  {
+   "date": "2024-11-26",
+   "close": 110,
+   "value": 105.0
+  }
+ ],
+ "method": "Historical and in-sample: buys when the price is below Mosa's blended value by the buy threshold and sells when it is above by the sell threshold, checked daily against the value as of the latest quarter-end. A single stock gives few trades, so treat any one cell as an illustration, not an expectation. No costs or taxes."
+}

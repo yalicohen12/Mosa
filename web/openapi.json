@@ -4866,6 +4866,52 @@
         "title": "RerunPoint",
         "type": "object"
       },
+      "ResultOut": {
+        "properties": {
+          "annualised": {
+            "title": "Annualised",
+            "type": "number"
+          },
+          "buy_below": {
+            "title": "Buy Below",
+            "type": "number"
+          },
+          "max_drawdown": {
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "pct_invested": {
+            "title": "Pct Invested",
+            "type": "number"
+          },
+          "sell_above": {
+            "title": "Sell Above",
+            "type": "number"
+          },
+          "total_return": {
+            "title": "Total Return",
+            "type": "number"
+          },
+          "trades": {
+            "items": {
+              "$ref": "#/components/schemas/TradeOut"
+            },
+            "title": "Trades",
+            "type": "array"
+          }
+        },
+        "required": [
+          "buy_below",
+          "sell_above",
+          "total_return",
+          "annualised",
+          "pct_invested",
+          "max_drawdown",
+          "trades"
+        ],
+        "title": "ResultOut",
+        "type": "object"
+      },
       "ReverseSolve": {
         "properties": {
           "current": {
@@ -6428,6 +6474,55 @@
         "title": "TickerHit",
         "type": "object"
       },
+      "TradeOut": {
+        "properties": {
+          "buy_date": {
+            "format": "date",
+            "title": "Buy Date",
+            "type": "string"
+          },
+          "buy_price": {
+            "title": "Buy Price",
+            "type": "number"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "sell_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sell Date"
+          },
+          "sell_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sell Price"
+          }
+        },
+        "required": [
+          "buy_date",
+          "buy_price",
+          "sell_date",
+          "sell_price",
+          "open"
+        ],
+        "title": "TradeOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -6731,6 +6826,74 @@
         "title": "ValuationResult",
         "type": "object"
       },
+      "ValueBacktestOut": {
+        "properties": {
+          "benchmark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grid": {
+            "items": {
+              "$ref": "#/components/schemas/ResultOut"
+            },
+            "title": "Grid",
+            "type": "array"
+          },
+          "method": {
+            "default": "Historical and in-sample: buys when the price is below Mosa's blended value by the buy threshold and sells when it is above by the sell threshold, checked daily against the value as of the latest quarter-end. A single stock gives few trades, so treat any one cell as an illustration, not an expectation. No costs or taxes.",
+            "title": "Method",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "selected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "walk": {
+            "items": {
+              "$ref": "#/components/schemas/WalkPointOut"
+            },
+            "title": "Walk",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ticker",
+          "reason",
+          "grid",
+          "benchmark",
+          "selected",
+          "walk"
+        ],
+        "title": "ValueBacktestOut",
+        "type": "object"
+      },
       "ValueHistoryOut": {
         "properties": {
           "method": {
@@ -6861,6 +7024,30 @@
           "default_mos_overvalued"
         ],
         "title": "VerdictThresholdsOut",
+        "type": "object"
+      },
+      "WalkPointOut": {
+        "properties": {
+          "close": {
+            "title": "Close",
+            "type": "number"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "close",
+          "value"
+        ],
+        "title": "WalkPointOut",
         "type": "object"
       },
       "WatchRowOut": {
@@ -8394,6 +8581,74 @@
         "summary": "Export Valuation File",
         "tags": [
           "valuation-file"
+        ]
+      }
+    },
+    "/api/companies/{ticker}/value-backtest": {
+      "get": {
+        "description": "Data errors (unknown ticker, SEC outage) propagate to the global handler: 404 / 503.",
+        "operationId": "value_backtest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+              "title": "Ticker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "buy_below",
+            "required": false,
+            "schema": {
+              "default": 0.2,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Buy Below",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sell_above",
+            "required": false,
+            "schema": {
+              "default": 0.2,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Sell Above",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValueBacktestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Value Backtest",
+        "tags": [
+          "value-backtest"
         ]
       }
     },

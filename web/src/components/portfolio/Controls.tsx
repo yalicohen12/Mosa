@@ -36,11 +36,11 @@ export function Controls({ p, scopes, onChange, today }: { p: PortfolioParams; s
             {SCOPES.map(([v, label]) => <option key={v} value={v}>{label}{scopes?.[v] != null ? ` (${scopes[v]})` : ''}</option>)}
           </select>
         </label>
-        {!today && <label className="flex flex-col gap-1 text-sm">Company list
+        <label className="flex flex-col gap-1 text-sm">Company list
           <select aria-label="Company list" className="h-8 rounded-md border bg-background px-2 text-sm disabled:opacity-50" value={d.universe} disabled={!!d.tickers.trim()} onChange={(e) => set({ universe: e.currentTarget.value as Universe })}>
             {UNIVERSES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>
-        </label>}
+        </label>
         <Input aria-label="Tickers" className="h-8" placeholder="or type tickers: AAPL, KO, XOM" value={d.tickers} onChange={(e) => set({ tickers: e.currentTarget.value })} />
       </div>
       <div className="flex flex-col gap-2.5">

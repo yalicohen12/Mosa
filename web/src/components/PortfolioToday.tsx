@@ -1,3 +1,4 @@
+import { Warmup } from './portfolio/Warmup'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { PortfolioParams } from '../api/client'
@@ -41,7 +42,7 @@ export function PortfolioToday() {
       </Card>
       <div className="flex min-w-0 flex-col gap-3.5">
         <p className="text-[.85rem] text-muted-foreground">If you started fresh today, the Backtest's rule would hold these: stocks priced well below Mosa's value, best-ranked first, equal weight. It is the same rule the Backtest tab tests, applied to today's prices; it is not a recommendation.</p>
-        {r && r.pending.length > 0 && <p className="rounded-md border px-3 py-2 text-sm" role="status">Preparing company histories: {r.candidates + skipped} of {r.candidates + skipped + r.pending.length} ready. Results use what is ready and update on their own.</p>}
+        {r && r.pending.length > 0 && <Warmup ready={r.candidates + skipped} total={r.candidates + skipped + r.pending.length} />}
         {q.isPending && <Skeleton className="h-64 w-full" />}
         {q.isError && <p className="text-sm text-muted-foreground">The portfolio could not be loaded. Is the API running?</p>}
         {r && (

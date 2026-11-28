@@ -1,3 +1,4 @@
+import { Warmup } from './portfolio/Warmup'
 import { useMemo, useRef, useState } from 'react'
 import type { PortfolioParams } from '../api/client'
 import { equityOption } from '../charts/portfolioOptions'
@@ -58,7 +59,7 @@ export function PortfolioBacktest() {
           <p className="text-sm text-muted-foreground">Only companies Mosa values reliably are included{r ? ` (${r.used.length} here)` : ''}. Change the rule on the left; the tiles below update.</p>
         </section>
         {r && r.pending.length > 0 && (
-          <p className="rounded-md border px-3 py-2 text-sm" role="status">Preparing company histories: {r.used.length + skipped} of {total} ready. The first run builds 10 years of values per company and takes a few minutes; results use what is ready and update on their own.</p>
+          <Warmup ready={r.used.length + skipped} total={total} note="The first run builds 10 years of values per company and takes a few minutes." />
         )}
         {q.isPending && <Skeleton className="h-64 w-full" />}
         {q.isError && <p className="text-sm text-muted-foreground">The backtest could not be loaded. Is the API running?</p>}

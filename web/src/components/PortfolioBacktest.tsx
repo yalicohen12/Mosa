@@ -3,7 +3,10 @@ import type { PortfolioParams } from '../api/client'
 import { equityOption } from '../charts/portfolioOptions'
 import { usePortfolioBacktest } from '../hooks'
 import { useChartTheme, useCompact, useEChart } from '../theme'
-import { Card, CardTitle } from '@/components/ui/card'
+import { useMediaQuery } from '../hooks'
+import { chartHeight, ChartFrame } from './ChartFrame'
+import { Sub } from './Bits'
+import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -19,8 +22,8 @@ function Curve({ h, invert }: { h: H; invert: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const t = useChartTheme(box), compact = useCompact()
   const opt = useMemo(() => equityOption({ t, h, invert, compact }), [t, h, invert, compact])
-  useEChart(opt, undefined, box)
-  return <div ref={box} role="img" aria-label={`Growth over ${h.years} years: the rule, the same companies held, the S&P 500 and the Nasdaq 100`} style={{ height: compact ? 230 : 290 }} />
+  const ref = useEChart(opt, undefined, box)
+  return <ChartFrame chartRef={ref} title="Growth" sub={`last ${h.years} years`} height={chartHeight(compact)} aria={`Growth over ${h.years} years: the rule, the same companies held, the S&P 500, the equal-weight S&P 500 and the Nasdaq 100`} />
 }
 
 const tabClass = 'px-3 py-1 text-[.85rem]'
@@ -28,19 +31,26 @@ const tabClass = 'px-3 py-1 text-[.85rem]'
 export function PortfolioBacktest() {
   const [p, setP] = useState<PortfolioParams>({ tickers: '', scope: 'all', invert: false, slots: 10, buy: 0.2, sell: 0.2, conviction: 0, sectorCap: null })
   const [years, setYears] = useState(5)
+  const wide = useMediaQuery('(min-width: 1100px)')
   const q = usePortfolioBacktest(p)
   const r = q.data
   const h = r?.horizons.find((x) => x.years === years) ?? r?.horizons.at(-1)
   const skipped = r ? Object.keys(r.skipped).length : 0
   const total = r ? r.used.length + r.pending.length + skipped : 0
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[17.5rem_minmax(0,1fr)]">
-      <Card className="p-4 lg:sticky lg:top-4">
-        <CardTitle>Settings</CardTitle>
-        <div className="mt-3"><Controls p={p} scopes={r?.scopes} onChange={setP} /></div>
+    <div className="grid grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-[340px_minmax(0,1fr)]">
+      {/* the valuation tab's rail width; native disclosure, open beside the results on desktop, tucked away on narrow screens */}
+      <Card as="aside" className="min-[1100px]:sticky min-[1100px]:top-3">
+        <details open={wide} key={String(wide)} className="group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[.95rem] font-semibold [&::-webkit-details-marker]:hidden">
+            Settings <Sub>{p.invert ? 'mirror · ' : ''}{p.tickers.trim() ? 'your tickers' : p.scope === 'all' ? 'whole list' : p.scope} · {p.slots} slots · buy {Math.round(p.buy * 100)}% / sell {Math.round(p.sell * 100)}%</Sub>
+            <span aria-hidden className="text-muted-foreground transition-transform group-open:rotate-180">▾</span>
+          </summary>
+          <div className="mt-3"><Controls p={p} scopes={r?.scopes} onChange={setP} /></div>
+        </details>
       </Card>
-      <div className="flex min-w-0 flex-col gap-4">
-        <p className="text-sm text-muted-foreground">Hold only stocks priced well below Mosa's value (or, as a check, the opposite), sell when they are well above, and compare with holding the same companies, the S&P 500 and the Nasdaq 100 over the same days. Only companies Mosa values reliably are included{r ? ` (${r.used.length} here)` : ''}.</p>
+      <div className="flex min-w-0 flex-col gap-3.5">
+        <p className="text-[.85rem] text-muted-foreground">Hold only stocks priced well below Mosa's value (or, as a check, the opposite), sell when they are well above, and compare with holding the same companies, the S&P 500 (cap- and equal-weighted) and the Nasdaq 100 over the same days. Only companies Mosa values reliably are included{r ? ` (${r.used.length} here)` : ''}.</p>
         {r && r.pending.length > 0 && (
           <p className="rounded-md border px-3 py-2 text-sm" role="status">Preparing company histories: {r.used.length + skipped} of {total} ready. The first run builds 10 years of values per company and takes a few minutes; results use what is ready and update on their own.</p>
         )}
@@ -50,15 +60,15 @@ export function PortfolioBacktest() {
         {r && h && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">Last {h.years} years</h2>
+              <h2 className="text-[.95rem] font-semibold">Last {h.years} years</h2>
               <ToggleGroup type="single" value={String(h.years)} onValueChange={(v) => v && setYears(Number(v))} aria-label="Period">
                 {r.horizons.map((x) => <ToggleGroupItem key={x.years} value={String(x.years)}>{x.years}y</ToggleGroupItem>)}
               </ToggleGroup>
             </div>
             {p.invert && <p className="rounded-md border border-overvalued/40 bg-overvalued-bg px-3 py-2 text-sm">This is the mirror image of the real rule: it buys stocks priced <b>above</b> Mosa's value and sells them once they fall <b>below</b> it. If Mosa's value carries information, this should do clearly worse than the real rule.</p>}
-            <Summary h={h} invert={p.invert} />
-            <Card className="p-3"><Curve h={h} invert={p.invert} /></Card>
-            <Card className="p-3">
+            <Summary h={h} invert={p.invert} p={p} />
+            <Curve h={h} invert={p.invert} />
+            <Card>
               <Tabs defaultValue="trades">
                 <TabsList><TabsTrigger value="trades" className={tabClass}>Trades <span className="opacity-70">{h.portfolio.trades.length}</span></TabsTrigger><TabsTrigger value="settings" className={tabClass}>Compare settings</TabsTrigger></TabsList>
                 <TabsContent value="trades"><TradesTab h={h} sectors={r.sectors} years={h.years} /></TabsContent>

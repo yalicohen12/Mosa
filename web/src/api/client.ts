@@ -1,4 +1,4 @@
-import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Provenance, ValueHistory, ValueBacktest, PortfolioBacktest, Sweep, TradeWalk, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
+import type { Calibration, JournalEntry, JournalEntryIn, RoicTree, AssumptionPatch, Assumptions, Company, PatchResult, QualityReport, FileMonteCarlo, ImportedValuation, ValuationFile, CompanyBaseRates, Financials, Provenance, ValueHistory, ValueBacktest, PortfolioBacktest, Placebo, Sweep, TradeWalk, Model, RIAssumptions, RIValuation, MCConfig, MCResult, PeersPut, Relative, Rerun, SavedScenario, ScenarioSet, ScenarioWeights, SensitivityGrid, Snapshot, SensitivityRequest, TickerHit, ValuationResult, Watchlist, WatchRow, StressReport, QualityPeers } from './types'
 
 import * as S from './gen/schemas'
 
@@ -518,6 +518,12 @@ export async function getSweep(p: PortfolioParams, years: number, signal?: Abort
   if (p.sectorCap) q.set('sector_cap', String(p.sectorCap))
   if (p.invert) q.set('invert', 'true')
   return req(`/api/portfolio-backtest/sweep?${q}`, S.sweepResponse, { signal })
+}
+
+/** A shuffled signal on the same companies: is the rule's result more than luck of the pick? */
+export async function getPlacebo(p: PortfolioParams, years: number, signal?: AbortSignal): Promise<Placebo | null> {
+  if (FIX) return check(S.PlaceboOut, (await import('../fixtures/portfolio-placebo.json')).default, 'fixture portfolio-placebo.json')
+  return req(`/api/portfolio-backtest/placebo?years=${years}&${portfolioQuery(p)}`, S.placeboResponse, { signal })
 }
 
 export async function getTradeWalk(ticker: string, years: number, signal?: AbortSignal): Promise<TradeWalk> {

@@ -9,9 +9,9 @@ type H = PortfolioBacktest['horizons'][number]
 const pct0 = (v: number) => `${Math.round(v * 100)}%`
 const pctAxis = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v * 100))}%`
 
-export const INDEX_NAMES: Record<string, string> = { SPY: 'S&P 500', QQQ: 'Nasdaq 100' }
+export const INDEX_NAMES: Record<string, string> = { SPY: 'S&P 500', RSP: 'S&P 500 equal weight', QQQ: 'Nasdaq 100' }
 /** Blue and orange are the two theme colours that stay apart in light, dark and high-contrast; Summary's tile swatches use the same pair. */
-const INDEX_COLOR: Record<string, (t: ChartTheme) => string> = { SPY: (t) => t.under, QQQ: (t) => t.over }
+const INDEX_COLOR: Record<string, (t: ChartTheme) => string> = { SPY: (t) => t.under, RSP: (t) => t.warn, QQQ: (t) => t.over }
 
 /** Growth since the start, as percent: the rule against holding the same companies, the S&P 500 and the Nasdaq 100. */
 export const ruleName = (invert: boolean) => (invert ? 'Buy high, sell low' : 'Buy low, sell high')

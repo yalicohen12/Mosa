@@ -2,10 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import fixture from './fixtures/portfolio-backtest.json'
+import placebo from './fixtures/portfolio-placebo.json'
 import { PortfolioBacktest } from './components/PortfolioBacktest'
 
-const api = vi.hoisted(() => ({ get: vi.fn(), walk: vi.fn() }))
-vi.mock('./api/client', async (orig) => ({ ...(await orig<typeof import('./api/client')>()), getPortfolioBacktest: api.get, getSweep: vi.fn(async () => null), getTradeWalk: api.walk }))
+const api = vi.hoisted(() => ({ get: vi.fn(), walk: vi.fn(), placebo: vi.fn() }))
+vi.mock('./api/client', async (orig) => ({ ...(await orig<typeof import('./api/client')>()), getPortfolioBacktest: api.get, getSweep: vi.fn(async () => null), getPlacebo: api.placebo, getTradeWalk: api.walk }))
 // the charts are not what is tested here (echarts-render.test.ts renders them for real)
 vi.mock('./theme', async (orig) => ({ ...(await orig<typeof import('./theme')>()), useEChart: () => undefined, useChartTheme: () => new Proxy({}, { get: () => '#888' }) }))
 
@@ -13,7 +14,7 @@ beforeAll(() => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia
 })
-afterEach(() => { cleanup(); api.get.mockReset(); api.walk.mockReset() })
+afterEach(() => { cleanup(); api.get.mockReset(); api.walk.mockReset(); api.placebo.mockReset() })
 
 const renderIt = () => render(<QueryClientProvider client={new QueryClient()}><PortfolioBacktest /></QueryClientProvider>)
 
@@ -28,6 +29,16 @@ describe('portfolio backtest page', () => {
     fireEvent.change(screen.getByLabelText('Tickers'), { target: { value: 'aapl, ko' } })
     fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }))
     await waitFor(() => expect(api.get).toHaveBeenLastCalledWith(expect.objectContaining({ tickers: 'AAPL, KO' }), expect.anything()))
+  })
+
+  it('shows the equal-weight S&P 500 and the random-signal luck check', async () => {
+    api.get.mockResolvedValue(fixture)
+    api.placebo.mockResolvedValue(placebo)
+    renderIt()
+    await screen.findByRole('radio', { name: '10y' })
+    expect(screen.getAllByText('S&P 500 equal weight').length).toBeGreaterThan(0)
+    expect((await screen.findByTestId('placebo')).textContent).toContain('beat 27 of 30 random runs')
+    expect(api.placebo).toHaveBeenCalledWith(expect.objectContaining({ slots: 10 }), 5, expect.anything())
   })
 
   it('holds edits as a draft until Run is pressed', async () => {

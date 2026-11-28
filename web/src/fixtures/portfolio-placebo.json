@@ -1,0 +1,9 @@
+{
+ "years": 5,
+ "rule_return": 0.62,
+ "placebo_median": 0.31,
+ "placebo_p10": 0.12,
+ "placebo_p90": 0.55,
+ "beats": 27,
+ "runs": 30
+}

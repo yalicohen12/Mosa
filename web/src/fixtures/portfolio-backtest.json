@@ -88,6 +88,28 @@
      ],
      "trades": []
     },
+    "RSP": {
+     "total_return": 0.285,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       0.97
+      ],
+      [
+       "2025-01-01",
+       1.09125
+      ],
+      [
+       "2026-01-01",
+       1.2125
+      ]
+     ],
+     "trades": []
+    },
     "QQQ": {
      "total_return": 0.45,
      "annualised": 0.125,
@@ -188,6 +210,28 @@
       [
        "2026-01-01",
        1.25
+      ]
+     ],
+     "trades": []
+    },
+    "RSP": {
+     "total_return": 0.285,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       0.97
+      ],
+      [
+       "2025-01-01",
+       1.09125
+      ],
+      [
+       "2026-01-01",
+       1.2125
       ]
      ],
      "trades": []
@@ -296,6 +340,28 @@
      ],
      "trades": []
     },
+    "RSP": {
+     "total_return": 0.285,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       0.97
+      ],
+      [
+       "2025-01-01",
+       1.09125
+      ],
+      [
+       "2026-01-01",
+       1.2125
+      ]
+     ],
+     "trades": []
+    },
     "QQQ": {
      "total_return": 0.45,
      "annualised": 0.125,
@@ -396,6 +462,28 @@
       [
        "2026-01-01",
        1.25
+      ]
+     ],
+     "trades": []
+    },
+    "RSP": {
+     "total_return": 0.285,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       0.97
+      ],
+      [
+       "2025-01-01",
+       1.09125
+      ],
+      [
+       "2026-01-01",
+       1.2125
       ]
      ],
      "trades": []

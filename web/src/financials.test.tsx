@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Financials, StatementColumn, StatementLine } from './api/types'
-import { cell, columnsFor, notesFor, priorYear, sourceText } from './financials'
+import { cell, columnsFor, growthSeries, median, notesFor, priorYear, sourceText } from './financials'
 import fixture from './fixtures/financials.json'
 
 window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia // chart hooks
@@ -80,6 +80,19 @@ describe('Financials tab', () => {
     const rev = links.find((a) => /Revenue FY2026/.test(a.getAttribute('aria-label') ?? ''))
     expect(rev?.getAttribute('href')).toMatch(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/320193\//)
     expect(rev?.getAttribute('aria-label')).toMatch(/XBRL RevenueFromContractWithCustomerExcludingAssessedTax, 10-K filed/)
+  })
+})
+
+describe('median and growthSeries', () => {
+  it('median ignores gaps and averages the middle pair', () => {
+    expect(median([3, null, 1, 2])).toBe(2)
+    expect(median([4, 1, 2, 3])).toBe(2.5)
+    expect(median([null])).toBeNull()
+  })
+  it('growth is YoY percent vs the prior fiscal year; TTM and a zero base are gaps', () => {
+    const cols = [col('FY2023', 'FY', 2023, null, {}), col('FY2024', 'FY', 2024, null, {}), col('FY2025', 'FY', 2025, null, {}), col('TTM', 'TTM', 2025, null, {})]
+    expect(growthSeries(cols, [100, 110, -55, 90])).toEqual([null, 10, -150, null])
+    expect(growthSeries(cols, [0, 5, null, 1])).toEqual([null, null, null, null])
   })
 })
 

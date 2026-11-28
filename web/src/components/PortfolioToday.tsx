@@ -37,7 +37,7 @@ export function PortfolioToday() {
             Settings <Sub>{p.slots} slots · buy {Math.round(p.buy * 100)}% below value</Sub>
             <span aria-hidden className="text-muted-foreground transition-transform group-open:rotate-180">▾</span>
           </summary>
-          <div className="mt-3"><Controls today p={p} scopes={r?.scopes} onChange={setP} /></div>
+          <div className="mt-3"><Controls today p={p} scopes={q.isPlaceholderData ? undefined : r?.scopes} onChange={setP} /></div>
         </details>
       </Card>
       <div className="flex min-w-0 flex-col gap-3.5">

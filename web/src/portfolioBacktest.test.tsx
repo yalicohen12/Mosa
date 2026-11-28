@@ -37,7 +37,7 @@ describe('portfolio backtest page', () => {
     renderIt()
     await screen.findByRole('radio', { name: '10y' })
     expect(screen.getAllByText('S&P 500 equal weight').length).toBeGreaterThan(0)
-    expect((await screen.findByTestId('placebo')).textContent).toContain('beat 27 of 30 random runs')
+    expect((await screen.findByTestId('placebo')).textContent).toContain('beat 190 of them')
     expect(api.placebo).toHaveBeenCalledWith(expect.objectContaining({ slots: 10 }), 5, expect.anything())
   })
 

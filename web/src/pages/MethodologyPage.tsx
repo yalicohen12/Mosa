@@ -37,6 +37,14 @@ const mos = 1 - EX.price / EX.value
 // price at which each band starts, from MoS = 1 - price / value
 const underBelow = EX.value * (1 - DEFAULT_MOS_UNDERVALUED)
 const overAbove = EX.value * (1 - DEFAULT_MOS_OVERVALUED)
+const lastCash = EX.fcff[EX.fcff.length - 1]
+const nextCash = lastCash * (1 + EX.growth)
+// the terminal value's derivation, one line per operation
+const TV_STEPS = [
+  ['Grow the last forecast year by one more year', `${m(lastCash)} × ${(1 + EX.growth).toFixed(2)} = $${nextCash.toFixed(2)}`],
+  ['Value that cash growing forever, as of year 5', `$${nextCash.toFixed(2)} ÷ (${fmtPct(EX.wacc, 0)} − ${fmtPct(EX.growth, 0)}) = ${m(EX.terminalValue)}`],
+  ['Discount it five years back to today', `${m(EX.terminalValue)} ÷ ${(1 + EX.wacc).toFixed(2)}^${EX.fcff.length} = ${m(EX.pvTerminal)}`],
+] as const
 const above = EX.draws.filter((d) => d.from >= EX.price).reduce((a, d) => a + d.count, 0)
 
 const STEPS = [
@@ -124,9 +132,18 @@ export default function MethodologyPage() {
 
         <Section id="m-terminal" title="3. Count the years beyond the forecast">
           <p>The business does not stop after the forecast. Everything later is summed into one terminal value, here assuming cash keeps growing {fmtPct(EX.growth, 0)} a year.</p>
+          <ol className="!list-none !pl-0 space-y-2">
+            {TV_STEPS.map(([what, working], i) => (
+              <li key={what} className="rounded-md border border-border bg-card px-3 py-2">
+                <div className="text-[.85rem] text-muted-foreground">{i + 1}. {what}</div>
+                <div className="font-semibold tabular-nums">{working}</div>
+              </li>
+            ))}
+          </ol>
+          <p>Why divide? A payment that grows {fmtPct(EX.growth, 0)} a year forever, discounted at {fmtPct(EX.wacc, 0)}, is worth the next payment divided by the gap between the two rates. A smaller gap means a much larger value: at {fmtPct(EX.impliedGrowth)} growth instead, the same company is worth about ${EX.price} a share rather than ${EX.value}.</p>
           <Figure
             alt={`Enterprise value ${m(EX.enterpriseValue)}: ${m(pvCash)} from the five forecast years and ${m(EX.pvTerminal)}, or ${fmtPct(tvShare, 0)}, from the terminal value.`}
-            caption={`Terminal value ${m(EX.terminalValue)} at year 5 is ${m(EX.pvTerminal)} today. Enterprise value is ${m(EX.enterpriseValue)}, and most of it rests on this step.`}>
+            caption={`Enterprise value is ${m(pvCash)} + ${m(EX.pvTerminal)} = ${m(EX.enterpriseValue)}, and most of it rests on this step.`}>
             <Split parts={[
               { label: 'Years 1–5', share: 1 - tvShare, text: m(pvCash), strong: true },
               { label: `Terminal value, ${fmtPct(tvShare, 0)}`, share: tvShare, text: m(EX.pvTerminal) },

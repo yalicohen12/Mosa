@@ -58,6 +58,12 @@ describe('visual methodology page', () => {
     }
   })
 
+  it('shows where the terminal value comes from, step by step', () => {
+    render(<MemoryRouter><MethodologyPage /></MemoryRouter>)
+    const text = document.getElementById('m-terminal')?.closest('section')?.textContent ?? ''
+    for (const s of ['$120 × 1.04 = $124.80', '$124.80 ÷ (10% − 4%) = $2,080', '$2,080 ÷ 1.10^5 = $1,292']) expect(text).toContain(s)
+  })
+
   it('says the example is made up and keeps the statements behind the pictures', () => {
     render(<MemoryRouter><MethodologyPage /></MemoryRouter>)
     expect(screen.getAllByText(/made-up company/i).length).toBeGreaterThan(0)

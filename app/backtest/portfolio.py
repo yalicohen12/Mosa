@@ -5,13 +5,17 @@ returns on `adj_close`, a sell is only checked after the buy day) but a limited 
 a slot sits in cash at 0%. Candidates are ranked by a weighted score of discount, conviction and quality, with an optional
 cap on positions per sector.
 """
+import random
 from bisect import bisect_right
 from dataclasses import dataclass, field
 from functools import cached_property
-from datetime import date
+from datetime import date, timedelta
+
+from app.backtest.valuewalk import MAX_VALUE_AGE_DAYS
 
 Day = tuple[date, float, float]  # (date, close, adj_close)
 ValueRow = tuple[date, float, float, float]  # (asof, bear, blended, bull), ascending
+DRIFT_TOLERANCE_DAYS = 30
 
 
 @dataclass(frozen=True)
@@ -23,26 +27,34 @@ class Stock:
     quality: float = 0.0  # 0..1, must be point-in-time when used (the live quality scores are latest-year only)
 
     @cached_property
-    def rows(self) -> dict[date, tuple[float, float, float, float, float]]:
-        """date -> (close, adj_close, bear, blended, bull) for each bar on or after the first value, value stepped between points."""
+    def rows(self) -> dict[date, tuple[float, float, float, float, float, bool]]:
+        """date -> (close, adj_close, bear, blended, bull, fresh) for each bar on or after the first value, value stepped between points.
+        `fresh` is False once the value in force is older than MAX_VALUE_AGE_DAYS (later quarters were skipped or non-positive):
+        a stale value is not tradeable, so a held position is exited and nothing new is bought."""
         asofs = [v[0] for v in self.values]
         out = {}
         for d, c, a in self.days:
             i = bisect_right(asofs, d) - 1
             if i >= 0:
-                out[d] = (c, a, self.values[i][1], self.values[i][2], self.values[i][3])
+                out[d] = (c, a, self.values[i][1], self.values[i][2], self.values[i][3], (d - asofs[i]).days <= MAX_VALUE_AGE_DAYS)
         return out
-
 
     @cached_property
     def drift(self) -> dict[date, float | None]:
-        """date -> how much the blended value changed over the last four quarterly points (about a year); None before there are five.
-        A value that swings by half in a year is not an anchor to buy against."""
+        """date -> how much the blended value changed over about the last year (the point nearest 365 days before the one in force,
+        within DRIFT_TOLERANCE_DAYS); None when there is no such point. A value that swings by half in a year is not an anchor to buy against."""
         asofs = [v[0] for v in self.values]
         out = {}
         for d in self.rows:
             i = bisect_right(asofs, d) - 1
-            out[d] = self.values[i][2] / self.values[i - 4][2] - 1 if i >= 4 and self.values[i - 4][2] > 0 else None
+            out[d] = None
+            target = asofs[i] - timedelta(days=365)
+            j = bisect_right(asofs, target)
+            near = [k for k in (j - 1, j) if 0 <= k < i]
+            if near:
+                k = min(near, key=lambda k: abs((asofs[k] - target).days))
+                if abs((asofs[k] - target).days) <= DRIFT_TOLERANCE_DAYS and self.values[k][2] > 0:
+                    out[d] = self.values[i][2] / self.values[k][2] - 1
         return out
 
 
@@ -134,14 +146,14 @@ def simulate(stocks: "list[Stock] | Market", p: Policy, start: date | None = Non
         def sell_now(row: tuple) -> bool:
             return row[0] <= row[3] * (1 - p.sell_above) if p.invert else row[0] >= row[3] * (1 + p.sell_above)
 
-        for t in [t for t, pos in held.items() if pos.buy_date < d and t in by_t and sell_now(by_t[t])]:
-            pos = held.pop(t)  # sells: only positions bought before today
+        for t in [t for t, pos in held.items() if pos.buy_date < d and t in by_t and (sell_now(by_t[t]) or not by_t[t][5])]:
+            pos = held.pop(t)  # sells (or a forced exit on a stale value): only positions bought before today
             cash += pos.units * pos.last_adj * (1 - p.cost)
             trades.append(Trade(t, pos.buy_date, pos.buy_price, d, by_t[t][0], False))
         if len(held) < p.slots:
             cands = []
-            for s, (close, adj, bear, value, _) in today:
-                if s.ticker in held or value <= 0:
+            for s, (close, adj, bear, value, _, fresh) in today:
+                if s.ticker in held or value <= 0 or not fresh:
                     continue
                 if p.max_drift is not None and ((dr := s.drift[d]) is None or abs(dr) > p.max_drift):
                     continue
@@ -198,15 +210,54 @@ def hold_one(days: list[Day], start: date | None = None, end: date | None = None
     return _summary(equity, [1] * len(equity), [])
 
 
+def _px(s: Stock) -> tuple[list[date], list[float]]:
+    return [d[0] for d in s.days], [d[1] for d in s.days]
+
+
+def _close_on(px: tuple[list[date], list[float]], d: date) -> float | None:
+    """Last close on or before d."""
+    i = bisect_right(px[0], d) - 1
+    return px[1][i] if i >= 0 else None
+
+
 def shuffled(stocks: list[Stock], seed: int) -> list[Stock]:
-    """Placebo: each stock keeps its own prices but gets another stock's value/price ratio path, so the value signal carries
-    no information about it. The bear and bull cases are kept at the same proportion to the blended value."""
-    import random
-    others = stocks[:]
-    random.Random(seed).shuffle(others)
+    """Placebo: stock A gets another stock B's value/price ratio, but the signal still moves with A's own price. At each of A's
+    value dates, A's value is ratio_B(asof) * close_A(asof), held constant to the next quarter like the real step series, so
+    A's own price drops still create "cheap" readings (the real signal's reversal bias) while the value carries no information about A.
+    B is never A (a random single cycle). A date where B has no fresh value or price is dropped, as a skipped quarter would be."""
+    if len(stocks) < 2:
+        return list(stocks)
+    order = stocks[:]
+    random.Random(seed).shuffle(order)
+    donor = {order[i].ticker: order[(i + 1) % len(order)] for i in range(len(order))}
+    pxs = {s.ticker: _px(s) for s in stocks}
     out = []
-    for s, o in zip(stocks, others):
-        ratio = {d: (r[2] / r[0], r[3] / r[0], r[4] / r[0]) for d, r in o.rows.items()}
-        vals = [(d, c * q[0], c * q[1], c * q[2]) for d, c, _ in s.days if (q := ratio.get(d))]
+    for s in stocks:
+        b = donor[s.ticker]
+        b_asofs = [v[0] for v in b.values]
+        vals = []
+        for asof, *_ in s.values:
+            j = bisect_right(b_asofs, asof) - 1
+            cb, ca = _close_on(pxs[b.ticker], asof), _close_on(pxs[s.ticker], asof)
+            if j < 0 or cb is None or ca is None or (asof - b_asofs[j]).days > MAX_VALUE_AGE_DAYS:
+                continue
+            _, bear, mid, bull = b.values[j]
+            k = ca / cb
+            vals.append((asof, bear * k, mid * k, bull * k))
+        out.append(Stock(s.ticker, s.sector, s.days, vals, s.quality))
+    return out
+
+
+def dip_control(stocks: list[Stock], lag_days: int = 91) -> list[Stock]:
+    """Second control, no model information: each stock's "value" at each value date is its own close about three months earlier
+    (bear and bull keep the real proportions to the blended value). Buying below it is plain dip-buying."""
+    out = []
+    for s in stocks:
+        px = _px(s)
+        vals = []
+        for asof, bear, mid, bull in s.values:
+            p = _close_on(px, asof - timedelta(days=lag_days))
+            if p is not None and mid > 0:
+                vals.append((asof, p * bear / mid, p, p * bull / mid))
         out.append(Stock(s.ticker, s.sector, s.days, vals, s.quality))
     return out

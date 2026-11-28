@@ -10,7 +10,8 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
-from app.backtest.portfolio import Day, Market, Policy, Result, Stock, equal_weight_hold, hold_one, shuffled, simulate
+from app.backtest.portfolio import Day, Market, Policy, Result, Stock, dip_control, equal_weight_hold, hold_one, shuffled, simulate
+from app.backtest.valuewalk import MAX_VALUE_AGE_DAYS
 from app.repositories.market_data import MarketData
 from app.services.value_history import ValueHistoryService
 
@@ -18,7 +19,7 @@ HORIZONS = (1, 3, 5, 10)
 LEVELS = (0.0, 0.1, 0.2, 0.3)
 YEARS = max(HORIZONS)
 INDICES = {"SPY": "S&P 500", "RSP": "S&P 500 equal weight", "QQQ": "Nasdaq 100"}
-PLACEBO_RUNS = 30
+PLACEBO_RUNS = 200
 SWEEP_SLOTS = (5, 10, 20)
 SWEEP_RANKS = (0.0, 1.0)
 TRAIN_SHARE = 0.6
@@ -117,7 +118,7 @@ class PortfolioBacktestService:
         self._pool: ThreadPoolExecutor | None = None
         self._index_days: dict[str, list[Day]] = {}
         self._sweeps: dict[tuple, Sweep] = {}
-        self._placebos: dict[tuple, tuple[float, list[float]]] = {}
+        self._placebos: dict[tuple, tuple[float, list[float], float]] = {}
 
     # -- loading -------------------------------------------------------------------------------------------------
     def _build(self, t: str) -> None:
@@ -202,6 +203,8 @@ class PortfolioBacktestService:
             d, close, _ = s.days[-1]
             as_of = max(as_of or d, d)
             asof, bear, value, bull = s.values[-1]
+            if (d - asof).days > MAX_VALUE_AGE_DAYS:  # the latest quarters were skipped: a stale value is not a live pick
+                continue
             dr = s.drift.get(d)
             c = Candidate(s.ticker, s.sector, close, d, asof, bear, value, bull,
                           p.w_discount * (1 - close / value) + p.w_conviction * (bear / close - 1) + p.w_quality * s.quality, dr)
@@ -255,11 +258,12 @@ class PortfolioBacktestService:
             self._sweeps[key] = out
         return out
 
-    def placebo(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all") -> tuple[float, list[float]] | None:
-        """(the rule's return, sorted returns of the same rule on PLACEBO_RUNS shuffled value signals) over the window.
-        Tells how much of the result a random signal on the same companies would also have produced."""
+    def placebo(self, tickers: list[str] | None, policy: Policy, years: int, scope: str = "all") -> tuple[float, list[float], float] | None:
+        """(the rule's return, sorted returns of the same rule on PLACEBO_RUNS shuffled value signals, the dip-buying control's return).
+        Shuffled: each company's value is another company's value/price ratio times its own price (see portfolio.shuffled), so
+        only the information in the value is removed. Dip control: the company's own price three months earlier as its "value"."""
         stocks, _, pending = self._stocks_for(tickers, scope)
-        if not stocks:
+        if len(stocks) < 2:
             return None
         key = (tuple(s.ticker for s in stocks), years, policy)
         if key in self._placebos:
@@ -267,9 +271,10 @@ class PortfolioBacktestService:
         start = self._start(years)
         real = simulate(Market(stocks), policy, start=start).total_return
         runs = sorted(simulate(Market(shuffled(stocks, i)), policy, start=start).total_return for i in range(PLACEBO_RUNS))
+        dip = simulate(Market(dip_control(stocks)), policy, start=start).total_return
         if not pending:
-            self._placebos[key] = (real, runs)
-        return real, runs
+            self._placebos[key] = (real, runs, dip)
+        return real, runs, dip
 
     def stock_walk(self, ticker: str, years: int) -> list[tuple[date, float, float, float, float]]:
         """(date, close, bear, value, bull) for one already-loaded stock over the horizon, to draw a trade against its value.

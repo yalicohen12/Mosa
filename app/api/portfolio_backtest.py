@@ -93,6 +93,8 @@ class PlaceboOut(BaseModel):
     placebo_p90: float
     beats: int  # how many placebo runs the rule beat
     runs: int
+    p_value: float  # (1 + runs at or above the rule's return) / (runs + 1): how often a shuffled signal does as well
+    dip_return: float  # control 2: the same rule with each stock's own price from about 3 months earlier as its value
 
 
 class WalkPointOut(BaseModel):
@@ -165,14 +167,16 @@ def sweep(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = No
 def placebo(svc: Svc, years: Annotated[int, Query()] = 5, tickers: str | None = None, slots: Annotated[int, Query(ge=1, le=50)] = 10,
             buy_below: Level = 0.2, sell_above: Level = 0.2, w_conviction: Annotated[float, Query(ge=0, le=5)] = 0.0,
             sector_cap: Annotated[int | None, Query(ge=1, le=50)] = None, invert: bool = False, scope: Scope = "all", cost: Cost = 0.0, max_drift: Drift = None) -> PlaceboOut | None:
-    """The same rule on the same companies with the value signal shuffled between them: what luck and the company list alone give."""
+    """The same rule on the same companies with the value/price ratio shuffled between them (each stock keeps its own price path
+    driving the signal), plus a dip-buying control with no model information: what luck, the company list and buying dips give."""
     o = svc.placebo(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert, cost, max_drift), years if years in HORIZONS else 5, scope)
     if o is None:
         return None
-    real, runs = o
+    real, runs, dip = o
     n = len(runs)
     return PlaceboOut(years=years if years in HORIZONS else 5, rule_return=real, placebo_median=runs[n // 2], placebo_p10=runs[n // 10],
-                      placebo_p90=runs[min(n - 1, n * 9 // 10)], beats=sum(r < real for r in runs), runs=n)
+                      placebo_p90=runs[min(n - 1, n * 9 // 10)], beats=sum(r < real for r in runs), runs=n,
+                      p_value=(1 + sum(r >= real for r in runs)) / (n + 1), dip_return=dip)
 
 
 @router.get("/portfolio-backtest/walk/{ticker}", response_model=WalkOut)

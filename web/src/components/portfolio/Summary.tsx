@@ -21,13 +21,13 @@ function Tile({ name, s, lead, note, swatch }: { name: string; s: Stats; lead?: 
   )
 }
 
-/** Rule, the same companies held, and each index over the same days, with a one-line verdict. */
+/** The rule against a shuffled-signal control and a dip-buying control. */
 function PlaceboLine({ p, years, rule }: { p: PortfolioParams; years: number; rule: number }) {
   const q = usePlacebo(p, years), x = q.data
   if (!x || x.years !== years) return null
   return (
     <p className="text-[.82rem] text-muted-foreground" data-testid="placebo">
-      Luck check: a random signal on the same companies gave <b className="text-foreground">{fmtSignedPct(x.placebo_median, 0)}</b> (typical range {fmtSignedPct(x.placebo_p10, 0)} to {fmtSignedPct(x.placebo_p90, 0)}); this rule ({fmtSignedPct(rule, 0)}) beat {x.beats} of {x.runs} random runs.
+      Controls over the same window, same companies, same rule. Shuffled signal: each company gets another company's value-to-price ratio applied to its own price, so the signal still moves with the company's own price but says nothing about its value. Over {x.runs} shuffles it returned a median of <b className="text-foreground">{fmtSignedPct(x.placebo_median, 0)}</b> (middle 80%: {fmtSignedPct(x.placebo_p10, 0)} to {fmtSignedPct(x.placebo_p90, 0)}); the rule ({fmtSignedPct(rule, 0)}) beat {x.beats} of them (p = {x.p_value.toFixed(3)}, the share of shuffles that did as well). Dip-buying: using each stock's own price from three months earlier as its value returned <b className="text-foreground">{fmtSignedPct(x.dip_return, 0)}</b>. Beating both suggests the value adds something beyond buying dips; it is in-sample on today's survivors and does not prove an edge.
     </p>
   )
 }

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 
 Day = tuple[date, float, float]  # (date, close, adj_close)
+MAX_VALUE_AGE_DAYS = 135  # a quarterly value older than this (the next quarters were skipped) is stale: untradeable, any position is exited
 
 
 @dataclass(frozen=True)
@@ -31,13 +32,14 @@ class Result:
 
 
 def _walk(days: list[Day], values: list[tuple[date, float]]) -> list[tuple[Day, float]]:
-    """Each day with the value in force that day (latest point on or before it)."""
+    """Each day with the value in force that day (latest point on or before it); 0.0 when that value is older than
+    MAX_VALUE_AGE_DAYS, which `simulate` reads as stale (exit, no buy)."""
     asofs = [a for a, _ in values]
     out = []
     for d in days:
         i = bisect_right(asofs, d[0]) - 1
         if i >= 0:
-            out.append((d, values[i][1]))
+            out.append((d, values[i][1] if (d[0] - asofs[i]).days <= MAX_VALUE_AGE_DAYS else 0.0))
     return out
 
 
@@ -62,10 +64,10 @@ def simulate(days: list[Day], values: list[tuple[date, float]], buy_below: float
     buy: tuple[date, float] | None = None
     in_pos = False
     for i, ((dt, close, _), v) in enumerate(walked):
-        if in_pos and close >= v * (1 + sell_above):  # sell is only checked on days after the buy day
+        if in_pos and (v <= 0 or close >= v * (1 + sell_above)):  # sell is only checked on days after the buy day; a stale value forces the exit
             trades.append(Trade(buy[0], buy[1], dt, close, False))
             in_pos = False
-        elif not in_pos and close <= v * (1 - buy_below):
+        elif not in_pos and v > 0 and close <= v * (1 - buy_below):
             buy, in_pos = (dt, close), True
         # position is held for the move into the next day when it is open after today's decision
         if i + 1 < len(walked):

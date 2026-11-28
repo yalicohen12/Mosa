@@ -121,6 +121,9 @@ def _naive(stocks, slots, B, S):
         i = bisect_right(asofs[s.ticker], d) - 1
         return s.values[i][2] if i >= 0 else None
 
+    def stale(s, d):  # the value in force is more than 135 days old
+        return (d - asofs[s.ticker][bisect_right(asofs[s.ticker], d) - 1]).days > 135
+
     dates = sorted({d for s in stocks for d in bars[s.ticker] if value(s, d) is not None})
     cash, pos, last = 1.0, {}, {}
     for d in dates:
@@ -129,12 +132,12 @@ def _naive(stocks, slots, B, S):
                 last[t] = bars[t][d][1]
         for s in stocks:
             t = s.ticker
-            if t in pos and pos[t][1] < d and d in bars[t] and bars[t][d][0] >= value(s, d) * (1 + S):
+            if t in pos and pos[t][1] < d and d in bars[t] and (bars[t][d][0] >= value(s, d) * (1 + S) or stale(s, d)):
                 cash += pos[t][0] * last[t]
                 del pos[t]
         total = cash + sum(u * last[t] for t, (u, _) in pos.items())
         cands = sorted(((1 - bars[s.ticker][d][0] / value(s, d), s.ticker) for s in stocks
-                        if s.ticker not in pos and d in bars[s.ticker] and value(s, d) and bars[s.ticker][d][0] <= value(s, d) * (1 - B)), key=lambda x: -x[0])
+                        if s.ticker not in pos and d in bars[s.ticker] and value(s, d) and not stale(s, d) and bars[s.ticker][d][0] <= value(s, d) * (1 - B)), key=lambda x: -x[0])
         for _, t in cands:
             if len(pos) >= slots:
                 break
@@ -187,3 +190,24 @@ def test_stable_value_filter_skips_stocks_whose_value_swung_over_the_year():
     f = simulate([steady, wild], Policy(slots=2, max_drift=0.5))
     # before the fifth point nothing is eligible (no year of history); from then on W's drift is 200%, so only S is bought
     assert {t.ticker for t in f.trades} == {"S"} and f.trades[0].buy_date >= d0 + timedelta(days=360)
+
+
+def test_stale_value_forces_exit_and_blocks_buys():
+    d0 = date(2024, 1, 1)
+    days = [(d0 + timedelta(days=i), c, c) for i, c in enumerate([70] * 300)]  # cheap vs 100 the whole time
+    s = Stock("A", "T", days, [(d0, 80, 100, 120)])  # one value, never refreshed
+    r = simulate([s], Policy(slots=1))
+    [t] = r.trades
+    assert t.buy_date == d0 and t.sell_date == d0 + timedelta(days=136) and not t.open  # exited the first day past 135 days; not re-bought
+    fresh = Stock("A", "T", days, [(d0 + timedelta(days=90 * k), 80, 100, 120) for k in range(4)])
+    assert simulate([fresh], Policy(slots=1)).trades[0].open  # refreshed every quarter: held
+
+
+def test_drift_uses_calendar_time_not_point_count():
+    d0 = date(2024, 1, 1)
+    days = [(d0 + timedelta(days=i), 50.0, 50.0) for i in range(700)]
+    # a skipped quarter: points at 0, 91, 273, 365, 456 days; the year before day 456 is day ~91
+    pts = [(d0 + timedelta(days=k), v * 0.8, v, v * 1.2) for k, v in ((0, 100), (91, 100), (273, 150), (365, 150), (456, 200))]
+    dr = Stock("A", "T", days, pts).drift
+    assert dr[d0 + timedelta(days=456)] == pytest.approx(200 / 100 - 1)  # not 200 / pts[0] by index
+    assert dr[d0 + timedelta(days=300)] is None  # nothing about a year earlier

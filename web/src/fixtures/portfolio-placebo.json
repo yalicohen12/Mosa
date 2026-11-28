@@ -4,6 +4,8 @@
  "placebo_median": 0.31,
  "placebo_p10": 0.12,
  "placebo_p90": 0.55,
- "beats": 27,
- "runs": 30
+ "beats": 190,
+ "runs": 200,
+ "p_value": 0.055,
+ "dip_return": 0.28
 }

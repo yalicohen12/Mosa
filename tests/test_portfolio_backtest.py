@@ -11,6 +11,9 @@ TODAY = date(2026, 11, 21)
 START = TODAY - timedelta(days=400)
 
 
+POINTS = [ValuePoint(START + timedelta(days=90 * k), 100, 80, 100, 120, 100) for k in range(5)]  # refreshed quarterly so no value goes stale
+
+
 class Hist:
     """Value 100 always (bear 80, bull 120); an unknown ticker has no points."""
 
@@ -28,7 +31,7 @@ class Hist:
     def _h(self, t):
         if t == "NOVAL":
             return ValueHistory(t, [], "model residual_income")
-        return ValueHistory(t, [ValuePoint(START, 100, 80, 100, 120, 100)])
+        return ValueHistory(t, POINTS)
 
 
 class Mkt:
@@ -87,7 +90,7 @@ def test_endpoints_shape():
         sw = cl.get("/api/portfolio-backtest/sweep?years=1&tickers=CHEAP,FLAT").json()
         assert len(sw["rows"]) == 96 and {"first_return", "last_return", "slots"} <= set(sw["rows"][0])
         pl = cl.get("/api/portfolio-backtest/placebo?years=1&tickers=CHEAP,FLAT&slots=2").json()
-        assert pl["runs"] == 30 and 0 <= pl["beats"] <= 30 and pl["placebo_p10"] <= pl["placebo_median"] <= pl["placebo_p90"]
+        assert pl["runs"] >= 200 and 0 <= pl["beats"] <= pl["runs"] and 0 < pl["p_value"] <= 1 and "dip_return" in pl and pl["placebo_p10"] <= pl["placebo_median"] <= pl["placebo_p90"]
         assert cl.get("/api/portfolio-backtest?buy_below=2").status_code == 422
     finally:
         app.dependency_overrides.pop(get_container, None)
@@ -203,29 +206,52 @@ def test_walk_endpoint():
         app.dependency_overrides.pop(get_container, None)
 
 
-def test_placebo_keeps_prices_and_scrambles_which_stock_gets_which_value():
+def test_shuffle_gives_each_stock_a_donors_ratio_times_its_own_price_and_never_itself():
     from app.backtest.portfolio import Stock, shuffled
-    days = [(START + timedelta(days=i), 100.0 + i, 100.0 + i) for i in range(5)]
-    a = Stock("A", "T", days, [(START, 40, 50, 60)])  # value/price 0.5
-    b = Stock("B", "T", days, [(START, 160, 200, 240)])  # value/price 2.0
-    out = shuffled([a, b], seed=1)
-    assert [s.days for s in out] == [days, days]
-    ratios = sorted(v[0][2] / days[0][1] for v in (s.values for s in out))
-    assert ratios in ([0.5, 0.5], [2.0, 2.0], [0.5, 2.0])  # every value path is some stock's own ratio, bear < blended < bull kept
-    assert all(s.values[0][1] < s.values[0][2] < s.values[0][3] for s in out)
+    d = lambda i: START + timedelta(days=i)  # noqa: E731
+    mk = lambda t, px, r: Stock(t, "T", [(d(i), px + i, px + i) for i in range(10)], [(d(2), r * (px + 2) * .8, r * (px + 2), r * (px + 2) * 1.2)])  # noqa: E731
+    a, b, c = mk("A", 100, 0.5), mk("B", 50, 2.0), mk("C", 10, 3.0)
+    ratio = {"A": 0.5, "B": 2.0, "C": 3.0}
+    for seed in range(10):
+        out = {s.ticker: s for s in shuffled([a, b, c], seed)}
+        for s, orig in ((out[t], x) for t, x in (("A", a), ("B", b), ("C", c))):
+            assert s.days == orig.days
+            (asof, bear, mid, bull), = s.values
+            own_close = orig.days[2][1]
+            k = mid / own_close  # the donor's ratio, applied to the stock's own close at the as-of
+            assert asof == d(2) and k != ratio[s.ticker] and any(abs(k - ratio[o]) < 1e-9 for o in ratio if o != s.ticker)
+            assert bear < mid < bull
+
+
+def test_dip_control_uses_own_price_three_months_earlier():
+    from app.backtest.portfolio import Stock, dip_control
+    days = [(START + timedelta(days=i), 100.0 + i, 100.0 + i) for i in range(300)]
+    a = Stock("A", "T", days, [(START + timedelta(days=200), 40, 50, 60)])
+    [(asof, bear, mid, bull)] = dip_control([a])[0].values
+    assert mid == 100 + 200 - 91 and bear == pytest.approx(mid * 0.8) and bull == pytest.approx(mid * 1.2)
+
+
+def test_today_drops_a_stale_latest_value():
+    class H(Hist):
+        def _h(self, t):
+            return ValueHistory(t, [ValuePoint(START, 100, 80, 100, 120, 100)])  # last value ~400 days old
+
+    s = PortfolioBacktestService(H(), Mkt(), universe={"CHEAP": "Tech"}, today=lambda: TODAY, background=False, members={})
+    assert s.today(["CHEAP"], Policy(slots=1, buy_below=0.2)).picks == []
 
 
 def test_placebo_endpoint_reports_the_rule_against_shuffled_runs():
     from app.api.portfolio_backtest import router  # noqa: F401
+    from app.services.portfolio_backtest import PLACEBO_RUNS
     r = svc().placebo(["CHEAP", "FLAT"], Policy(slots=2), 1)
-    real, runs = r
-    assert len(runs) == 30 and runs == sorted(runs) and isinstance(real, float)
+    real, runs, dip = r
+    assert len(runs) == PLACEBO_RUNS >= 200 and runs == sorted(runs) and isinstance(real, float) and isinstance(dip, float)
 
 
 def test_today_picks_qualifying_by_score_with_sector_cap_and_misses():
     class H(Hist):
         def _h(self, t):
-            return ValueHistory(t, [ValuePoint(START, 100, 80, 100, 120, 100)])
+            return ValueHistory(t, POINTS)
 
     class M:
         def prices(self, t):

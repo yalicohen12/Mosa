@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from app.backtest.runner import Skip, evaluate
+from app.engine.defaults import DEFAULTS_VERSION
 from app.repositories.history import HistoryData
 
 YEARS = 5
@@ -59,7 +60,7 @@ class ValueHistoryService:
         f = self._file(ticker, years)
         try:
             d = json.loads(f.read_text()) if f and f.exists() else None
-            if not d or d["computed"] != self._today().isoformat():
+            if not d or d["computed"] != self._today().isoformat() or d.get("model") != DEFAULTS_VERSION:  # a rule change invalidates saved histories
                 return None
             return ValueHistory(ticker, [ValuePoint(date.fromisoformat(p[0]), *p[1:]) for p in d["points"]], d["reason"])
         except (OSError, ValueError, KeyError, TypeError):
@@ -98,7 +99,7 @@ class ValueHistoryService:
         if f := self._file(ticker, years):
             try:
                 f.parent.mkdir(parents=True, exist_ok=True)
-                f.write_text(json.dumps({"computed": self._today().isoformat(), "reason": result.reason,
+                f.write_text(json.dumps({"computed": self._today().isoformat(), "model": DEFAULTS_VERSION, "reason": result.reason,
                                          "points": [[p.asof.isoformat(), p.price, p.bear, p.base, p.bull, p.blended] for p in points]}))
             except OSError:
                 pass  # the store is a speed-up, never a requirement

@@ -101,3 +101,14 @@ def test_a_stale_disk_entry_is_recomputed(tmp_path):
     b = ValueHistoryService(Data(), evaluate_fn=fake_eval(), today=lambda: date(2026, 11, 23), store_dir=tmp_path)  # two days later
     b.get("AAPL")
     assert b._data.loads == 1
+
+
+def test_an_entry_from_an_older_rule_set_is_recomputed(tmp_path):
+    day = lambda: date(2026, 11, 21)  # noqa: E731
+    a = ValueHistoryService(Data(), evaluate_fn=fake_eval(), today=day, store_dir=tmp_path)
+    a.get("AAPL")
+    f = tmp_path / "AAPL_5.json"
+    f.write_text(f.read_text().replace('"model": ', '"model": 0, "was": '))  # saved under defaults version 0
+    b = ValueHistoryService(Data(), evaluate_fn=fake_eval(), today=day, store_dir=tmp_path)
+    b.get("AAPL")
+    assert b._data.loads == 1

@@ -2,11 +2,12 @@
 
 No I/O: callers pass the raw SEC facts, price series and macro series (see app/jobs/backtest.py for the loaders).
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from app.backtest.pit import PriceSeries, beta_as_of, facts_as_of, value_on
 from app.data.errors import NoFinancials
+from app.data.industry_map import industry_row
 from app.data.normalize import normalize
 from app.engine import montecarlo
 from app.engine.dcf import value
@@ -37,6 +38,7 @@ class MarketData:
     index: PriceSeries  # total-return benchmark (SPY)
     rf: list[tuple[date, float]]  # 10y Treasury, decimal, by observation date
     erp: list[tuple[date, float]]  # implied ERP, decimal, by publication date
+    industry: dict = field(default_factory=dict)  # Damodaran industry table (name -> IndustryRow); today's, so industry beta/multiple carry mild look-ahead
 
 
 def sector(sic: int | None) -> str:
@@ -97,6 +99,8 @@ def evaluate(c: CompanyData, m: MarketData, asof: date, *, horizons: tuple[int, 
     erp = value_on(m.erp, asof) or ERP_FALLBACK
     beta = beta_as_of(c.prices, m.index, asof)
     macro = MacroInputs(risk_free=rf, erp=erp, beta_adjusted=beta)
+    if (ind := industry_row(m.industry, None, c.sic)) is not None:  # SIC only: Yahoo's industry is not point-in-time
+        macro.industry_beta, macro.industry_ev_ebitda = ind.unlevered_beta, ind.ev_ebitda
     try:
         a, _prov, _dq, anchors = derive_assumptions(f, macro, base)
         sc = scenarios(a, anchors)

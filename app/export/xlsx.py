@@ -128,7 +128,7 @@ def _inputs(wb: Workbook, ws: Worksheet, b: BaseInputs, a: Assumptions) -> None:
     s.put("Stock-based comp % revenue", "SBC", a.sbc_pct_rev, PCT, is_input=True)
     s.put("Add back stock-based comp", "SBCAdd", 1 if a.sbc_treatment == "addback" else 0, "0", is_input=True, note="1 = add back, 0 = treat as expense")
     s.put("WACC", "WACC", a.wacc, PCT, is_input=True, note="computed from the cost of equity and debt unless overridden in Mosa")
-    s.put("Terminal WACC minus WACC", "WaccTDelta", a.terminal_wacc_delta, PCT, is_input=True, note="<= 0: beta reverts toward the market at maturity")
+    s.put("Terminal WACC minus WACC", "WaccTDelta", a.terminal_wacc_delta, PCT, is_input=True, note="beta reverts toward 1.0 at maturity: negative above it, positive below it")
     s.put("Terminal growth", "TermG", a.terminal_growth, PCT, is_input=True)
     s.put("Terminal ROIC", "RoicT", a.terminal_roic, PCT, is_input=True, note="blank = reinvest capex >= D&A and NWC (legacy rule)")
     s.put("Exit EV/EBITDA multiple", "ExitMult", a.exit_ebitda_multiple, MULT, is_input=True)

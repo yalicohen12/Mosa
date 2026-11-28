@@ -28,7 +28,7 @@ PatchSource = Literal["user", "stress", "scenario", "agent", "import"]
 INT_FIELDS = {"horizon_years", "margin_converge_years", "growth_hold_years"}
 # bounds for fields whose limits live on the model rather than in LIMITS
 EXTRA_LIMITS: dict[str, tuple[float, float]] = {
-    "horizon_years": (5, 10), "margin_converge_years": (1, 10), "growth_hold_years": (0, 5), "terminal_wacc_delta": (-0.05, 0.0),
+    "horizon_years": (5, 10), "margin_converge_years": (1, 10), "growth_hold_years": (0, 5), "terminal_wacc_delta": (-0.05, 0.05),
 }
 
 

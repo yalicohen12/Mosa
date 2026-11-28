@@ -163,3 +163,14 @@ def test_ratio_summary_and_sector():
     assert len(s) == 4 and all(r["p25"] <= r["median"] <= r["p75"] for r in s)
     assert sector(2834) == "Health care" and sector(1311) == "Energy" and sector(7372) == "Technology" and sector(None) == "Unknown"
     assert sector(5331) == "Consumer discretionary" and sector(2080) == "Consumer staples" and sector(4911) == "Utilities"
+
+
+def test_evaluate_blends_the_industry_beta_by_sic():
+    from app.data.models import IndustryRow
+    m = market_data()
+    px = series(market=m.index, beta=1.1, seed=5)
+    asof = date(2014, 12, 31)
+    plain = evaluate(CompanyData("SYN", 1, 3571, company_facts(), px), m, asof, mc_n=0)
+    m.industry = {"Computers/Peripherals": IndustryRow(name="Computers/Peripherals", unlevered_beta=2.5, operating_margin=0.1, ev_ebitda=12.0, pe=20.0)}
+    with_ind = evaluate(CompanyData("SYN", 1, 3571, company_facts(), px), m, asof, mc_n=0)
+    assert with_ind["wacc"] > plain["wacc"]  # a high industry beta pulls the discount rate up from the regression's

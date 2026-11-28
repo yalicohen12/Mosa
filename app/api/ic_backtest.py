@@ -20,7 +20,10 @@ METHOD = ("Does the gap between Mosa's blended value and the price (ln value/clo
           "Quintiles (terciles under 30 stocks) show the average return by gap bucket. The error-correction slope regresses each "
           "stock's forward return on its own gap (positive: price moved toward value); half-life only when the slope is between 0 and 1. "
           "Survivorship bias: the list is today's companies. Sectors are today's, not point-in-time; any industry benchmark inside "
-          "the value (betas, multiples) is today's too. In-sample, no costs.")
+          "the value (betas, multiples) is today's too. In-sample, no costs. "
+          "Survivorship bound: names with no current ticker cannot be priced, so the 'if the missing names returned R' table adds "
+          "hypothetical names to every date's cross-section, all with return R. Their rank by gap is unknown: uniform, pessimistic "
+          "(all look cheapest and fail) or optimistic (all look dearest and fail). A bound, not a model; -100% is entered as -99% (log returns).")
 
 
 def service(c: ContainerDep) -> IcBacktestService:
@@ -92,6 +95,24 @@ class StockOut(BaseModel):
     slopes: list[SlopeOut]
 
 
+class IcCellOut(BaseModel):
+    mean_ic: float | None
+    t_nw: float | None
+    spread: float | None
+    spread_t: float | None
+    holds: bool  # mean IC keeps its sign and |t| >= 2
+
+
+class BoundOut(BaseModel):
+    months: int
+    scenario: str
+    ret: float | None  # the missing names' return; None: the priced names' own average
+    f: float  # missing share of the cross-section
+    uniform: IcCellOut
+    pessimistic: IcCellOut
+    optimistic: IcCellOut
+
+
 class IcBacktestOut(BaseModel):
     used: list[str]
     skipped: dict[str, str]
@@ -102,6 +123,8 @@ class IcBacktestOut(BaseModel):
     horizons: list[HorizonOut]
     sectors: list[SectorOut]
     stocks: list[StockOut]
+    bound: list[BoundOut] = []
+    missing_note: str = ""
     method: str = METHOD
 
 
@@ -115,7 +138,9 @@ def _out(r: IcBacktest) -> IcBacktestOut:
         used=r.used, skipped=r.skipped, pending=r.pending, dates=r.dates, first=r.first, last=r.last, horizons=hs,
         sectors=[SectorOut(sector=s.sector, tickers=s.tickers, cells=[CellOut(**c.__dict__) for c in s.cells]) for s in r.sectors],
         stocks=[StockOut(ticker=s.ticker, sector=s.sector, points=s.points,
-                         slopes=[SlopeOut(months=m, n=e.n, beta=e.beta, half_life_months=e.half_life_months) for m, e in zip(HORIZONS, s.slopes)]) for s in r.stocks])
+                         slopes=[SlopeOut(months=m, n=e.n, beta=e.beta, half_life_months=e.half_life_months) for m, e in zip(HORIZONS, s.slopes)]) for s in r.stocks],
+        bound=[BoundOut(months=b.months, scenario=b.scenario, ret=b.ret, f=b.f, **{k: IcCellOut(**v.__dict__) for k, v in b.cells.items()}) for b in r.bound],
+        missing_note=f"{r.missing[0]} of {r.missing[1]}: {r.missing[2]}" if r.missing[1] else "")
 
 
 @router.get("/ic-backtest", response_model=IcBacktestOut)

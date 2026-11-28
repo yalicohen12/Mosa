@@ -14,5 +14,6 @@ describe('SignalQuality renders the fixture', () => {
     const sectors = screen.getByTestId('ic-sectors')
     expect(sectors.querySelectorAll('tbody tr')).toHaveLength(fixture.sectors.length)
     expect(screen.getByText(/Survivorship bias/)).toBeTruthy()
+    expect(screen.getByTestId('ic-bound').querySelectorAll('tbody tr')).toHaveLength(fixture.bound.filter((b) => b.months === 12).length)
   })
 })

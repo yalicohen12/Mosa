@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from app.backtest.portfolio import Day, Market, Policy, Result, Stock, dip_control, equal_weight_hold, hold_one, shuffled, simulate
+from app.backtest import survivorship
 from app.backtest.valuewalk import MAX_VALUE_AGE_DAYS
 from app.repositories.market_data import MarketData
 from app.services.value_history import ValueHistoryService
@@ -30,6 +31,7 @@ MEMBERS_FILE = UNIVERSE_FILE.with_name("index_members.csv")
 UNFILTERED_FILE = UNIVERSE_FILE.with_name("market_universe_unfiltered.csv")
 PREREG_FILE = UNIVERSE_FILE.with_name("preregistered_universe.csv")
 META_FILE = UNIVERSE_FILE.with_name("market_universe_meta.json")
+POOL_FILE = UNIVERSE_FILE.with_name("survivorship_pool.json")
 # filtered: reliable today AND pit_over_live within 0.5x-2x (a hindsight filter); unfiltered: reliable today, no value-vs-live filter;
 # preregistered: largest by revenue in a fixed year before the window, no reliability filter (still only tickers that exist today, see scripts/make_preregistered_universe.py)
 UNIVERSES = ("unfiltered", "filtered", "preregistered")
@@ -55,6 +57,12 @@ def load_members(path: Path = MEMBERS_FILE) -> dict[str, tuple[bool, bool]]:
         return {r["ticker"]: (r["sp500"] == "1", r["nasdaq100"] == "1") for r in csv.DictReader(f)}
 
 
+def missing_pool(mode: str) -> tuple[int, int, str]:
+    """(names with no current ticker, pool they were counted in, note) for a universe: the survivorship gap that is measured, not fixed."""
+    d = json.loads(POOL_FILE.read_text())[mode]
+    return d["missing"], d["pool"], d["note"]
+
+
 @dataclass(frozen=True)
 class HorizonResult:
     years: int
@@ -74,6 +82,8 @@ class PortfolioBacktest:
     scopes: dict[str, int] = field(default_factory=dict)  # companies in the market list per scope
     universe: dict = field(default_factory=dict)  # which list was used and how many names each hindsight filter removed (universe_info)
     delisted: dict[str, date] = field(default_factory=dict)  # used tickers whose last bar is well before the newest bar: ticker -> last bar
+    bound: list[tuple[int, float, list[survivorship.PortfolioScenario]]] = field(default_factory=list)  # (years, f, scenarios): survivorship sensitivity
+    missing: tuple[int, int, str] = (0, 0, "")  # see missing_pool
 
 
 @dataclass(frozen=True)
@@ -226,7 +236,11 @@ class PortfolioBacktestService:
             if p.equity:
                 idx = {k: hold_one(d, p.equity[0][0], p.equity[-1][0]) for k in INDICES if (d := self._index(k))}
                 out.append(HorizonResult(y, p.equity[0][0], p, b, idx))
-        return PortfolioBacktest([s.ticker for s in stocks], skipped, pending, out, {s.ticker: s.sector for s in stocks}, self.scope_sizes(universe), info, m.delisted)
+        miss, bound = missing_pool(universe), []
+        if not tickers:  # a hand-picked list has no missing count
+            f = survivorship.missing_fraction(miss[0], miss[1] - miss[0])  # missing / pool, the same at every horizon
+            bound = [(h.years, f, survivorship.adjust_portfolio(h.portfolio.total_return, h.benchmark.total_return, f)) for h in out]
+        return PortfolioBacktest([s.ticker for s in stocks], skipped, pending, out, {s.ticker: s.sector for s in stocks}, self.scope_sizes(universe), info, m.delisted, bound, miss)
 
     def today(self, tickers: list[str] | None, p: Policy, scope: str = "all", near: float = 0.05, max_near: int = 10, universe: str = DEFAULT_UNIVERSE) -> TodayPortfolio:
         """Day one: the backtest's entry rule applied to each stock's latest close and latest point-in-time value row

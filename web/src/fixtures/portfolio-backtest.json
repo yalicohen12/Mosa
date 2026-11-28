@@ -1,565 +1,612 @@
 {
-  "used": [
-    "AAPL",
-    "KO"
-  ],
-  "skipped": {
-    "NOVAL": "model residual_income"
-  },
-  "pending": [],
-  "horizons": [
-    {
-      "years": 1,
-      "start": "2024-01-01",
-      "portfolio": {
-        "total_return": 0.4,
-        "annualised": 0.2,
-        "max_drawdown": -0.2,
-        "pct_invested": 0.7,
-        "avg_positions": 6.0,
-        "equity": [
-          [
-            "2024-01-01",
-            1.0
-          ],
-          [
-            "2025-01-01",
-            1.2
-          ],
-          [
-            "2026-01-01",
-            1.4
-          ]
-        ],
-        "trades": [
-          {
-            "ticker": "AAPL",
-            "buy_date": "2024-03-01",
-            "buy_price": 150.0,
-            "sell_date": "2025-06-01",
-            "sell_price": 190.0,
-            "open": false,
-            "mark": null,
-            "delisted": false
-          }
-        ],
-        "delisted": 0
-      },
-      "benchmark": {
-        "total_return": 0.25,
-        "annualised": 0.125,
-        "max_drawdown": -0.2,
-        "pct_invested": 0.7,
-        "avg_positions": 6.0,
-        "equity": [
-          [
-            "2024-01-01",
-            1.0
-          ],
-          [
-            "2025-01-01",
-            1.125
-          ],
-          [
-            "2026-01-01",
-            1.25
-          ]
-        ],
-        "trades": [],
-        "delisted": 0
-      },
-      "indices": {
-        "SPY": {
-          "total_return": 0.3,
-          "annualised": 0.125,
-          "max_drawdown": -0.2,
-          "pct_invested": 0.7,
-          "avg_positions": 6.0,
-          "equity": [
-            [
-              "2024-01-01",
-              1.0
-            ],
-            [
-              "2025-01-01",
-              1.125
-            ],
-            [
-              "2026-01-01",
-              1.25
-            ]
-          ],
-          "trades": [],
-          "delisted": 0
-        },
-        "RSP": {
-          "total_return": 0.285,
-          "annualised": 0.125,
-          "max_drawdown": -0.2,
-          "pct_invested": 0.7,
-          "avg_positions": 6.0,
-          "equity": [
-            [
-              "2024-01-01",
-              0.97
-            ],
-            [
-              "2025-01-01",
-              1.09125
-            ],
-            [
-              "2026-01-01",
-              1.2125
-            ]
-          ],
-          "trades": [],
-          "delisted": 0
-        },
-        "QQQ": {
-          "total_return": 0.45,
-          "annualised": 0.125,
-          "max_drawdown": -0.2,
-          "pct_invested": 0.7,
-          "avg_positions": 6.0,
-          "equity": [
-            [
-              "2024-01-01",
-              1.0
-            ],
-            [
-              "2025-01-01",
-              1.125
-            ],
-            [
-              "2026-01-01",
-              1.25
-            ]
-          ],
-          "trades": [],
-          "delisted": 0
-        }
-      }
+ "used": [
+  "AAPL",
+  "KO"
+ ],
+ "skipped": {
+  "NOVAL": "model residual_income"
+ },
+ "pending": [],
+ "horizons": [
+  {
+   "years": 1,
+   "start": "2024-01-01",
+   "portfolio": {
+    "total_return": 0.4,
+    "annualised": 0.2,
+    "max_drawdown": -0.2,
+    "pct_invested": 0.7,
+    "avg_positions": 6.0,
+    "equity": [
+     [
+      "2024-01-01",
+      1.0
+     ],
+     [
+      "2025-01-01",
+      1.2
+     ],
+     [
+      "2026-01-01",
+      1.4
+     ]
+    ],
+    "trades": [
+     {
+      "ticker": "AAPL",
+      "buy_date": "2024-03-01",
+      "buy_price": 150.0,
+      "sell_date": "2025-06-01",
+      "sell_price": 190.0,
+      "open": false,
+      "mark": null,
+      "delisted": false
+     }
+    ],
+    "delisted": 0
+   },
+   "benchmark": {
+    "total_return": 0.25,
+    "annualised": 0.125,
+    "max_drawdown": -0.2,
+    "pct_invested": 0.7,
+    "avg_positions": 6.0,
+    "equity": [
+     [
+      "2024-01-01",
+      1.0
+     ],
+     [
+      "2025-01-01",
+      1.125
+     ],
+     [
+      "2026-01-01",
+      1.25
+     ]
+    ],
+    "trades": [],
+    "delisted": 0
+   },
+   "indices": {
+    "SPY": {
+     "total_return": 0.3,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": [],
+     "delisted": 0
     },
-    {
-      "years": 3,
-      "start": "2024-01-01",
-      "portfolio": {
-        "total_return": 0.4,
-        "annualised": 0.2,
-        "max_drawdown": -0.2,
-        "pct_invested": 0.7,
-        "avg_positions": 6.0,
-        "equity": [
-          [
-            "2024-01-01",
-            1.0
-          ],
-          [
-            "2025-01-01",
-            1.2
-          ],
-          [
-            "2026-01-01",
-            1.4
-          ]
-        ],
-        "trades": [
-          {
-            "ticker": "AAPL",
-            "buy_date": "2024-03-01",
-            "buy_price": 150.0,
-            "sell_date": "2025-06-01",
-            "sell_price": 190.0,
-            "open": false,
-            "mark": null,
-            "delisted": false
-          }
-        ],
-        "delisted": 0
-      },
-      "benchmark": {
-        "total_return": 0.25,
-        "annualised": 0.125,
-        "max_drawdown": -0.2,
-        "pct_invested": 0.7,
-        "avg_positions": 6.0,
-        "equity": [
-          [
-            "2024-01-01",
-            1.0
-          ],
-          [
-            "2025-01-01",
-            1.125
-          ],
-          [
-            "2026-01-01",
-            1.25
-          ]
-        ],
-        "trades": [],
-        "delisted": 0
-      },
-      "indices": {
-        "SPY": {
-          "total_return": 0.3,
-          "annualised": 0.125,
-          "max_drawdown": -0.2,
-          "pct_invested": 0.7,
-          "avg_positions": 6.0,
-          "equity": [
-            [
-              "2024-01-01",
-              1.0
-            ],
-            [
-              "2025-01-01",
-              1.125
-            ],
-            [
-              "2026-01-01",
-              1.25
-            ]
-          ],
-          "trades": [],
-          "delisted": 0
-        },
-        "RSP": {
-          "total_return": 0.285,
-          "annualised": 0.125,
-          "max_drawdown": -0.2,
-          "pct_invested": 0.7,
-          "avg_positions": 6.0,
-          "equity": [
-            [
-              "2024-01-01",
-              0.97
-            ],
-            [
-              "2025-01-01",
-              1.09125
-            ],
-            [
-              "2026-01-01",
-              1.2125
-            ]
-          ],
-          "trades": [],
-          "delisted": 0
-        },
-        "QQQ": {
-          "total_return": 0.45,
-          "annualised": 0.125,
-          "max_drawdown": -0.2,
-          "pct_invested": 0.7,
-          "avg_positions": 6.0,
-          "equity": [
-            [
-              "2024-01-01",
-              1.0
-            ],
-            [
-              "2025-01-01",
-              1.125
-            ],
-            [
-              "2026-01-01",
-              1.25
-            ]
-          ],
-          "trades": [],
-          "delisted": 0
-        }
-      }
+    "RSP": {
+     "total_return": 0.285,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       0.97
+      ],
+      [
+       "2025-01-01",
+       1.09125
+      ],
+      [
+       "2026-01-01",
+       1.2125
+      ]
+     ],
+     "trades": [],
+     "delisted": 0
     },
-    {
-      "years": 5,
-      "start": "2024-01-01",
-      "portfolio": {
-        "total_return": 0.4,
-        "annualised": 0.2,
-        "max_drawdown": -0.2,
-        "pct_invested": 0.7,
-        "avg_positions": 6.0,
-        "equity": [
-          [
-            "2024-01-01",
-            1.0
-          ],
-          [
-            "2025-01-01",
-            1.2
-          ],
-          [
-            "2026-01-01",
-            1.4
-          ]
-        ],
-        "trades": [
-          {
-            "ticker": "AAPL",
-            "buy_date": "2024-03-01",
-            "buy_price": 150.0,
-            "sell_date": "2025-06-01",
-            "sell_price": 190.0,
-            "open": false,
-            "mark": null,
-            "delisted": false
-          }
-        ],
-        "delisted": 0
-      },
-      "benchmark": {
-        "total_return": 0.25,
-        "annualised": 0.125,
-        "max_drawdown": -0.2,
-        "pct_invested": 0.7,
-        "avg_positions": 6.0,
-        "equity": [
-          [
-            "2024-01-01",
-            1.0
-          ],
-          [
-            "2025-01-01",
-            1.125
-          ],
-          [
-            "2026-01-01",
-            1.25
-          ]
-        ],
-        "trades": [],
-        "delisted": 0
-      },
-      "indices": {
-        "SPY": {
-          "total_return": 0.3,
-          "annualised": 0.125,
-          "max_drawdown": -0.2,
-          "pct_invested": 0.7,
-          "avg_positions": 6.0,
-          "equity": [
-            [
-              "2024-01-01",
-              1.0
-            ],
-            [
-              "2025-01-01",
-              1.125
-            ],
-            [
-              "2026-01-01",
-              1.25
-            ]
-          ],
-          "trades": [],
-          "delisted": 0
-        },
-        "RSP": {
-          "total_return": 0.285,
-          "annualised": 0.125,
-          "max_drawdown": -0.2,
-          "pct_invested": 0.7,
-          "avg_positions": 6.0,
-          "equity": [
-            [
-              "2024-01-01",
-              0.97
-            ],
-            [
-              "2025-01-01",
-              1.09125
-            ],
-            [
-              "2026-01-01",
-              1.2125
-            ]
-          ],
-          "trades": [],
-          "delisted": 0
-        },
-        "QQQ": {
-          "total_return": 0.45,
-          "annualised": 0.125,
-          "max_drawdown": -0.2,
-          "pct_invested": 0.7,
-          "avg_positions": 6.0,
-          "equity": [
-            [
-              "2024-01-01",
-              1.0
-            ],
-            [
-              "2025-01-01",
-              1.125
-            ],
-            [
-              "2026-01-01",
-              1.25
-            ]
-          ],
-          "trades": [],
-          "delisted": 0
-        }
-      }
-    },
-    {
-      "years": 10,
-      "start": "2024-01-01",
-      "portfolio": {
-        "total_return": 0.4,
-        "annualised": 0.2,
-        "max_drawdown": -0.2,
-        "pct_invested": 0.7,
-        "avg_positions": 6.0,
-        "equity": [
-          [
-            "2024-01-01",
-            1.0
-          ],
-          [
-            "2025-01-01",
-            1.2
-          ],
-          [
-            "2026-01-01",
-            1.4
-          ]
-        ],
-        "trades": [
-          {
-            "ticker": "AAPL",
-            "buy_date": "2024-03-01",
-            "buy_price": 150.0,
-            "sell_date": "2025-06-01",
-            "sell_price": 190.0,
-            "open": false,
-            "mark": null,
-            "delisted": false
-          }
-        ],
-        "delisted": 0
-      },
-      "benchmark": {
-        "total_return": 0.25,
-        "annualised": 0.125,
-        "max_drawdown": -0.2,
-        "pct_invested": 0.7,
-        "avg_positions": 6.0,
-        "equity": [
-          [
-            "2024-01-01",
-            1.0
-          ],
-          [
-            "2025-01-01",
-            1.125
-          ],
-          [
-            "2026-01-01",
-            1.25
-          ]
-        ],
-        "trades": [],
-        "delisted": 0
-      },
-      "indices": {
-        "SPY": {
-          "total_return": 0.3,
-          "annualised": 0.125,
-          "max_drawdown": -0.2,
-          "pct_invested": 0.7,
-          "avg_positions": 6.0,
-          "equity": [
-            [
-              "2024-01-01",
-              1.0
-            ],
-            [
-              "2025-01-01",
-              1.125
-            ],
-            [
-              "2026-01-01",
-              1.25
-            ]
-          ],
-          "trades": [],
-          "delisted": 0
-        },
-        "RSP": {
-          "total_return": 0.285,
-          "annualised": 0.125,
-          "max_drawdown": -0.2,
-          "pct_invested": 0.7,
-          "avg_positions": 6.0,
-          "equity": [
-            [
-              "2024-01-01",
-              0.97
-            ],
-            [
-              "2025-01-01",
-              1.09125
-            ],
-            [
-              "2026-01-01",
-              1.2125
-            ]
-          ],
-          "trades": [],
-          "delisted": 0
-        },
-        "QQQ": {
-          "total_return": 0.45,
-          "annualised": 0.125,
-          "max_drawdown": -0.2,
-          "pct_invested": 0.7,
-          "avg_positions": 6.0,
-          "equity": [
-            [
-              "2024-01-01",
-              1.0
-            ],
-            [
-              "2025-01-01",
-              1.125
-            ],
-            [
-              "2026-01-01",
-              1.25
-            ]
-          ],
-          "trades": [],
-          "delisted": 0
-        }
-      }
+    "QQQ": {
+     "total_return": 0.45,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": [],
+     "delisted": 0
     }
-  ],
-  "method": "Fixture.",
-  "sectors": {
-    "AAPL": "Technology",
-    "KO": "Consumer Defensive"
+   }
   },
-  "scopes": {
-    "all": 2,
-    "sp500": 2,
-    "nasdaq100": 1,
-    "both": 2
-  },
-  "universe": {
-    "mode": "unfiltered",
-    "size": 100,
-    "scope": "all",
-    "removed_by_scope": 0,
-    "sizes": {
-      "unfiltered": 100,
-      "filtered": 96,
-      "preregistered": 123
+  {
+   "years": 3,
+   "start": "2024-01-01",
+   "portfolio": {
+    "total_return": 0.4,
+    "annualised": 0.2,
+    "max_drawdown": -0.2,
+    "pct_invested": 0.7,
+    "avg_positions": 6.0,
+    "equity": [
+     [
+      "2024-01-01",
+      1.0
+     ],
+     [
+      "2025-01-01",
+      1.2
+     ],
+     [
+      "2026-01-01",
+      1.4
+     ]
+    ],
+    "trades": [
+     {
+      "ticker": "AAPL",
+      "buy_date": "2024-03-01",
+      "buy_price": 150.0,
+      "sell_date": "2025-06-01",
+      "sell_price": 190.0,
+      "open": false,
+      "mark": null,
+      "delisted": false
+     }
+    ],
+    "delisted": 0
+   },
+   "benchmark": {
+    "total_return": 0.25,
+    "annualised": 0.125,
+    "max_drawdown": -0.2,
+    "pct_invested": 0.7,
+    "avg_positions": 6.0,
+    "equity": [
+     [
+      "2024-01-01",
+      1.0
+     ],
+     [
+      "2025-01-01",
+      1.125
+     ],
+     [
+      "2026-01-01",
+      1.25
+     ]
+    ],
+    "trades": [],
+    "delisted": 0
+   },
+   "indices": {
+    "SPY": {
+     "total_return": 0.3,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": [],
+     "delisted": 0
     },
-    "candidates": 222,
-    "removed_not_reliable_fcff": 122
+    "RSP": {
+     "total_return": 0.285,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       0.97
+      ],
+      [
+       "2025-01-01",
+       1.09125
+      ],
+      [
+       "2026-01-01",
+       1.2125
+      ]
+     ],
+     "trades": [],
+     "delisted": 0
+    },
+    "QQQ": {
+     "total_return": 0.45,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": [],
+     "delisted": 0
+    }
+   }
   },
-  "delisted": {}
+  {
+   "years": 5,
+   "start": "2024-01-01",
+   "portfolio": {
+    "total_return": 0.4,
+    "annualised": 0.2,
+    "max_drawdown": -0.2,
+    "pct_invested": 0.7,
+    "avg_positions": 6.0,
+    "equity": [
+     [
+      "2024-01-01",
+      1.0
+     ],
+     [
+      "2025-01-01",
+      1.2
+     ],
+     [
+      "2026-01-01",
+      1.4
+     ]
+    ],
+    "trades": [
+     {
+      "ticker": "AAPL",
+      "buy_date": "2024-03-01",
+      "buy_price": 150.0,
+      "sell_date": "2025-06-01",
+      "sell_price": 190.0,
+      "open": false,
+      "mark": null,
+      "delisted": false
+     }
+    ],
+    "delisted": 0
+   },
+   "benchmark": {
+    "total_return": 0.25,
+    "annualised": 0.125,
+    "max_drawdown": -0.2,
+    "pct_invested": 0.7,
+    "avg_positions": 6.0,
+    "equity": [
+     [
+      "2024-01-01",
+      1.0
+     ],
+     [
+      "2025-01-01",
+      1.125
+     ],
+     [
+      "2026-01-01",
+      1.25
+     ]
+    ],
+    "trades": [],
+    "delisted": 0
+   },
+   "indices": {
+    "SPY": {
+     "total_return": 0.3,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": [],
+     "delisted": 0
+    },
+    "RSP": {
+     "total_return": 0.285,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       0.97
+      ],
+      [
+       "2025-01-01",
+       1.09125
+      ],
+      [
+       "2026-01-01",
+       1.2125
+      ]
+     ],
+     "trades": [],
+     "delisted": 0
+    },
+    "QQQ": {
+     "total_return": 0.45,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": [],
+     "delisted": 0
+    }
+   }
+  },
+  {
+   "years": 10,
+   "start": "2024-01-01",
+   "portfolio": {
+    "total_return": 0.4,
+    "annualised": 0.2,
+    "max_drawdown": -0.2,
+    "pct_invested": 0.7,
+    "avg_positions": 6.0,
+    "equity": [
+     [
+      "2024-01-01",
+      1.0
+     ],
+     [
+      "2025-01-01",
+      1.2
+     ],
+     [
+      "2026-01-01",
+      1.4
+     ]
+    ],
+    "trades": [
+     {
+      "ticker": "AAPL",
+      "buy_date": "2024-03-01",
+      "buy_price": 150.0,
+      "sell_date": "2025-06-01",
+      "sell_price": 190.0,
+      "open": false,
+      "mark": null,
+      "delisted": false
+     }
+    ],
+    "delisted": 0
+   },
+   "benchmark": {
+    "total_return": 0.25,
+    "annualised": 0.125,
+    "max_drawdown": -0.2,
+    "pct_invested": 0.7,
+    "avg_positions": 6.0,
+    "equity": [
+     [
+      "2024-01-01",
+      1.0
+     ],
+     [
+      "2025-01-01",
+      1.125
+     ],
+     [
+      "2026-01-01",
+      1.25
+     ]
+    ],
+    "trades": [],
+    "delisted": 0
+   },
+   "indices": {
+    "SPY": {
+     "total_return": 0.3,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": [],
+     "delisted": 0
+    },
+    "RSP": {
+     "total_return": 0.285,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       0.97
+      ],
+      [
+       "2025-01-01",
+       1.09125
+      ],
+      [
+       "2026-01-01",
+       1.2125
+      ]
+     ],
+     "trades": [],
+     "delisted": 0
+    },
+    "QQQ": {
+     "total_return": 0.45,
+     "annualised": 0.125,
+     "max_drawdown": -0.2,
+     "pct_invested": 0.7,
+     "avg_positions": 6.0,
+     "equity": [
+      [
+       "2024-01-01",
+       1.0
+      ],
+      [
+       "2025-01-01",
+       1.125
+      ],
+      [
+       "2026-01-01",
+       1.25
+      ]
+     ],
+     "trades": [],
+     "delisted": 0
+    }
+   }
+  }
+ ],
+ "method": "Fixture.",
+ "sectors": {
+  "AAPL": "Technology",
+  "KO": "Consumer Defensive"
+ },
+ "scopes": {
+  "all": 2,
+  "sp500": 2,
+  "nasdaq100": 1,
+  "both": 2
+ },
+ "universe": {
+  "mode": "unfiltered",
+  "size": 100,
+  "scope": "all",
+  "removed_by_scope": 0,
+  "sizes": {
+   "unfiltered": 100,
+   "filtered": 96,
+   "preregistered": 123
+  },
+  "candidates": 222,
+  "removed_not_reliable_fcff": 122
+ },
+ "delisted": {},
+ "bound": [
+  {
+   "years": 1,
+   "f": 0.18,
+   "scenario": "-100%",
+   "ret": -1.0,
+   "bench": 0.0,
+   "rule": 0.0,
+   "excess": 0.05,
+   "rule_tilt": 0.0,
+   "excess_tilt": 0.0
+  },
+  {
+   "years": 1,
+   "f": 0.18,
+   "scenario": "-50%",
+   "ret": -0.5,
+   "bench": 0.25,
+   "rule": 0.3,
+   "excess": 0.05,
+   "rule_tilt": 0.275,
+   "excess_tilt": 0.0
+  },
+  {
+   "years": 1,
+   "f": 0.18,
+   "scenario": "universe average",
+   "ret": 0.5,
+   "bench": 0.75,
+   "rule": 0.8999999999999999,
+   "excess": 0.05,
+   "rule_tilt": 0.8250000000000001,
+   "excess_tilt": 0.0
+  },
+  {
+   "years": 1,
+   "f": 0.18,
+   "scenario": "0%",
+   "ret": 0.0,
+   "bench": 0.5,
+   "rule": 0.6,
+   "excess": 0.05,
+   "rule_tilt": 0.55,
+   "excess_tilt": 0.0
+  }
+ ],
+ "missing_note": "27 of 150: top 150 by FY2015 revenue, no current ticker"
 }

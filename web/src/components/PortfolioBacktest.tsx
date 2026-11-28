@@ -1,3 +1,4 @@
+import { PortfolioBound } from './SurvivorshipBound'
 import { Warmup } from './portfolio/Warmup'
 import { useMemo, useRef, useState } from 'react'
 import type { PortfolioParams } from '../api/client'
@@ -93,6 +94,7 @@ export function PortfolioBacktest() {
             {p.invert && <p className="rounded-md border border-overvalued/40 bg-overvalued-bg px-3 py-2 text-sm">This is the mirror image of the real rule: it buys stocks priced <b>above</b> Mosa's value and sells them once they fall <b>below</b> it. If Mosa's value carries information, this should do clearly worse than the real rule.</p>}
             <Summary h={h} invert={p.invert} p={p} />
             <Curve h={h} invert={p.invert} />
+            <PortfolioBound r={r} years={h.years} />
             <Card>
               <Tabs defaultValue="trades">
                 <TabsList><TabsTrigger value="trades" className={tabClass}>Trades <span className="opacity-70">{h.portfolio.trades.length}</span></TabsTrigger><TabsTrigger value="settings" className={tabClass}>Compare settings</TabsTrigger></TabsList>

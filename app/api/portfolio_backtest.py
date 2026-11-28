@@ -21,7 +21,10 @@ METHOD = ("Historical and in-sample. Equal-weight slots; buys a stock when its p
           "which removes names where the model and the price later diverged. 'sp500' and 'nasdaq100' scopes use today's index members. "
           f"A stock that stops trading is treated as a {DELIST_RETURN:.0%} terminal loss (assumption, no delisting-return data) once its last bar is "
           f"over {DELIST_GAP_DAYS} days before the newest bar. No costs or taxes unless set. The settings comparison tries {SWEEP_SIZE} settings "
-          "on the same data, so its best row is optimistic: splitting the period in two does not make it out-of-sample.")
+          "on the same data, so its best row is optimistic: splitting the period in two does not make it out-of-sample. "
+          "Survivorship bound (crude): names with no current ticker cannot be priced; the 'if the missing names returned R' table blends "
+          "(1-f)*result + f*R into the benchmark and the rule (buy-and-hold blend over the horizon, same R for every missing name; the rule "
+          "is shown holding them at the benchmark's weight, and at twice it). A sensitivity bound, not a correction.")
 MAX_POINTS = 260
 
 Level = Annotated[float, Query(ge=0, le=1)]
@@ -61,6 +64,18 @@ class HorizonOut(BaseModel):
     indices: dict[str, StatsOut]  # SPY and QQQ held over the same days
 
 
+class BoundRowOut(BaseModel):
+    years: int
+    f: float  # missing share of the names
+    scenario: str
+    ret: float  # the missing names' return over the horizon
+    bench: float  # adjusted total returns
+    rule: float
+    excess: float
+    rule_tilt: float  # rule holds missing names at twice the benchmark's weight
+    excess_tilt: float
+
+
 class PortfolioBacktestOut(BaseModel):
     used: list[str]
     skipped: dict[str, str]
@@ -70,6 +85,8 @@ class PortfolioBacktestOut(BaseModel):
     scopes: dict[str, int]
     universe: dict = {}  # list in use, its size, and how many names each hindsight filter removed
     delisted: dict[str, date] = {}  # tickers in the run whose last bar is well before the newest bar
+    bound: list[BoundRowOut] = []  # survivorship sensitivity: if the missing names returned R
+    missing_note: str = ""
     method: str = METHOD
 
 
@@ -162,7 +179,9 @@ def portfolio_backtest(svc: Svc, tickers: str | None = None, slots: Annotated[in
     `invert` runs the mirror rule (buy above value, sell below it) as a control. `scope` narrows the market to an index."""
     r = svc.get(_tickers(tickers), _policy(slots, buy_below, sell_above, w_conviction, sector_cap, invert, cost, max_drift), scope, universe)
     return PortfolioBacktestOut(used=r.used, skipped=r.skipped, pending=r.pending, horizons=[_horizon(h) for h in r.horizons], sectors=r.sectors, scopes=r.scopes,
-                                universe=r.universe, delisted=r.delisted)
+                                universe=r.universe, delisted=r.delisted,
+                                bound=[BoundRowOut(years=y, f=f, **sc.__dict__) for y, f, scs in r.bound for sc in scs],
+                                missing_note=f"{r.missing[0]} of {r.missing[1]}: {r.missing[2]}" if r.missing[1] else "")
 
 
 @router.get("/portfolio-backtest/sweep", response_model=SweepOut | None)

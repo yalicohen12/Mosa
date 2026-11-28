@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from statistics import median
 
-from app.backtest import ic
-from app.services.portfolio_backtest import PortfolioBacktestService
+from app.backtest import ic, survivorship
+from app.services.portfolio_backtest import DEFAULT_UNIVERSE, PortfolioBacktestService, missing_pool
 
 
 @dataclass(frozen=True)
@@ -58,6 +58,8 @@ class IcBacktest:
     horizons: list[HorizonIc] = field(default_factory=list)
     sectors: list[SectorRow] = field(default_factory=list)
     stocks: list[StockRow] = field(default_factory=list)
+    bound: list[survivorship.IcScenario] = field(default_factory=list)
+    missing: tuple[int, int, str] = (0, 0, "")
 
 
 def _med(x: list[float]) -> float | None:
@@ -102,4 +104,11 @@ class IcBacktestService:
         if not stocks:
             return IcBacktest([], skipped, pending)
         n, first, last, horizons, sectors, rows = analyse(stocks)
-        return IcBacktest([s.ticker for s in stocks], skipped, pending, n, first, last, horizons, sectors, rows)
+        sv, miss = [], (0, 0, "")
+        if not tickers:  # the bound needs the universe's missing count; a hand-picked list has none
+            miss = missing_pool(DEFAULT_UNIVERSE)
+            panel = ic.build_panel(stocks)
+            f = survivorship.missing_fraction(miss[0], miss[1] - miss[0])  # missing / pool, the same at every horizon
+            for h in horizons:
+                sv += survivorship.adjust_ic(panel, h.months, f)
+        return IcBacktest([s.ticker for s in stocks], skipped, pending, n, first, last, horizons, sectors, rows, sv, miss)

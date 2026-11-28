@@ -1,0 +1,3 @@
+{"preregistered": {"missing": 27, "pool": 150, "note": "top 150 non-financial filers by FY2015 revenue (scripts/make_preregistered_universe.py): 27 have no current ticker"},
+ "unfiltered": {"missing": 79, "pool": 267, "note": "earlier candidate sample: 79 of 267 dropped for lacking a current ticker (not re-derivable from files on disk)"},
+ "filtered": {"missing": 79, "pool": 267, "note": "same pool as unfiltered"}}

@@ -427,6 +427,106 @@
         "title": "Blended",
         "type": "object"
       },
+      "BoundOut": {
+        "properties": {
+          "f": {
+            "title": "F",
+            "type": "number"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "optimistic": {
+            "$ref": "#/components/schemas/IcCellOut"
+          },
+          "pessimistic": {
+            "$ref": "#/components/schemas/IcCellOut"
+          },
+          "ret": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ret"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "string"
+          },
+          "uniform": {
+            "$ref": "#/components/schemas/IcCellOut"
+          }
+        },
+        "required": [
+          "months",
+          "scenario",
+          "ret",
+          "f",
+          "uniform",
+          "pessimistic",
+          "optimistic"
+        ],
+        "title": "BoundOut",
+        "type": "object"
+      },
+      "BoundRowOut": {
+        "properties": {
+          "bench": {
+            "title": "Bench",
+            "type": "number"
+          },
+          "excess": {
+            "title": "Excess",
+            "type": "number"
+          },
+          "excess_tilt": {
+            "title": "Excess Tilt",
+            "type": "number"
+          },
+          "f": {
+            "title": "F",
+            "type": "number"
+          },
+          "ret": {
+            "title": "Ret",
+            "type": "number"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "number"
+          },
+          "rule_tilt": {
+            "title": "Rule Tilt",
+            "type": "number"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "string"
+          },
+          "years": {
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "years",
+          "f",
+          "scenario",
+          "ret",
+          "bench",
+          "rule",
+          "excess",
+          "rule_tilt",
+          "excess_tilt"
+        ],
+        "title": "BoundRowOut",
+        "type": "object"
+      },
       "Bridge": {
         "properties": {
           "cash_and_investments": {
@@ -2123,6 +2223,14 @@
       },
       "IcBacktestOut": {
         "properties": {
+          "bound": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BoundOut"
+            },
+            "title": "Bound",
+            "type": "array"
+          },
           "dates": {
             "title": "Dates",
             "type": "integer"
@@ -2159,8 +2267,13 @@
             "title": "Last"
           },
           "method": {
-            "default": "Does the gap between Mosa's blended value and the price (ln value/close at each quarter-end) predict the price move that follows? For each quarter-end, stocks are ranked by the gap and by the forward return of the adjusted close (3, 6, 12 and 36 months) and the rank correlation (IC) is taken across stocks; the ICs are then tested across dates (never pooled). Dates need at least 8 stocks. Forward windows overlap, so t-stats use Newey-West with h/3 - 1 quarterly lags; the non-overlapping line uses every (h/3)-th date. Sector-neutral demeans the gap and the return within sector first. Quintiles (terciles under 30 stocks) show the average return by gap bucket. The error-correction slope regresses each stock's forward return on its own gap (positive: price moved toward value); half-life only when the slope is between 0 and 1. Survivorship bias: the list is today's companies. Sectors are today's, not point-in-time; any industry benchmark inside the value (betas, multiples) is today's too. In-sample, no costs.",
+            "default": "Does the gap between Mosa's blended value and the price (ln value/close at each quarter-end) predict the price move that follows? For each quarter-end, stocks are ranked by the gap and by the forward return of the adjusted close (3, 6, 12 and 36 months) and the rank correlation (IC) is taken across stocks; the ICs are then tested across dates (never pooled). Dates need at least 8 stocks. Forward windows overlap, so t-stats use Newey-West with h/3 - 1 quarterly lags; the non-overlapping line uses every (h/3)-th date. Sector-neutral demeans the gap and the return within sector first. Quintiles (terciles under 30 stocks) show the average return by gap bucket. The error-correction slope regresses each stock's forward return on its own gap (positive: price moved toward value); half-life only when the slope is between 0 and 1. Survivorship bias: the list is today's companies. Sectors are today's, not point-in-time; any industry benchmark inside the value (betas, multiples) is today's too. In-sample, no costs. Survivorship bound: names with no current ticker cannot be priced, so the 'if the missing names returned R' table adds hypothetical names to every date's cross-section, all with return R. Their rank by gap is unknown: uniform, pessimistic (all look cheapest and fail) or optimistic (all look dearest and fail). A bound, not a model; -100% is entered as -99% (log returns).",
             "title": "Method",
+            "type": "string"
+          },
+          "missing_note": {
+            "default": "",
+            "title": "Missing Note",
             "type": "string"
           },
           "pending": {
@@ -2211,6 +2324,67 @@
           "stocks"
         ],
         "title": "IcBacktestOut",
+        "type": "object"
+      },
+      "IcCellOut": {
+        "properties": {
+          "holds": {
+            "title": "Holds",
+            "type": "boolean"
+          },
+          "mean_ic": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Ic"
+          },
+          "spread": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spread"
+          },
+          "spread_t": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spread T"
+          },
+          "t_nw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Nw"
+          }
+        },
+        "required": [
+          "mean_ic",
+          "t_nw",
+          "spread",
+          "spread_t",
+          "holds"
+        ],
+        "title": "IcCellOut",
         "type": "object"
       },
       "IcPointOut": {
@@ -3958,6 +4132,14 @@
       },
       "PortfolioBacktestOut": {
         "properties": {
+          "bound": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BoundRowOut"
+            },
+            "title": "Bound",
+            "type": "array"
+          },
           "delisted": {
             "additionalProperties": {
               "format": "date",
@@ -3975,8 +4157,13 @@
             "type": "array"
           },
           "method": {
-            "default": "Historical and in-sample. Equal-weight slots; buys a stock when its price is below Mosa's blended value by the buy threshold and sells above it by the sell threshold, checked daily against the value as of the latest quarter-end. The company list is chosen with hindsight (survivorship bias), in three steps you can see and switch: (1) only companies that exist and trade today, so failed, acquired and delisted companies are absent; (2) only companies Mosa rates reliable today; (3) optionally only those whose latest history value is within 0.5x-2x of today's live value (the 'pit_over_live' filter), which removes names where the model and the price later diverged. 'sp500' and 'nasdaq100' scopes use today's index members. A stock that stops trading is treated as a -100% terminal loss (assumption, no delisting-return data) once its last bar is over 30 days before the newest bar. No costs or taxes unless set. The settings comparison tries 96 settings on the same data, so its best row is optimistic: splitting the period in two does not make it out-of-sample.",
+            "default": "Historical and in-sample. Equal-weight slots; buys a stock when its price is below Mosa's blended value by the buy threshold and sells above it by the sell threshold, checked daily against the value as of the latest quarter-end. The company list is chosen with hindsight (survivorship bias), in three steps you can see and switch: (1) only companies that exist and trade today, so failed, acquired and delisted companies are absent; (2) only companies Mosa rates reliable today; (3) optionally only those whose latest history value is within 0.5x-2x of today's live value (the 'pit_over_live' filter), which removes names where the model and the price later diverged. 'sp500' and 'nasdaq100' scopes use today's index members. A stock that stops trading is treated as a -100% terminal loss (assumption, no delisting-return data) once its last bar is over 30 days before the newest bar. No costs or taxes unless set. The settings comparison tries 96 settings on the same data, so its best row is optimistic: splitting the period in two does not make it out-of-sample. Survivorship bound (crude): names with no current ticker cannot be priced; the 'if the missing names returned R' table blends (1-f)*result + f*R into the benchmark and the rule (buy-and-hold blend over the horizon, same R for every missing name; the rule is shown holding them at the benchmark's weight, and at twice it). A sensitivity bound, not a correction.",
             "title": "Method",
+            "type": "string"
+          },
+          "missing_note": {
+            "default": "",
+            "title": "Missing Note",
             "type": "string"
           },
           "pending": {

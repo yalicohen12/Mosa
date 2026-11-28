@@ -10,6 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { chartHeight, ChartFrame } from './ChartFrame'
 import { SortTable, type Col } from './portfolio/SortTable'
 import { Warmup } from './portfolio/Warmup'
+import { IcBound } from './SurvivorshipBound'
 
 type H = IcBacktest['horizons'][number]
 type Stock = IcBacktest['stocks'][number]
@@ -139,6 +140,7 @@ export function SignalQuality() {
             <IcChart h={h} />
             <QuantileChart h={h} />
           </div>
+          <IcBound r={r} months={h.months} />
           <SectorHeatmap r={r} />
           <Card>
             <h3 className="mb-1 text-[.95rem] font-semibold">Does each stock's price close its own gap? <span className="text-[.85em] font-normal text-muted-foreground">forward {label(h.months)} return regressed on the stock's own gap</span></h3>

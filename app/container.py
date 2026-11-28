@@ -14,6 +14,7 @@ from app.services.provenance import ProvenanceService
 from app.services.relative import RelativeService
 from app.services.tickers import TickerService
 from app.services.valuation import ValuationService
+from app.services.value_backtest import ValueBacktestService
 from app.services.value_history import ValueHistoryService
 
 
@@ -28,15 +29,17 @@ class Container:
     rates: MarketRatesService
     history: ValueHistoryService
     provenance: ProvenanceService
+    backtest: ValueBacktestService
 
 
 def build_container(market: MarketData | None = None, overrides: PeerOverrideRepository | None = None, history: HistoryData | None = None) -> Container:
     m = market or LiveMarketData()
     companies = CompanyContextService(m)
     peers = PeerService(m, overrides or PeerOverrideRepository())
+    vh = ValueHistoryService(history or LiveHistoryData(m))
     return Container(market=m, companies=companies, valuation=ValuationService(companies), tickers=TickerService(m),
                      peers=peers, relative=RelativeService(m, companies, peers), rates=MarketRatesService(m),
-                     history=ValueHistoryService(history or LiveHistoryData(m)), provenance=ProvenanceService(companies))
+                     history=vh, provenance=ProvenanceService(companies), backtest=ValueBacktestService(vh, m))
 
 
 _default: Container | None = None

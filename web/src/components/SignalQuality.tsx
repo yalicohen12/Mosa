@@ -31,6 +31,18 @@ function Stat({ name, value, sub, lead }: { name: string; value: string; sub?: s
   )
 }
 
+/** A plain-language line under a section: what it shows and how to read it. */
+const Plain = ({ children }: { children: React.ReactNode }) => <p className="text-sm leading-relaxed text-muted-foreground" data-testid="ic-plain">{children}</p>
+
+/** One sentence on whether the headline IC is distinguishable from luck, from its Newey-West t. */
+function verdict(h: H): string {
+  const m = h.raw.mean, t = h.raw.t_nw
+  if (m == null || t == null) return 'Not enough dates to say anything.'
+  if (t >= 2) return m > 0 ? 'The link is positive and unlikely to be luck, though the dates overlap, so it is weaker than it looks.' : 'The link is negative and unlikely to be luck: the stocks called cheap did worse.'
+  if (t > -2 && t < 1) return 'Indistinguishable from noise: no reliable link at this horizon.'
+  return 'A hint, but not strong enough to rule out luck.'
+}
+
 /** Mean IC, its Newey-West t, hit rate and how many dates stand behind it, for the chosen horizon. */
 function Cards({ h }: { h: H }) {
   const r = h.raw, no = h.non_overlap, sn = h.sector_neutral
@@ -145,14 +157,19 @@ export function SignalQuality() {
             </ToggleGroup>
           </div>
           <Cards h={h} />
+          <Plain><b>In plain terms:</b> each quarter we line stocks up from most to least undervalued by Mosa, wait {label(h.months)}, and check whether the cheap ones really did better. <b>Mean rank IC</b> is that match, from −1 to +1: 0 is no link, and about 0.05 is already decent for a stock signal. <b>t</b> says whether it could be luck (above 2: probably not; below 1: noise). The <b>non-overlapping</b> card repeats the test using only independent dates, so it is the cautious one. <b>Sector-neutral</b> removes the effect of one sector beating another. {verdict(h)}</Plain>
           <div className="grid grid-cols-1 gap-3.5 min-[1100px]:grid-cols-2">
             <IcChart h={h} />
             <QuantileChart h={h} />
           </div>
+          <Plain><b>Left chart:</b> the match score at each quarter-end. Above zero means the cheap calls worked that quarter; a line that jumps between positive and negative means the link is unstable. <b>Right chart:</b> stocks sorted into groups from cheapest to dearest by Mosa, with each group's average return. If the model works the bars climb left to right; flat bars mean no information.</Plain>
           <IcBound r={r} months={h.months} />
+          <Plain><b>What the table above is for:</b> we can only test companies that still exist today, so the result flatters the model. The table shows how the result would change if the missing companies had done badly.</Plain>
+          <Plain><b>By sector:</b> the same match score inside each sector. Green means the model's cheap calls worked there, red means they backfired. Each sector has few stocks, so treat this as a hint about where to look, not a finding.</Plain>
           <SectorHeatmap r={r} />
           <Card>
             <h3 className="mb-1 text-[.95rem] font-semibold">Does each stock's price close its own gap? <span className="text-[.85em] font-normal text-muted-foreground">forward {label(h.months)} return regressed on the stock's own gap</span></h3>
+            <Plain><b>Per stock:</b> when a stock looked cheap against Mosa's value, did its price move toward that value? A positive slope says it did; the half-life is roughly how many months it takes to close half the gap. Long half-lives mean gaps close slowly.</Plain>
             <StockTable r={r} months={h.months} />
             <p className="mt-1 text-[.76rem] text-muted-foreground">A positive slope means the price moved toward value. Half-life only when the slope is between 0 and 1. n/a: under 20 points. Points overlap, so treat single stocks as indicative.</p>
           </Card>

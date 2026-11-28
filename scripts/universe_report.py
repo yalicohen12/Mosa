@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FIELDS = ["ticker", "sector", "industry", "model", "status", "price", "bear", "base", "bull", "blended", "base_over_price", "tv_share",
-          "profitable", "warnings", "critical_flags", "reliability", "dq_top", "error"]
+          "profitable", "warnings", "critical_flags", "reliability", "dq_top", "error", "pit_over_live"]
 BAND = (0.6, 1.6)
 LN3 = math.log(3)
 
@@ -23,7 +23,7 @@ def _num(x):
     return x if isinstance(x, (int, float)) and not isinstance(x, bool) else None
 
 
-def run_one(ticker: str) -> dict:
+def run_one(ticker: str, history: bool = False) -> dict:
     """Never raises: failures become model='error' with the exception class/message."""
     from app.container import get_container
     from app.core.errors import RateLimited
@@ -64,6 +64,11 @@ def run_one(ticker: str) -> dict:
             r["profitable"] = int((last.get("ebit_margin") or 0) > 0)
             r["tv_share"] = res.terminal.tv_share_of_ev if res.terminal.tv_share_of_ev is not None else ""
         r["reliability"] = (p.get("reliability") or {}).get("level", "")
+        if history and r["model"] == "fcff" and _num(r["blended"]) and r["blended"] > 0:
+            # the point-in-time path has no market cap to correct share counts with, so it can disagree with the live value (Visa, 2026-11-28)
+            pts = get_container().history.get(ticker).points
+            if pts:
+                r["pit_over_live"] = pts[-1].blended / r["blended"]
         dq = p.get("data_quality", [])
         r["warnings"] = len(res.warnings)
         r["critical_flags"] = sum(d["severity"] == "critical" for d in dq)
@@ -126,6 +131,7 @@ def summarize(rows) -> dict:
         "outliers": sorted([(t, x) for t, x in ratios if abs(math.log(x)) > LN3], key=lambda z: z[1]),
         "order_violations": [r["ticker"] for r in valued if all(x is not None and math.isfinite(x) for x in nums(r)[:3])
                              and not nums(r)[0] <= nums(r)[1] <= nums(r)[2]],
+        "pit_mismatch": sorted([(r["ticker"], r["pit_over_live"]) for r in valued if _f(r.get("pit_over_live")) and not 0.5 <= r["pit_over_live"] <= 2], key=lambda z: z[1]),
         "unusable": [r["ticker"] for r in valued if r.get("reliability") == "unusable"],
         "low": [r["ticker"] for r in valued if r.get("reliability") == "low"],
         "by_sector": dist(rows, "sector"), "by_model": dist(rows, "model"),
@@ -160,6 +166,7 @@ def render_md(s: dict, day: str, findings: str = "") -> str:
          f"- Ordering violations (bear <= base <= bull): {len(s['order_violations'])} {s['order_violations']}",
          f"- |log(base/price)| > ln 3 outliers: {len(s['outliers'])}",
          ] + [f"  - {t}: {x:.2f}x" for t, x in s["outliers"]] + [
+         f"- History vs live value mismatch (latest history point / live blended outside 0.5-2; only with --history): {[(t, round(x, 2)) for t, x in s['pit_mismatch']]}",
          f"- Tickers with a critical data_quality flag: {s['critical_share']:.0%} ({len(s['critical_tickers'])}): {s['critical_tickers']}",
          f"- Terminal-value share > 90%: {[(t, round(x, 2)) for t, x in s['tv_high']]}",
          f"- Terminal-value share < 30%: {[(t, round(x, 2)) for t, x in s['tv_low']]}", "",
@@ -179,6 +186,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int)
     ap.add_argument("--out-dir", default=str(ROOT / "docs" / "validation"))
+    ap.add_argument("--history", action="store_true", help="also compare the latest value-history point with the live value (slower)")
     ap.add_argument("--date", default=date.today().isoformat())
     a = ap.parse_args()
     sys.path.insert(0, str(ROOT))
@@ -187,7 +195,7 @@ def main():
     # ponytail: sequential; app/data/edgar.py already spaces requests globally (<= ~8 req/s) and the sqlite cache is shared
     for i, t in enumerate(tickers, 1):
         t0 = time.time()
-        rows.append(run_one(t))
+        rows.append(run_one(t, a.history))
         print(f"[{i}/{len(tickers)}] {t} {rows[-1]['model']} {rows[-1]['base_over_price']} {rows[-1]['error'][:60]} ({time.time() - t0:.1f}s)", flush=True)
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)

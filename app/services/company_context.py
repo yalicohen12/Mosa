@@ -68,7 +68,7 @@ def _unsupported(ticker: str, reason: str, **meta: object) -> Ctx:
 
 
 def reliability(p: Payload) -> dict:
-    """level: ok | low (a critical data_quality flag, a missing core input, a non-positive base or unordered scenarios) |
+    """level: ok | low (a critical data_quality flag, a missing core input, a non-positive base, unordered scenarios or a base more than 3x from the price) |
     unusable (a non-finite scenario value, or base <= 0 for a profitable company: 'not meaningful'). Numbers are never altered."""
     sv, reasons, level = p["scenario_values"], [], "ok"
     crit = [d["msg"] for d in p["data_quality"] if d["severity"] == "critical"]
@@ -87,6 +87,10 @@ def reliability(p: Payload) -> dict:
     if not vals[0] <= vals[1] <= vals[2]:
         level = "low"
         reasons.append("scenario values not ordered bear <= base <= bull")
+    price = p.get("price")
+    if price and price > 0 and not 1 / 3 <= sv["base"] / price <= 3:  # a DCF this far from the market is more often an input or model-fit problem than a finding
+        level = "low"
+        reasons.append(f"base value is {sv['base'] / price:.1f}x the price, more than 3x away: check the inputs and whether this model fits the company")
     return {"level": level, "reasons": reasons}
 
 

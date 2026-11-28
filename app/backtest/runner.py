@@ -89,6 +89,8 @@ def evaluate(c: CompanyData, m: MarketData, asof: date, *, horizons: tuple[int, 
         base = base_from_fundamentals(f, price, c.prices.splits, market_cap=None)
     except Unsupported as e:
         raise Skip(str(e)) from e
+    if any("cover-page" in w for w in base.warnings):  # multi-class filers (V) report no total diluted count; the cover page lists one class, and a past market cap to check it against is not available
+        raise Skip("share count unreliable: no diluted count in the filings, cover page may list only one share class")
     rf = value_on(m.rf, asof)
     if rf is None:
         raise Skip("no risk-free rate")

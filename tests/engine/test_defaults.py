@@ -331,3 +331,10 @@ def test_damodaran_provenance_names_table_and_date():
     assert prov["beta"].startswith("damodaran:industry_beta:2026-01-01")
     _, prov, _, _ = derive_assumptions(f, MacroInputs(risk_free=0.045, erp=0.045, beta_adjusted=1.0), base_from_fundamentals(f, 50.0))
     assert "no Damodaran file" in prov["equity_risk_premium"] and "default 12x" in prov["exit_ebitda_multiple"]
+
+
+def test_ttm_without_revenue_does_not_crash_growth_default():
+    f = company(0.05, 0.2)
+    f.ttm = f.ttm.model_copy(update={"income": f.ttm.income.model_copy(update={"revenue": None})})
+    a, *_ = derive_assumptions(f, MACRO, base_from_fundamentals(f, price=50.0))  # was TypeError: None - 1 (Lennar's value history returned 500)
+    assert a.revenue_growth_y1 is not None

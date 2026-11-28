@@ -185,3 +185,12 @@ def test_roic_endpoint():
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["ticker"] == "T" and d["years"] and "sustainable_growth" in d
+
+
+def test_reliability_flags_a_value_far_from_the_price():
+    base = {"scenario_values": {"bear": 5, "base": 10, "bull": 15}, "data_quality": [], "history": [{"ebit_margin": 0.1}]}
+    assert reliability({**base, "price": 12})["level"] == "ok"
+    far = reliability({**base, "price": 2})  # base is 5x the price
+    assert far["level"] == "low" and "3x" in far["reasons"][0]
+    assert reliability({**base, "price": 40})["level"] == "low"  # base is a quarter of the price
+    assert reliability({**base, "price": None})["level"] == "ok"  # no price, no comparison

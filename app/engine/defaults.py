@@ -136,7 +136,7 @@ def derive_assumptions(f: Fundamentals, macro: MacroInputs, base: BaseInputs) ->
         else:
             note("revenue_growth_y1", f"{k}y revenue CAGR undefined (non-positive revenue in history); using recent growth only")
     prev = build_ttm(f.quarterly[-8:-4]) if len(f.quarterly) >= 8 else None
-    yoy = _ratio(ttm.income.revenue, prev.income.revenue) - 1 if ttm and prev and prev.income.revenue else None
+    yoy = _ratio(ttm.income.revenue, prev.income.revenue) - 1 if ttm and prev and prev.income.revenue and ttm.income.revenue is not None else None
     cyc = is_cyclical(f.sic)
     if cyc and cagr is not None and cagr > SECULAR_CAGR and all(p.income.revenue and p.income.ebit is not None and p.income.ebit / p.income.revenue > 0 for p in fy):
         # secular grower in a cyclical SIC (e.g. NVDA): profitable every year and compounding fast, so a through-cycle mean would understate it

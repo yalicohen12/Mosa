@@ -42,6 +42,7 @@ export const PriceValueChart = memo(function PriceValueChart({ company, live, la
       table={table}
     >
       {history && <p className="mt-1.5 text-[.78rem] text-muted-foreground">{vh?.method}</p>}
+      {vh && !history && vh.reason && <p className="mt-1.5 text-[.78rem] text-muted-foreground">No value history for {company.ticker} ({vh.reason}); the lines show today's values only.</p>}
     </ChartFrame>
     <ValueBacktest key={company.ticker} ticker={company.ticker} />
     </>

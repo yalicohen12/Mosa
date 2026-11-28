@@ -61,6 +61,9 @@ class ValueHistoryService:
             except Skip as e:
                 reasons.append(str(e))
                 continue
+            if r["blended"] <= 0:  # a negative or zero value is not a chartable point (loss-making periods, model misfit)
+                reasons.append("value not positive")
+                continue
             points.append(ValuePoint(asof=d, price=r["price"], bear=r["bear"], base=r["base"], bull=r["bull"], blended=r["blended"]))
         result = ValueHistory(ticker, points, None if points else (reasons[-1] if reasons else "no dates to evaluate"))
         self._cache[ticker] = (time.time(), result)

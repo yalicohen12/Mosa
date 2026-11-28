@@ -69,3 +69,11 @@ def test_endpoint_shape_and_errors():
         assert client.get("/api/companies/1bad/value-history").status_code == 422
     finally:
         app.dependency_overrides.pop(get_container, None)
+
+
+def test_non_positive_values_are_skipped_not_charted():
+    def ev(company, market, asof, *, horizons, mc_n):
+        blended = -5.0 if asof < date(2023, 1, 1) else 120.0
+        return {"price": 100.0, "bear": 80.0, "base": 120.0, "bull": 160.0, "blended": blended}
+    h = ValueHistoryService(Data(), evaluate_fn=ev, today=lambda: date(2026, 11, 21)).get("INTC")
+    assert h.points[0].asof == date(2023, 3, 31) and all(p.blended > 0 for p in h.points)

@@ -118,6 +118,15 @@ def test_evaluate_skips():
         evaluate(CompanyData("IPO", 1, 3571, company_facts(), late), m, date(2014, 12, 31))
 
 
+def test_evaluate_skips_when_the_share_count_cannot_be_trusted():
+    m = market_data()
+    px = series(market=m.index, seed=6)
+    facts = company_facts()
+    facts["facts"]["us-gaap"].pop("WeightedAverageNumberOfDilutedSharesOutstanding")  # multi-class filers (Visa) tag it per class, so none survives
+    with pytest.raises(Skip, match="share count"):
+        evaluate(CompanyData("VIS", 1, 3571, facts, px), m, date(2014, 12, 31))
+
+
 def _obs(n_dates=4, n=30, signal=1.0, seed=0):
     rng = np.random.default_rng(seed)
     out = []

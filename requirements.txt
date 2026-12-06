@@ -41,7 +41,7 @@ colorama==0.4.6 ; sys_platform == 'win32'
     # via
     #   pytest
     #   tqdm
-cryptography==50.0.2
+cryptography==51.0.0
     # via pyjwt
 curl-cffi==0.17.0
     # via yfinance

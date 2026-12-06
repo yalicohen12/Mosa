@@ -9,7 +9,7 @@ dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "pydantic>=2.10",
-    "pydantic-settings>=2.6,<3",
+    "pydantic-settings>=2.16.4,<3",
     "numpy",
     "pandas",
     "scipy",

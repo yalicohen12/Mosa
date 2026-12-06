@@ -26,9 +26,9 @@ jobs:
       - name: Skip when the SEC_USER_AGENT secret is not configured
         if: env.SEC_USER_AGENT == ''
         run: echo "::notice::SEC_USER_AGENT secret is not set; live-data tests skipped. An owner can add it under Settings > Secrets and variables > Actions."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.SEC_USER_AGENT != ''
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         if: env.SEC_USER_AGENT != ''
         with:
           version: "0.8.15"

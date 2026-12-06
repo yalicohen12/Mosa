@@ -33,6 +33,7 @@ As of November 2026, from public product pages and reviews ([market plan](docs/p
 - **Free data has gaps.** Data-quality notes on each company say what was missing, carried forward or flagged.
 
 ## Quick start
+From source: run `scripts/setup.sh` once (installs dependencies, asks for your SEC name and email, fetches the Damodaran tables), then `tilt up -f manifests/Tiltfile`. Or with Docker:
 ```bash
 cp .env.example .env              # set SEC_USER_AGENT="Your Name you@example.com" (SEC requires it)
 docker compose -f manifests/docker-compose.yml up -d --build      # then open http://localhost:8000

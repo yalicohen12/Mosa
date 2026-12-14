@@ -9,7 +9,7 @@ dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "pydantic>=2.10",
-    "pydantic-settings>=2.6,<3",
+    "pydantic-settings>=2.16.4,<3",
     "numpy",
     "pandas",
     "scipy",
@@ -25,7 +25,7 @@ dev = [
     "pytest",
     "hypothesis",
     "formulas",  # evaluates the exported workbook against the engine (#117)
-    "ruff==0.17.6",
+    "ruff==0.17.7",
     "mypy==2.4.1",
 ]
 
